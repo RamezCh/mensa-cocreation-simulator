@@ -1,0 +1,253 @@
+[
+  {
+    "persona_id": "P_EARLY_STUDIER",
+    "name": "Early Morning Deep-Work Student",
+    "color": "#4C78A8",
+    "daily_group_count_mean": 25,
+    "arrival_windows": [
+      {
+        "start_min": 0,
+        "end_min": 90,
+        "weight": 1.0
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.85,
+      "2": 0.15
+    },
+    "activity_sequence": [
+      {
+        "task": "solo_study",
+        "dwell_mean_min": 210,
+        "dwell_std_min": 20
+      },
+      {
+        "task": "eat",
+        "dwell_mean_min": 25,
+        "dwell_std_min": 5,
+        "probability": 0.6
+      }
+    ],
+    "noise_limit_db": 54.0,
+    "needs_power": true,
+    "needs_writable_surface": false,
+    "needs_call_pod": false,
+    "balk_patience_min": 5,
+    "stress_patience_min": 10,
+    "min_lux": 500,
+    "glare_sensitive": true
+  },
+  {
+    "persona_id": "P_MASTER_LUNCH_1130",
+    "name": "Post-Lecture Master Student",
+    "color": "#F58518",
+    "daily_group_count_mean": 40,
+    "arrival_windows": [
+      {
+        "start_min": 210,
+        "end_min": 240,
+        "weight": 1.0
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.1,
+      "2": 0.4,
+      "3": 0.25,
+      "4": 0.25
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 30,
+        "dwell_std_min": 5
+      }
+    ],
+    "noise_limit_db": 72.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "needs_call_pod": false,
+    "balk_patience_min": 2,
+    "stress_patience_min": 10,
+    "queue_patience_min": 10,
+    "min_lux": 200,
+    "glare_sensitive": false
+  },
+  {
+    "persona_id": "P_PHD_LUNCH_1230",
+    "name": "Midday PhD / Researcher",
+    "color": "#54A24B",
+    "daily_group_count_mean": 22,
+    "arrival_windows": [
+      {
+        "start_min": 270,
+        "end_min": 300,
+        "weight": 1.0
+      }
+    ],
+    "group_size_probs": {
+      "2": 0.3,
+      "3": 0.3,
+      "4": 0.25,
+      "5": 0.15
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 30,
+        "dwell_std_min": 5
+      }
+    ],
+    "noise_limit_db": 68.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "needs_call_pod": false,
+    "balk_patience_min": 3,
+    "stress_patience_min": 10,
+    "queue_patience_min": 12,
+    "min_lux": 200,
+    "glare_sensitive": false
+  },
+  {
+    "persona_id": "P_PROJECT_TEAM",
+    "name": "Project Co-Creation Team",
+    "color": "#B279A2",
+    "daily_group_count_mean": 10,
+    "arrival_windows": [
+      {
+        "start_min": 90,
+        "end_min": 180,
+        "weight": 0.5
+      },
+      {
+        "start_min": 300,
+        "end_min": 390,
+        "weight": 0.5
+      }
+    ],
+    "group_size_probs": {
+      "3": 0.4,
+      "4": 0.4,
+      "5": 0.2
+    },
+    "activity_sequence": [
+      {
+        "task": "group_work",
+        "dwell_mean_min": 105,
+        "dwell_std_min": 10
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 0.6,
+        "sequence": [
+          {
+            "task": "group_work",
+            "dwell_mean_min": 105,
+            "dwell_std_min": 10
+          }
+        ]
+      },
+      {
+        "weight": 0.4,
+        "sequence": [
+          {
+            "task": "eat",
+            "dwell_mean_min": 25,
+            "dwell_std_min": 5
+          },
+          {
+            "task": "group_work",
+            "dwell_mean_min": 75,
+            "dwell_std_min": 10
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 64.0,
+    "needs_power": true,
+    "needs_writable_surface": true,
+    "needs_call_pod": false,
+    "balk_patience_min": 4,
+    "stress_patience_min": 10,
+    "min_lux": 300,
+    "glare_sensitive": false
+  },
+  {
+    "persona_id": "P_CALL_SEEKER",
+    "name": "Online Meeting / Video Call Student",
+    "color": "#E45756",
+    "daily_group_count_mean": 15,
+    "arrival_windows": [
+      {
+        "start_min": 60,
+        "end_min": 360,
+        "weight": 1.0
+      }
+    ],
+    "group_size_probs": {
+      "1": 1.0
+    },
+    "activity_sequence": [
+      {
+        "task": "call",
+        "dwell_mean_min": 52,
+        "dwell_std_min": 5
+      }
+    ],
+    "noise_limit_db": 56.0,
+    "needs_power": true,
+    "needs_writable_surface": false,
+    "needs_call_pod": true,
+    "balk_patience_min": 2,
+    "stress_patience_min": 10,
+    "min_lux": 300,
+    "glare_sensitive": true
+  },
+  {
+    "persona_id": "P_COFFEE_SOCIAL",
+    "name": "Quick Coffee & Social Group",
+    "color": "#72B7B2",
+    "daily_group_count_mean": 18,
+    "arrival_windows": [
+      {
+        "start_min": 120,
+        "end_min": 195,
+        "weight": 0.5
+      },
+      {
+        "start_min": 330,
+        "end_min": 375,
+        "weight": 0.5
+      }
+    ],
+    "group_size_probs": {
+      "2": 0.4,
+      "3": 0.35,
+      "4": 0.25
+    },
+    "activity_sequence": [
+      {
+        "task": "socialize",
+        "dwell_mean_min": 35,
+        "dwell_std_min": 5
+      }
+    ],
+    "noise_limit_db": 75.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "needs_call_pod": false,
+    "balk_patience_min": 2,
+    "stress_patience_min": 10,
+    "emission_db": 71.0,
+    "queue_patience_min": 6,
+    "side_station_prob": 0.6,
+    "min_lux": 150,
+    "glare_sensitive": false,
+    "station_probs": {
+      "coffee": 0.9,
+      "cake": 0.4,
+      "dessert": 0.15,
+      "water": 0.2
+    }
+  }
+]

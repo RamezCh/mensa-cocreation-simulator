@@ -1,0 +1,1049 @@
+[
+  {
+    "template_id": "conservatory_30x10",
+    "label": "Conservatory Hall 30 x 10 m (glass north wall)",
+    "room": {
+      "shape": "rectangle",
+      "vertices_m": [
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          0
+        ],
+        [
+          30,
+          10
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "ceiling_height_m": 3.5,
+      "ambient_db": 45.0,
+      "absorption_gamma": 1.5,
+      "ceiling_baffles": false,
+      "features": [
+        {
+          "id": "W1",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 0,
+          "x2": 30,
+          "y2": 0
+        },
+        {
+          "id": "D1",
+          "type": "entry_door",
+          "x": 0,
+          "y": 5,
+          "width_m": 2.0
+        },
+        {
+          "id": "F1",
+          "type": "food_counter",
+          "x": 29.0,
+          "y": 5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 70.0,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "P1",
+          "type": "power_outlet",
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "P2",
+          "type": "power_outlet",
+          "x": 15,
+          "y": 0
+        },
+        {
+          "id": "P3",
+          "type": "power_outlet",
+          "x": 25,
+          "y": 0
+        },
+        {
+          "id": "P4",
+          "type": "power_outlet",
+          "x": 10,
+          "y": 10
+        },
+        {
+          "id": "P5",
+          "type": "power_outlet",
+          "x": 20,
+          "y": 10
+        },
+        {
+          "id": "P6",
+          "type": "power_outlet",
+          "x": 2.5,
+          "y": 10
+        },
+        {
+          "id": "C1",
+          "type": "column",
+          "x": 10,
+          "y": 3.5,
+          "radius_m": 0.4
+        },
+        {
+          "id": "C2",
+          "type": "column",
+          "x": 20,
+          "y": 3.5,
+          "radius_m": 0.4
+        },
+        {
+          "id": "C3",
+          "type": "column",
+          "x": 10,
+          "y": 6.5,
+          "radius_m": 0.4
+        },
+        {
+          "id": "C4",
+          "type": "column",
+          "x": 20,
+          "y": 6.5,
+          "radius_m": 0.4
+        }
+      ]
+    }
+  },
+  {
+    "template_id": "l_shape_20x15",
+    "label": "L-Shape Hall 20 x 15 m",
+    "room": {
+      "shape": "l_shape",
+      "vertices_m": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          20,
+          7
+        ],
+        [
+          10,
+          7
+        ],
+        [
+          10,
+          15
+        ],
+        [
+          0,
+          15
+        ]
+      ],
+      "ceiling_height_m": 3.5,
+      "ambient_db": 45.0,
+      "absorption_gamma": 1.5,
+      "ceiling_baffles": false,
+      "features": [
+        {
+          "id": "W1",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 0,
+          "x2": 20,
+          "y2": 0
+        },
+        {
+          "id": "D1",
+          "type": "entry_door",
+          "x": 5,
+          "y": 15,
+          "width_m": 2.0
+        },
+        {
+          "id": "F1",
+          "type": "food_counter",
+          "x": 19.5,
+          "y": 3.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 70.0,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "P1",
+          "type": "power_outlet",
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "P2",
+          "type": "power_outlet",
+          "x": 12,
+          "y": 0
+        },
+        {
+          "id": "P3",
+          "type": "power_outlet",
+          "x": 0,
+          "y": 10
+        },
+        {
+          "id": "C1",
+          "type": "column",
+          "x": 7,
+          "y": 5,
+          "radius_m": 0.4
+        }
+      ]
+    }
+  },
+  {
+    "template_id": "bht_mensa_real",
+    "label": "BHT Mensa, Mensa level ~36 x 29 m (estimated)",
+    "room": {
+      "shape": "custom_polygon",
+      "vertices_m": [
+        [
+          0,
+          4.0
+        ],
+        [
+          36,
+          4.0
+        ],
+        [
+          36,
+          29
+        ],
+        [
+          0,
+          29
+        ]
+      ],
+      "ceiling_height_m": 3.6,
+      "ambient_db": 45.0,
+      "absorption_gamma": 1.5,
+      "ceiling_baffles": false,
+      "base_lux": 300.0,
+      "north_deg": 0.0,
+      "features": [
+        {
+          "id": "W1",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 29,
+          "x2": 36,
+          "y2": 29
+        },
+        {
+          "id": "W2",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 4,
+          "x2": 0,
+          "y2": 29
+        },
+        {
+          "id": "D1",
+          "type": "entry_door",
+          "x": 12.5,
+          "y": 29,
+          "width_m": 2.0
+        },
+        {
+          "id": "ST_IN",
+          "type": "stairs",
+          "role": "entrance",
+          "label": "Entrance stairs",
+          "x": 2.0,
+          "y": 9.6,
+          "width_m": 3.0,
+          "depth_m": 4.5
+        },
+        {
+          "id": "ST_OUT",
+          "type": "stairs",
+          "role": "exit",
+          "label": "Exit stairs",
+          "x": 33.6,
+          "y": 24.5,
+          "width_m": 3.0,
+          "depth_m": 4.5
+        },
+        {
+          "id": "TR0",
+          "type": "tray_station",
+          "label": "Trays & cutlery",
+          "x": 2.0,
+          "y": 6.6
+        },
+        {
+          "id": "BS",
+          "type": "food_counter",
+          "label": "Backshop / Coffeebar",
+          "x": 4.25,
+          "y": 5.6,
+          "width_m": 6.0,
+          "depth_m": 0.8,
+          "noise_db": 58.0,
+          "active_min": [
+            120,
+            450
+          ]
+        },
+        {
+          "id": "DR1",
+          "type": "dish_return",
+          "label": "Dish return",
+          "x": 35.6,
+          "y": 18.5,
+          "width_m": 3.0,
+          "depth_m": 0.8,
+          "noise_db": 66.0,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "EL1",
+          "type": "elevator",
+          "label": "Elevator",
+          "x": 6.0,
+          "y": 8.0,
+          "width_m": 2.0,
+          "depth_m": 2.2
+        },
+        {
+          "id": "S1",
+          "type": "station",
+          "station_kind": "coffee",
+          "label": "Coffee",
+          "x": 29.4,
+          "y": 4.4
+        },
+        {
+          "id": "S2",
+          "type": "station",
+          "station_kind": "cake",
+          "label": "Cake",
+          "x": 31.2,
+          "y": 4.4
+        },
+        {
+          "id": "S3",
+          "type": "station",
+          "station_kind": "dessert",
+          "label": "Dessert",
+          "x": 33.0,
+          "y": 4.4
+        },
+        {
+          "id": "S4",
+          "type": "station",
+          "station_kind": "fruit",
+          "label": "Fruit",
+          "x": 18.2,
+          "y": 8.3,
+          "rotation_deg": 0,
+          "width_m": 1.2
+        },
+        {
+          "id": "S5",
+          "type": "station",
+          "station_kind": "yoghurt",
+          "label": "Yoghurt",
+          "x": 19.8,
+          "y": 8.3,
+          "rotation_deg": 0,
+          "width_m": 1.2
+        },
+        {
+          "id": "S6",
+          "type": "station",
+          "station_kind": "water",
+          "label": "Water refill",
+          "x": 35.6,
+          "y": 10.5
+        },
+        {
+          "id": "L1",
+          "type": "food_line",
+          "label": "Line 1",
+          "offering": "main",
+          "x": 12.0,
+          "y": 4.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L2",
+          "type": "food_line",
+          "label": "Line 2",
+          "offering": "main",
+          "x": 16.5,
+          "y": 4.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L3",
+          "type": "food_line",
+          "label": "Line 3",
+          "offering": "main",
+          "x": 21.0,
+          "y": 4.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L4",
+          "type": "food_line",
+          "label": "Line 4",
+          "offering": "main",
+          "x": 25.5,
+          "y": 4.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L5",
+          "type": "food_line",
+          "label": "Line 5 (island)",
+          "offering": "veg",
+          "x": 14.5,
+          "y": 8.3,
+          "rotation_deg": 0,
+          "width_m": 3.6,
+          "depth_m": 1.2,
+          "noise_db": 58.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L6",
+          "type": "food_line",
+          "label": "Line 6 (island)",
+          "offering": "special",
+          "x": 23.5,
+          "y": 8.3,
+          "rotation_deg": 0,
+          "width_m": 3.6,
+          "depth_m": 1.2,
+          "noise_db": 58.0,
+          "service_s_per_person": 21,
+          "queue_capacity": 6,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "K1",
+          "type": "cashier_lane",
+          "label": "Cashier 1",
+          "x": 14.0,
+          "y": 14.75,
+          "width_m": 1.2,
+          "length_m": 6.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 20,
+          "queue_capacity": 7
+        },
+        {
+          "id": "TR1",
+          "type": "tray_station",
+          "label": "Trays",
+          "x": 12.7,
+          "y": 11.9
+        },
+        {
+          "id": "K2",
+          "type": "cashier_lane",
+          "label": "Cashier 2",
+          "x": 20.0,
+          "y": 14.75,
+          "width_m": 1.2,
+          "length_m": 6.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 20,
+          "queue_capacity": 7
+        },
+        {
+          "id": "TR2",
+          "type": "tray_station",
+          "label": "Trays",
+          "x": 18.7,
+          "y": 11.9
+        },
+        {
+          "id": "K3",
+          "type": "cashier_lane",
+          "label": "Cashier 3",
+          "x": 26.0,
+          "y": 14.75,
+          "width_m": 1.2,
+          "length_m": 6.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 20,
+          "queue_capacity": 7
+        },
+        {
+          "id": "TR3",
+          "type": "tray_station",
+          "label": "Trays",
+          "x": 24.7,
+          "y": 11.9
+        },
+        {
+          "id": "P1",
+          "type": "power_outlet",
+          "x": 0,
+          "y": 16
+        },
+        {
+          "id": "P2",
+          "type": "power_outlet",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "id": "P3",
+          "type": "power_outlet",
+          "x": 8,
+          "y": 29
+        },
+        {
+          "id": "P4",
+          "type": "power_outlet",
+          "x": 20,
+          "y": 29
+        },
+        {
+          "id": "P5",
+          "type": "power_outlet",
+          "x": 28,
+          "y": 29
+        },
+        {
+          "id": "P6",
+          "type": "power_outlet",
+          "x": 36,
+          "y": 12
+        },
+        {
+          "id": "P7",
+          "type": "power_outlet",
+          "x": 36,
+          "y": 8
+        },
+        {
+          "id": "C1",
+          "type": "column",
+          "x": 10.5,
+          "y": 20.8,
+          "radius_m": 0.35
+        },
+        {
+          "id": "C2",
+          "type": "column",
+          "x": 17.25,
+          "y": 20.8,
+          "radius_m": 0.35
+        },
+        {
+          "id": "C3",
+          "type": "column",
+          "x": 24.0,
+          "y": 20.8,
+          "radius_m": 0.35
+        },
+        {
+          "id": "C4",
+          "type": "column",
+          "x": 30.75,
+          "y": 20.8,
+          "radius_m": 0.35
+        }
+      ]
+    }
+  },
+  {
+    "template_id": "tu_mensa_real",
+    "label": "TU Mensa Hardenbergstr., 1st floor ~52 x 54 m (estimated)",
+    "room": {
+      "shape": "custom_polygon",
+      "vertices_m": [
+        [
+          0,
+          4
+        ],
+        [
+          22,
+          4
+        ],
+        [
+          22,
+          12
+        ],
+        [
+          52,
+          12
+        ],
+        [
+          52,
+          54
+        ],
+        [
+          0,
+          54
+        ]
+      ],
+      "ceiling_height_m": 5.0,
+      "ambient_db": 45.0,
+      "absorption_gamma": 1.5,
+      "ceiling_baffles": false,
+      "base_lux": 250.0,
+      "north_deg": 0.0,
+      "features": [
+        {
+          "id": "W1",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 54,
+          "x2": 52,
+          "y2": 54
+        },
+        {
+          "id": "W2",
+          "type": "window_wall",
+          "x1": 0,
+          "y1": 22,
+          "x2": 0,
+          "y2": 54
+        },
+        {
+          "id": "ST_IN",
+          "type": "stairs",
+          "role": "entrance",
+          "label": "Stairs up from campus entrance",
+          "x": 11.0,
+          "y": 8.5,
+          "width_m": 3.0,
+          "depth_m": 5.0
+        },
+        {
+          "id": "ST_OUT",
+          "type": "stairs",
+          "role": "exit",
+          "label": "Stairs down from dining hall",
+          "x": 4.0,
+          "y": 44.0,
+          "width_m": 3.0,
+          "depth_m": 6.0
+        },
+        {
+          "id": "TR0",
+          "type": "tray_station",
+          "label": "Trays & cutlery",
+          "x": 15.0,
+          "y": 6.0
+        },
+        {
+          "id": "TR1",
+          "type": "tray_station",
+          "label": "Trays & cutlery",
+          "x": 21.0,
+          "y": 14.0
+        },
+        {
+          "id": "DR1",
+          "type": "dish_return",
+          "label": "Dish return conveyor",
+          "x": 0.4,
+          "y": 37.5,
+          "width_m": 3.0,
+          "depth_m": 0.8,
+          "noise_db": 66.0,
+          "active_min": [
+            180,
+            390
+          ],
+          "service_s_per_person": 4
+        },
+        {
+          "id": "Z1",
+          "type": "zone",
+          "label": "Island (wood floor)",
+          "x": 16.0,
+          "y": 40.5,
+          "radius_m": 6.5
+        },
+        {
+          "id": "Z2",
+          "type": "zone",
+          "label": "Island (wood floor)",
+          "x": 33.0,
+          "y": 44.0,
+          "radius_m": 6.5
+        },
+        {
+          "id": "EL1",
+          "type": "elevator",
+          "label": "Elevator (behind rear entrance)",
+          "x": 3.0,
+          "y": 7.0,
+          "width_m": 2.0,
+          "depth_m": 2.2
+        },
+        {
+          "id": "S1",
+          "type": "station",
+          "station_kind": "dessert",
+          "label": "Desserts",
+          "x": 0.4,
+          "y": 13.0
+        },
+        {
+          "id": "S2",
+          "type": "station",
+          "station_kind": "cake",
+          "label": "Cakes",
+          "x": 0.4,
+          "y": 15.0
+        },
+        {
+          "id": "S3",
+          "type": "station",
+          "station_kind": "soup",
+          "label": "Soups / starters",
+          "x": 0.4,
+          "y": 17.0
+        },
+        {
+          "id": "S4",
+          "type": "station",
+          "station_kind": "fruit",
+          "label": "Fruit",
+          "x": 27.0,
+          "y": 17.5,
+          "rotation_deg": 0,
+          "width_m": 1.4
+        },
+        {
+          "id": "S5",
+          "type": "station",
+          "station_kind": "yoghurt",
+          "label": "Yoghurt",
+          "x": 39.5,
+          "y": 17.5,
+          "rotation_deg": 0,
+          "width_m": 1.4
+        },
+        {
+          "id": "S6",
+          "type": "station",
+          "station_kind": "coffee",
+          "label": "Coffee",
+          "x": 51.6,
+          "y": 16.0
+        },
+        {
+          "id": "S7",
+          "type": "station",
+          "station_kind": "water",
+          "label": "Water refill",
+          "x": 51.6,
+          "y": 30.0
+        },
+        {
+          "id": "LI1",
+          "type": "light",
+          "label": "Pendant lamp",
+          "x": 16,
+          "y": 40.5,
+          "lux_at_1m": 500.0
+        },
+        {
+          "id": "LI2",
+          "type": "light",
+          "label": "Pendant lamp",
+          "x": 33,
+          "y": 44,
+          "lux_at_1m": 500.0
+        },
+        {
+          "id": "LI3",
+          "type": "light",
+          "label": "Pendant lamp",
+          "x": 14,
+          "y": 31,
+          "lux_at_1m": 500.0
+        },
+        {
+          "id": "LI4",
+          "type": "light",
+          "label": "Pendant lamp",
+          "x": 28,
+          "y": 31,
+          "lux_at_1m": 500.0
+        },
+        {
+          "id": "LI5",
+          "type": "light",
+          "label": "Pendant lamp",
+          "x": 42,
+          "y": 31,
+          "lux_at_1m": 500.0
+        },
+        {
+          "id": "L1",
+          "type": "food_line",
+          "label": "Essen 1",
+          "offering": "main",
+          "x": 25.5,
+          "y": 12.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 20,
+          "queue_capacity": 8,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L2",
+          "type": "food_line",
+          "label": "Essen 2",
+          "offering": "main",
+          "x": 30.0,
+          "y": 12.5,
+          "width_m": 4.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 20,
+          "queue_capacity": 8,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L3",
+          "type": "food_line",
+          "label": "Aktionsstand",
+          "offering": "special",
+          "x": 35.5,
+          "y": 12.5,
+          "width_m": 5.0,
+          "depth_m": 1.0,
+          "noise_db": 62.0,
+          "service_s_per_person": 24,
+          "queue_capacity": 8,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L4",
+          "type": "food_line",
+          "label": "Pastatheke",
+          "offering": "pasta",
+          "x": 41.5,
+          "y": 12.5,
+          "width_m": 5.0,
+          "depth_m": 1.0,
+          "noise_db": 60.0,
+          "service_s_per_person": 24,
+          "queue_capacity": 8,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "L5",
+          "type": "food_line",
+          "label": "Salatbar (island)",
+          "offering": "veg",
+          "x": 33.0,
+          "y": 17.5,
+          "rotation_deg": 0,
+          "width_m": 5.0,
+          "depth_m": 1.4,
+          "noise_db": 56.0,
+          "service_s_per_person": 25,
+          "queue_capacity": 8,
+          "active_min": [
+            180,
+            390
+          ]
+        },
+        {
+          "id": "K1",
+          "type": "cashier_lane",
+          "label": "Kasse 1",
+          "x": 24.0,
+          "y": 24.5,
+          "width_m": 1.2,
+          "length_m": 4.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 18,
+          "queue_capacity": 6
+        },
+        {
+          "id": "K2",
+          "type": "cashier_lane",
+          "label": "Kasse 2",
+          "x": 29.0,
+          "y": 24.5,
+          "width_m": 1.2,
+          "length_m": 4.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 18,
+          "queue_capacity": 6
+        },
+        {
+          "id": "K3",
+          "type": "cashier_lane",
+          "label": "Kasse 3",
+          "x": 34.0,
+          "y": 24.5,
+          "width_m": 1.2,
+          "length_m": 4.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 18,
+          "queue_capacity": 6
+        },
+        {
+          "id": "K4",
+          "type": "cashier_lane",
+          "label": "Kasse 4",
+          "x": 39.0,
+          "y": 24.5,
+          "width_m": 1.2,
+          "length_m": 4.5,
+          "rotation_deg": 0,
+          "side_station": true,
+          "service_s_per_person": 18,
+          "queue_capacity": 6
+        },
+        {
+          "id": "P1",
+          "type": "power_outlet",
+          "x": 0,
+          "y": 36
+        },
+        {
+          "id": "P2",
+          "type": "power_outlet",
+          "x": 0,
+          "y": 50
+        },
+        {
+          "id": "P3",
+          "type": "power_outlet",
+          "x": 10,
+          "y": 54
+        },
+        {
+          "id": "P4",
+          "type": "power_outlet",
+          "x": 25,
+          "y": 54
+        },
+        {
+          "id": "P5",
+          "type": "power_outlet",
+          "x": 40,
+          "y": 54
+        },
+        {
+          "id": "P6",
+          "type": "power_outlet",
+          "x": 52,
+          "y": 40
+        },
+        {
+          "id": "C1",
+          "type": "column",
+          "x": 24.5,
+          "y": 33.9,
+          "radius_m": 0.35
+        },
+        {
+          "id": "C2",
+          "type": "column",
+          "x": 41.0,
+          "y": 33.9,
+          "radius_m": 0.35
+        },
+        {
+          "id": "C3",
+          "type": "column",
+          "x": 8.0,
+          "y": 28.0,
+          "radius_m": 0.35
+        }
+      ]
+    }
+  }
+]

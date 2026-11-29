@@ -1,0 +1,192 @@
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app import geometry as G
+from app.acoustics import AcousticField
+from app.engine import prepare, run_seed
+from app.main import app
+from app.schemas import Layout, Persona, SimulationParams
+from app.validation import validate_layout
+
+DATA = Path(__file__).resolve().parents[1] / "app" / "data"
+PERSONAS = [Persona(**p) for p in json.loads((DATA / "personas.json").read_text())]
+
+
+def load(lid):
+    return Layout(**json.loads((DATA / "layouts" / f"{lid}.json").read_text()))
+
+
+def tiny_layout(items, features=None):
+    return Layout(**{
+        "layout_id": "t",
+        "room": {"vertices_m": [[0, 0], [10, 0], [10, 6], [0, 6]],
+                 "features": features if features is not None else [
+                     {"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0},
+                     {"id": "P1", "type": "power_outlet", "x": 5, "y": 0}]},
+        "items": items})
+
+
+def table(iid, x, y, w=1.6, d=0.8, h=0.75, **props):
+    return {"id": iid, "x_m": x, "y_m": y, "dimensions_m": {"width": w, "depth": d, "height": h},
+            "properties": props, "modes": [{"name": "m", "active_min": [0, 600], "seat_capacity": 4,
+                                            "allowed_tasks": ["eat", "solo_study"]}]}
+
+
+# ------------------------------------------------------------------ geometry
+def test_rect_rotation_and_overlap():
+    a = G.rect_corners(0, 0, 2, 1, 90)
+    assert np.allclose(sorted(a[:, 0]), [-0.5, -0.5, 0.5, 0.5])
+    assert G.convex_overlap(G.rect_corners(0, 0, 2, 2, 0), G.rect_corners(1, 1, 2, 2, 45))
+    assert not G.convex_overlap(G.rect_corners(0, 0, 2, 2, 0), G.rect_corners(2, 0, 2, 2, 0))  # touching
+
+
+def test_l_shape_inside():
+    room = np.array([[0, 0], [20, 0], [20, 7], [10, 7], [10, 15], [0, 15]], float)
+    assert G.polygon_inside_polygon(G.rect_corners(5, 10, 2, 1, 0), room)
+    assert not G.polygon_inside_polygon(G.rect_corners(15, 10, 2, 1, 0), room)
+
+
+# ------------------------------------------------------------------ validation
+def test_samples_validate_clean():
+    for lid in ("baseline_grid", "zoned_hub"):
+        v = validate_layout(load(lid))
+        assert v["n_errors"] == 0, v["issues"]
+
+
+def test_collision_and_power_flags():
+    lay = tiny_layout([table("a", 5, 3, has_power=True), table("b", 5.5, 3), table("c", 8.5, 5, has_power=True)])
+    codes = {(i["code"], tuple(i["item_ids"])) for i in validate_layout(lay)["issues"]}
+    assert ("COLLISION", ("a", "b")) in codes
+    assert ("POWER_UNREACHABLE", ("c",)) in codes
+
+
+def test_daisy_chain_powers_item():
+    lay = tiny_layout([table("a", 5, 1, has_power=True), table("b", 5, 3.5, has_power=True, daisy_chain=True)])
+    assert "b" in validate_layout(lay)["powered_item_ids"]
+
+
+def test_egress_blocked_by_wall_of_tables():
+    # a full-height wall of tall dividers cuts the room in two -> far table unreachable
+    items = [table(f"w{k}", 4, 0.5 + k, w=0.4, d=1.0, h=1.8) for k in range(6)]
+    for it in items:
+        it["modes"] = []
+    items.append(table("far", 8, 3))
+    v = validate_layout(tiny_layout(items))
+    assert any(i["code"] == "EGRESS_UNREACHABLE" and i["item_ids"] == ["far"] for i in v["issues"])
+
+
+# ------------------------------------------------------------------ acoustics
+def test_distance_decay_and_barrier():
+    items = [table("s", 2, 3), table("l", 8, 3)]
+    base = AcousticField(tiny_layout(items), gamma=1.5)
+    expect = 10 * 1.5 * np.log10(6.0)
+    assert np.isclose(-10 * np.log10(base.coef[0, 1]), expect)
+    items.append({"id": "div", "x_m": 5, "y_m": 3, "rotation_deg": 90,
+                  "dimensions_m": {"width": 2.0, "depth": 0.4, "height": 1.85},
+                  "properties": {"acoustic_loss_db": 10.0}, "modes": []})
+    shielded = AcousticField(tiny_layout(items), gamma=1.5)
+    assert np.isclose(-10 * np.log10(shielded.coef[0, 1]), expect + 10.0)
+    # low table (0.75 m) gives no shielding
+    items[-1]["dimensions_m"]["height"] = 0.75
+    low = AcousticField(tiny_layout(items), gamma=1.5)
+    assert np.isclose(-10 * np.log10(low.coef[0, 1]), expect)
+
+
+# ------------------------------------------------------------------ engine
+def test_engine_is_deterministic_and_conserves_people():
+    prep = prepare(load("baseline_grid"), 1.5, 390)
+    a = run_seed(prep, PERSONAS, 7)
+    b = run_seed(prep, PERSONAS, 7)
+    assert np.array_equal(a["state_people"], b["state_people"])
+    assert a["p_arrived"].sum() > 0
+    assert (a["p_balked"] + a["p_seated"] <= a["p_arrived"] + 1e-9).all()
+
+
+def test_zoning_protects_call_seekers():
+    pid = [p.persona_id for p in PERSONAS].index("P_CALL_SEEKER")
+    base = run_seed(prepare(load("baseline_grid"), 1.5, 390), PERSONAS, 3)
+    hub = run_seed(prepare(load("zoned_hub"), 1.5, 390), PERSONAS, 3)
+    assert hub["p_noise"][pid] < base["p_noise"][pid]
+
+
+# ------------------------------------------------------------------ API
+def test_api_roundtrip(tmp_path):
+    c = TestClient(app)
+    assert c.get("/api/health").json()["ok"]
+    ids = [l["layout_id"] for l in c.get("/api/layouts").json()]
+    assert {"baseline_grid", "zoned_hub"} <= set(ids)
+    lay = c.get("/api/layouts/baseline_grid").json()
+    r = c.post("/api/simulate", json={"layout": lay, "params": {"n_seeds": 2, "telemetry": "none"}, "save_run": False})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    for key in ("balking_rate_pct", "noise_exit_rate_pct", "study_cocreation_hours",
+                "peak_lunch_throughput_per_h", "circularity_pct"):
+        assert body["kpis"][key]["mean"] is not None
+    assert len(body["timeseries"]["minutes"]) == 390
+    assert set(body["items"]) == {it["id"] for it in lay["items"]}
+
+
+# ------------------------------------------------------------------ service flow (BHT-style)
+def test_bht_layout_valid_and_flow_runs():
+    lay = load("bht_mensa")
+    assert validate_layout(lay)["n_errors"] == 0
+    prep = prepare(lay, 1.5, 390)
+    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 6  # lines, cashiers, dish return, stations
+    r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
+    assert r["meals_sold"] > 0 and r["s_served"].sum() > 0
+    assert np.isfinite(r["wait_meal_mean"]) and r["wait_meal_mean"] >= 1
+    # everyone who bought a meal passed a food line and a cashier
+    kinds = [s["kind"] for s in prep.servers]
+    food = sum(r["s_served"][i] for i, k in enumerate(kinds) if k == "food")
+    assert food == pytest.approx(r["meals_sold"], abs=1e-9) or food >= r["meals_sold"]
+
+
+def test_more_cashiers_shorten_waits():
+    lay = load("bht_mensa")
+    raw = lay.model_dump(mode="json")
+    few = json.loads(json.dumps(raw))
+    few["room"]["features"] = [f for f in few["room"]["features"] if f["id"] not in ("K2", "K3")]
+    w3 = np.mean([run_seed(prepare(lay, 1.5, 390), PERSONAS, s, demand_scale=1.0)["wait_meal_mean"] for s in range(3)])
+    w1 = np.mean([run_seed(prepare(Layout(**few), 1.5, 390), PERSONAS, s, demand_scale=1.0)["wait_meal_mean"] for s in range(3)])
+    assert w1 > w3
+
+
+def test_round_table_collision_uses_circle():
+    a = table("a", 3, 3, w=1.2, d=1.2)
+    a["shape"] = "circle"
+    b = table("b", 4.05, 3.95, w=0.6, d=0.6)  # in the bounding-box corner, outside the circle
+    codes = [i["code"] for i in validate_layout(tiny_layout([a, b]))["issues"]]
+    assert "COLLISION" not in codes
+
+
+def test_tu_real_layout_valid_and_runs():
+    lay = load("tu_mensa")
+    v = validate_layout(lay)
+    assert v["n_errors"] == 0, v["issues"]
+    prep = prepare(lay, 1.5, 390)
+    assert prep.flow_enabled
+    r = run_seed(prep, PERSONAS, 2)
+    assert r["meals_sold"] > 0
+    # decorative zones never collide or block
+    assert any(f.type == "zone" for f in lay.room.features)
+
+
+def test_persona_sets_roundtrip_and_lighting():
+    c = TestClient(app)
+    ps = c.get("/api/personas").json()
+    assert c.put("/api/persona-sets/test_set_xyz", json=ps).status_code == 200
+    assert any(s["name"] == "test_set_xyz" for s in c.get("/api/persona-sets").json())
+    assert len(c.get("/api/persona-sets/test_set_xyz").json()) == len(ps)
+    assert c.delete("/api/persona-sets/test_set_xyz").status_code == 200
+    # lighting: June is brighter than November at the same seat; stations get visitors
+    lay = load("bht_mensa")
+    jun = prepare(lay, 1.5, 390, "overcast", 6).lux.mean()
+    nov = prepare(lay, 1.5, 390, "overcast", 11).lux.mean()
+    assert jun > nov
+    r = run_seed(prepare(lay, 1.5, 390), PERSONAS, 4)
+    kinds = [s.get("station_kind") for s in prepare(lay, 1.5, 390).servers]
+    assert sum(r["s_served"][i] for i, k in enumerate(kinds) if k) > 0

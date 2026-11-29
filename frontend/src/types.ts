@@ -1,0 +1,229 @@
+export type Vec = [number, number];
+
+export interface Feature {
+  id: string;
+  type:
+    | "window_wall" | "entry_door" | "food_counter" | "power_outlet" | "column"
+    | "food_line" | "cashier_lane" | "tray_station" | "dish_return" | "stairs" | "zone"
+    | "station" | "elevator" | "light";
+  x?: number;
+  y?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  width_m?: number;
+  depth_m?: number;
+  radius_m?: number;
+  noise_db?: number;
+  active_min?: [number, number];
+  rotation_deg?: number;
+  length_m?: number;
+  label?: string;
+  offering?: string;
+  service_s_per_person?: number;
+  queue_capacity?: number;
+  side_station?: boolean;
+  role?: "entrance" | "exit" | "both";
+  station_kind?: string;
+  lux_at_1m?: number;
+  transmittance?: number;
+}
+
+export interface Room {
+  shape: "rectangle" | "l_shape" | "custom_polygon";
+  vertices_m: Vec[];
+  ceiling_height_m: number;
+  ambient_db: number;
+  absorption_gamma: number;
+  ceiling_baffles: boolean;
+  base_lux?: number;
+  north_deg?: number;
+  features: Feature[];
+}
+
+export interface Mode {
+  name: string;
+  active_min: [number, number];
+  seat_capacity: number;
+  allowed_tasks: string[];
+}
+
+export interface ItemProperties {
+  is_moveable: boolean;
+  has_power: boolean;
+  has_writable_surface: boolean;
+  is_call_pod: boolean;
+  acoustic_loss_db: number;
+  circular_repo_item: boolean;
+  daisy_chain?: boolean;
+}
+
+export interface Item {
+  id: string;
+  label: string;
+  shape?: "rect" | "circle";
+  x_m: number;
+  y_m: number;
+  rotation_deg: number;
+  dimensions_m: { width: number; depth: number; height: number };
+  properties: ItemProperties;
+  modes: Mode[];
+}
+
+export interface Layout {
+  layout_id: string;
+  name?: string;
+  description?: string;
+  room: Room;
+  items: Item[];
+  demand_scale?: number;
+}
+
+export interface FurniturePreset {
+  preset_id: string;
+  label: string;
+  shape?: "rect" | "circle";
+  dimensions_m: Item["dimensions_m"];
+  properties: ItemProperties;
+  modes: Mode[];
+}
+
+export interface RoomTemplate {
+  template_id: string;
+  label: string;
+  room: Room;
+}
+
+export interface Issue {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  item_ids: string[];
+  feature_ids: string[];
+}
+
+export interface Validation {
+  ok: boolean;
+  n_errors: number;
+  n_warnings: number;
+  issues: Issue[];
+  powered_item_ids: string[];
+  circularity_pct?: number;
+  egress?: {
+    grid: { x0: number; y0: number; cell: number; nx: number; ny: number; rows: string[] };
+    item_access_m: Record<string, number | null>;
+    egress_coverage_pct: number;
+    width_m: number;
+  };
+}
+
+export interface Stat {
+  mean: number | null;
+  std: number | null;
+  ci95: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface PersonaKpi {
+  persona_id: string;
+  name: string;
+  visitors: number;
+  balk_pct: number;
+  noise_exit_pct: number;
+  served_pct: number;
+  mean_experienced_db: number | null;
+  noise_limit_db: number;
+  queue_balk_pct?: number;
+  mean_purchase_wait_min?: number | null;
+}
+
+export interface ServerMetrics {
+  kind: "food" | "cashier" | "return";
+  label: string;
+  offering: string | null;
+  queue_capacity: number;
+  mean_queue_lunch: number;
+  peak_queue: number;
+  utilization_lunch_pct: number;
+  served_people: number;
+  queue_balks: number;
+  minutes_over_capacity: number;
+}
+
+export interface SimResult {
+  run_id: string;
+  layout_id: string;
+  layout_name: string;
+  created_at: string;
+  params: Record<string, any>;
+  runtime_s: number;
+  n_seeds: number;
+  kpis: Record<string, Stat>;
+  persona_kpis: PersonaKpi[];
+  timeseries: {
+    minutes: number[];
+    states: Record<string, number[]>;
+    by_persona: Record<string, number[]>;
+    noise_exits_cum_by_persona: Record<string, number[]>;
+    balks_cum_by_persona: Record<string, number[]>;
+    room_db_mean: number[];
+    room_db_p10: number[];
+    room_db_p90: number[];
+    experienced_db_mean: (number | null)[];
+    queue_people_by_kind?: Record<string, number[]>;
+    queue_overflow?: number[];
+  };
+  servers?: Record<string, ServerMetrics>;
+  lighting?: { weather: string; month: number; sun: number[][] };
+  flow_enabled?: boolean;
+  items: Record<string, Record<string, number | null>>;
+  door_balks: number;
+  grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]> };
+  validation: Validation;
+  telemetry_file: string | null;
+}
+
+export type RunSummary = Pick<
+  SimResult,
+  "run_id" | "layout_id" | "layout_name" | "created_at" | "params" | "n_seeds" | "kpis" | "persona_kpis" | "telemetry_file"
+>;
+
+export interface ActivityStep {
+  task: string;
+  dwell_mean_min: number;
+  dwell_std_min: number;
+  probability?: number;
+  purchase?: "meal" | "snack" | "none" | null;
+}
+
+export interface Persona {
+  persona_id: string;
+  name: string;
+  color?: string;
+  daily_group_count_mean: number;
+  arrival_windows: { start_min: number; end_min: number; weight: number }[];
+  group_size_probs: Record<string, number>;
+  activity_sequence: ActivityStep[];
+  menu_weights?: Record<string, number>;
+  side_station_prob?: number;
+  queue_patience_min?: number;
+  station_probs?: Record<string, number>;
+  min_lux?: number;
+  glare_sensitive?: boolean;
+  stress_recovery_per_min?: number;
+  activity_variants?: { weight: number; sequence: ActivityStep[] }[];
+  noise_limit_db: number;
+  needs_power: boolean;
+  needs_writable_surface: boolean;
+  needs_call_pod: boolean;
+  balk_patience_min: number;
+  stress_patience_min?: number;
+  emission_db?: number;
+}
+
+export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | null;
+
+export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "balking" | "queues" | "lighting";
+export type Period = "morning" | "lunch" | "extended";

@@ -1,0 +1,3464 @@
+{
+  "layout_id": "tu_mensa",
+  "name": "TU Mensa Hardenbergstra\u00dfe (1st floor, approximation)",
+  "description": "Estimated 1st-floor hall based on photos and the TU accessibility page; entry stairs from the campus side into the free-flow serving area (Essen 1/2, Aktionsstand, Pastatheke, Salatbar island), 4 cashiers (estimated), dining hall with two round wood-floor islands with curved benches, wooden table rows, window tables along the Hardenbergstrasse glass facade, exit stairs + dish return. Gallery rooms (82 + 56 seats per TU room database) are not modelled.",
+  "demand_scale": 1.0,
+  "persona_demand": {
+    "P_MASTER_LUNCH_1130": 3.0,
+    "P_PHD_LUNCH_1230": 3.0,
+    "P_EARLY_STUDIER": 2.0,
+    "P_PROJECT_TEAM": 1.5,
+    "P_CALL_SEEKER": 1.5,
+    "P_COFFEE_SOCIAL": 1.5
+  },
+  "room": {
+    "shape": "custom_polygon",
+    "vertices_m": [
+      [
+        0,
+        4
+      ],
+      [
+        22,
+        4
+      ],
+      [
+        22,
+        12
+      ],
+      [
+        52,
+        12
+      ],
+      [
+        52,
+        54
+      ],
+      [
+        0,
+        54
+      ]
+    ],
+    "ceiling_height_m": 5.0,
+    "ambient_db": 45.0,
+    "absorption_gamma": 1.5,
+    "ceiling_baffles": false,
+    "base_lux": 250.0,
+    "north_deg": 0.0,
+    "features": [
+      {
+        "id": "W1",
+        "type": "window_wall",
+        "x1": 0,
+        "y1": 54,
+        "x2": 52,
+        "y2": 54
+      },
+      {
+        "id": "W2",
+        "type": "window_wall",
+        "x1": 0,
+        "y1": 22,
+        "x2": 0,
+        "y2": 54
+      },
+      {
+        "id": "ST_IN",
+        "type": "stairs",
+        "role": "entrance",
+        "label": "Stairs up from campus entrance",
+        "x": 11.0,
+        "y": 8.5,
+        "width_m": 3.0,
+        "depth_m": 5.0
+      },
+      {
+        "id": "ST_OUT",
+        "type": "stairs",
+        "role": "exit",
+        "label": "Stairs down from dining hall",
+        "x": 4.0,
+        "y": 44.0,
+        "width_m": 3.0,
+        "depth_m": 6.0
+      },
+      {
+        "id": "TR0",
+        "type": "tray_station",
+        "label": "Trays & cutlery",
+        "x": 15.0,
+        "y": 6.0
+      },
+      {
+        "id": "TR1",
+        "type": "tray_station",
+        "label": "Trays & cutlery",
+        "x": 21.0,
+        "y": 14.0
+      },
+      {
+        "id": "DR1",
+        "type": "dish_return",
+        "label": "Dish return conveyor",
+        "x": 0.4,
+        "y": 37.5,
+        "width_m": 3.0,
+        "depth_m": 0.8,
+        "noise_db": 66.0,
+        "active_min": [
+          180,
+          390
+        ],
+        "service_s_per_person": 4
+      },
+      {
+        "id": "Z1",
+        "type": "zone",
+        "label": "Island (wood floor)",
+        "x": 16.0,
+        "y": 40.5,
+        "radius_m": 6.5
+      },
+      {
+        "id": "Z2",
+        "type": "zone",
+        "label": "Island (wood floor)",
+        "x": 33.0,
+        "y": 44.0,
+        "radius_m": 6.5
+      },
+      {
+        "id": "EL1",
+        "type": "elevator",
+        "label": "Elevator (behind rear entrance)",
+        "x": 3.0,
+        "y": 7.0,
+        "width_m": 2.0,
+        "depth_m": 2.2
+      },
+      {
+        "id": "S1",
+        "type": "station",
+        "station_kind": "dessert",
+        "label": "Desserts",
+        "x": 0.4,
+        "y": 13.0
+      },
+      {
+        "id": "S2",
+        "type": "station",
+        "station_kind": "cake",
+        "label": "Cakes",
+        "x": 0.4,
+        "y": 15.0
+      },
+      {
+        "id": "S3",
+        "type": "station",
+        "station_kind": "soup",
+        "label": "Soups / starters",
+        "x": 0.4,
+        "y": 17.0
+      },
+      {
+        "id": "S4",
+        "type": "station",
+        "station_kind": "fruit",
+        "label": "Fruit",
+        "x": 27.0,
+        "y": 17.5,
+        "rotation_deg": 0,
+        "width_m": 1.4
+      },
+      {
+        "id": "S5",
+        "type": "station",
+        "station_kind": "yoghurt",
+        "label": "Yoghurt",
+        "x": 39.5,
+        "y": 17.5,
+        "rotation_deg": 0,
+        "width_m": 1.4
+      },
+      {
+        "id": "S6",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee",
+        "x": 51.6,
+        "y": 16.0
+      },
+      {
+        "id": "S7",
+        "type": "station",
+        "station_kind": "water",
+        "label": "Water refill",
+        "x": 51.6,
+        "y": 30.0
+      },
+      {
+        "id": "LI1",
+        "type": "light",
+        "label": "Pendant lamp",
+        "x": 16,
+        "y": 40.5,
+        "lux_at_1m": 500.0
+      },
+      {
+        "id": "LI2",
+        "type": "light",
+        "label": "Pendant lamp",
+        "x": 33,
+        "y": 44,
+        "lux_at_1m": 500.0
+      },
+      {
+        "id": "LI3",
+        "type": "light",
+        "label": "Pendant lamp",
+        "x": 14,
+        "y": 31,
+        "lux_at_1m": 500.0
+      },
+      {
+        "id": "LI4",
+        "type": "light",
+        "label": "Pendant lamp",
+        "x": 28,
+        "y": 31,
+        "lux_at_1m": 500.0
+      },
+      {
+        "id": "LI5",
+        "type": "light",
+        "label": "Pendant lamp",
+        "x": 42,
+        "y": 31,
+        "lux_at_1m": 500.0
+      },
+      {
+        "id": "L1",
+        "type": "food_line",
+        "label": "Essen 1",
+        "offering": "main",
+        "x": 25.5,
+        "y": 12.5,
+        "width_m": 4.0,
+        "depth_m": 1.0,
+        "noise_db": 60.0,
+        "service_s_per_person": 20,
+        "queue_capacity": 8,
+        "active_min": [
+          180,
+          390
+        ]
+      },
+      {
+        "id": "L2",
+        "type": "food_line",
+        "label": "Essen 2",
+        "offering": "main",
+        "x": 30.0,
+        "y": 12.5,
+        "width_m": 4.0,
+        "depth_m": 1.0,
+        "noise_db": 60.0,
+        "service_s_per_person": 20,
+        "queue_capacity": 8,
+        "active_min": [
+          180,
+          390
+        ]
+      },
+      {
+        "id": "L3",
+        "type": "food_line",
+        "label": "Aktionsstand",
+        "offering": "special",
+        "x": 35.5,
+        "y": 12.5,
+        "width_m": 5.0,
+        "depth_m": 1.0,
+        "noise_db": 62.0,
+        "service_s_per_person": 24,
+        "queue_capacity": 8,
+        "active_min": [
+          180,
+          390
+        ]
+      },
+      {
+        "id": "L4",
+        "type": "food_line",
+        "label": "Pastatheke",
+        "offering": "pasta",
+        "x": 41.5,
+        "y": 12.5,
+        "width_m": 5.0,
+        "depth_m": 1.0,
+        "noise_db": 60.0,
+        "service_s_per_person": 24,
+        "queue_capacity": 8,
+        "active_min": [
+          180,
+          390
+        ]
+      },
+      {
+        "id": "L5",
+        "type": "food_line",
+        "label": "Salatbar (island)",
+        "offering": "veg",
+        "x": 33.0,
+        "y": 17.5,
+        "rotation_deg": 0,
+        "width_m": 5.0,
+        "depth_m": 1.4,
+        "noise_db": 56.0,
+        "service_s_per_person": 25,
+        "queue_capacity": 8,
+        "active_min": [
+          180,
+          390
+        ]
+      },
+      {
+        "id": "K1",
+        "type": "cashier_lane",
+        "label": "Kasse 1",
+        "x": 24.0,
+        "y": 24.5,
+        "width_m": 1.2,
+        "length_m": 4.5,
+        "rotation_deg": 0,
+        "side_station": true,
+        "service_s_per_person": 18,
+        "queue_capacity": 6
+      },
+      {
+        "id": "K2",
+        "type": "cashier_lane",
+        "label": "Kasse 2",
+        "x": 29.0,
+        "y": 24.5,
+        "width_m": 1.2,
+        "length_m": 4.5,
+        "rotation_deg": 0,
+        "side_station": true,
+        "service_s_per_person": 18,
+        "queue_capacity": 6
+      },
+      {
+        "id": "K3",
+        "type": "cashier_lane",
+        "label": "Kasse 3",
+        "x": 34.0,
+        "y": 24.5,
+        "width_m": 1.2,
+        "length_m": 4.5,
+        "rotation_deg": 0,
+        "side_station": true,
+        "service_s_per_person": 18,
+        "queue_capacity": 6
+      },
+      {
+        "id": "K4",
+        "type": "cashier_lane",
+        "label": "Kasse 4",
+        "x": 39.0,
+        "y": 24.5,
+        "width_m": 1.2,
+        "length_m": 4.5,
+        "rotation_deg": 0,
+        "side_station": true,
+        "service_s_per_person": 18,
+        "queue_capacity": 6
+      },
+      {
+        "id": "P1",
+        "type": "power_outlet",
+        "x": 0,
+        "y": 36
+      },
+      {
+        "id": "P2",
+        "type": "power_outlet",
+        "x": 0,
+        "y": 50
+      },
+      {
+        "id": "P3",
+        "type": "power_outlet",
+        "x": 10,
+        "y": 54
+      },
+      {
+        "id": "P4",
+        "type": "power_outlet",
+        "x": 25,
+        "y": 54
+      },
+      {
+        "id": "P5",
+        "type": "power_outlet",
+        "x": 40,
+        "y": 54
+      },
+      {
+        "id": "P6",
+        "type": "power_outlet",
+        "x": 52,
+        "y": 40
+      },
+      {
+        "id": "C1",
+        "type": "column",
+        "x": 24.5,
+        "y": 33.9,
+        "radius_m": 0.35
+      },
+      {
+        "id": "C2",
+        "type": "column",
+        "x": 41.0,
+        "y": 33.9,
+        "radius_m": 0.35
+      },
+      {
+        "id": "C3",
+        "type": "column",
+        "x": 8.0,
+        "y": 28.0,
+        "radius_m": 0.35
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": "item_01",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 10.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_02",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 13.5,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_03",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 17.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_04",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 20.5,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_05",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 24.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_06",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 27.5,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_07",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 31.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_08",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 34.5,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_09",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 38.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_10",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 41.5,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_11",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 45.0,
+      "y_m": 29.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_12",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 10.0,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_13",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 13.5,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_14",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 17.0,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_15",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 20.5,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_16",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 27.5,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_17",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 31.0,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_18",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 34.5,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_19",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 38.0,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_20",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 45.0,
+      "y_m": 32.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_21",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 24.0,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_22",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 27.5,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_23",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 31.0,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_24",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 34.5,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_25",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 38.0,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_26",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 41.5,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_27",
+      "label": "Wooden table (6 seats, green chairs)",
+      "x_m": 45.0,
+      "y_m": 35.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 2.4,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_28",
+      "label": "Curved island bench (green)",
+      "x_m": 21.44,
+      "y_m": 43.04,
+      "rotation_deg": 115,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_29",
+      "label": "Curved island bench (green)",
+      "x_m": 19.69,
+      "y_m": 45.23,
+      "rotation_deg": 142,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_30",
+      "label": "Curved island bench (green)",
+      "x_m": 17.14,
+      "y_m": 46.39,
+      "rotation_deg": 169,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_31",
+      "label": "Curved island bench (green)",
+      "x_m": 14.35,
+      "y_m": 46.27,
+      "rotation_deg": 196,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_32",
+      "label": "Curved island bench (green)",
+      "x_m": 11.91,
+      "y_m": 44.89,
+      "rotation_deg": 223,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_33",
+      "label": "Curved island bench (green)",
+      "x_m": 10.36,
+      "y_m": 42.55,
+      "rotation_deg": 250,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_34",
+      "label": "Island table",
+      "x_m": 14.0,
+      "y_m": 37.3,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_35",
+      "label": "Island table",
+      "x_m": 14.0,
+      "y_m": 39.9,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_36",
+      "label": "Island table",
+      "x_m": 14.0,
+      "y_m": 42.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_37",
+      "label": "Island table",
+      "x_m": 18.0,
+      "y_m": 37.3,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_38",
+      "label": "Island table",
+      "x_m": 18.0,
+      "y_m": 39.9,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_39",
+      "label": "Island table",
+      "x_m": 18.0,
+      "y_m": 42.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_40",
+      "label": "Curved island bench (green)",
+      "x_m": 38.44,
+      "y_m": 46.54,
+      "rotation_deg": 115,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_41",
+      "label": "Curved island bench (green)",
+      "x_m": 36.69,
+      "y_m": 48.73,
+      "rotation_deg": 142,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_42",
+      "label": "Curved island bench (green)",
+      "x_m": 34.14,
+      "y_m": 49.89,
+      "rotation_deg": 169,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_43",
+      "label": "Curved island bench (green)",
+      "x_m": 31.35,
+      "y_m": 49.77,
+      "rotation_deg": 196,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_44",
+      "label": "Curved island bench (green)",
+      "x_m": 28.91,
+      "y_m": 48.39,
+      "rotation_deg": 223,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_45",
+      "label": "Curved island bench (green)",
+      "x_m": 27.36,
+      "y_m": 46.05,
+      "rotation_deg": 250,
+      "dimensions_m": {
+        "width": 2.2,
+        "depth": 0.6,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_46",
+      "label": "Island table",
+      "x_m": 31.0,
+      "y_m": 40.8,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_47",
+      "label": "Island table",
+      "x_m": 31.0,
+      "y_m": 43.4,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_48",
+      "label": "Island table",
+      "x_m": 31.0,
+      "y_m": 46.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_49",
+      "label": "Island table",
+      "x_m": 35.0,
+      "y_m": 40.8,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_50",
+      "label": "Island table",
+      "x_m": 35.0,
+      "y_m": 43.4,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_51",
+      "label": "Island table",
+      "x_m": 35.0,
+      "y_m": 46.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_52",
+      "label": "Standard Table",
+      "x_m": 42.5,
+      "y_m": 39.0,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_53",
+      "label": "Standard Table",
+      "x_m": 45.5,
+      "y_m": 39.0,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_54",
+      "label": "Standard Table",
+      "x_m": 42.5,
+      "y_m": 42.5,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_55",
+      "label": "Standard Table",
+      "x_m": 45.5,
+      "y_m": 42.5,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_56",
+      "label": "Standard Table",
+      "x_m": 42.5,
+      "y_m": 46.0,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_57",
+      "label": "Standard Table",
+      "x_m": 45.5,
+      "y_m": 46.0,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_58",
+      "label": "Standard Table",
+      "x_m": 42.5,
+      "y_m": 49.5,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_59",
+      "label": "Standard Table",
+      "x_m": 45.5,
+      "y_m": 49.5,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_60",
+      "label": "Window table",
+      "x_m": 9.0,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_61",
+      "label": "Window table",
+      "x_m": 11.8,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_62",
+      "label": "Window table",
+      "x_m": 14.6,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_63",
+      "label": "Window table",
+      "x_m": 17.4,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_64",
+      "label": "Window table",
+      "x_m": 20.2,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_65",
+      "label": "Window table",
+      "x_m": 23.0,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_66",
+      "label": "Window table",
+      "x_m": 25.799999999999997,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_67",
+      "label": "Window table",
+      "x_m": 28.599999999999998,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_68",
+      "label": "Window table",
+      "x_m": 31.4,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_69",
+      "label": "Window table",
+      "x_m": 34.2,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_70",
+      "label": "Window table",
+      "x_m": 37.0,
+      "y_m": 52.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.6,
+        "depth": 0.8,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_71",
+      "label": "Round Table (4 seats)",
+      "x_m": 10.0,
+      "y_m": 49.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_72",
+      "label": "Round Table (4 seats)",
+      "x_m": 13.0,
+      "y_m": 49.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_73",
+      "label": "Round Table (4 seats)",
+      "x_m": 16.0,
+      "y_m": 49.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_74",
+      "label": "Round Table (4 seats)",
+      "x_m": 19.0,
+      "y_m": 49.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_75",
+      "label": "Round Table (4 seats)",
+      "x_m": 22.0,
+      "y_m": 49.2,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_76",
+      "label": "Round Table (4 seats)",
+      "x_m": 4.0,
+      "y_m": 35.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_77",
+      "label": "Round Table (4 seats)",
+      "x_m": 4.0,
+      "y_m": 50.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_78",
+      "label": "Round Table (4 seats)",
+      "x_m": 10.5,
+      "y_m": 23.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_79",
+      "label": "Round Table (4 seats)",
+      "x_m": 13.5,
+      "y_m": 23.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_80",
+      "label": "Round Table (4 seats)",
+      "x_m": 16.5,
+      "y_m": 23.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    }
+  ]
+}

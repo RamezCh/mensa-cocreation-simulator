@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api";
+import type { ActivityStep, Persona } from "../types";
+import { clockToMin, clone, download, minToClock, PERSONA_FALLBACK, STATION_KINDS, STATION_LABEL, TASK_LABEL, TASKS } from "../util";
+
+interface Props {
+  personas: Persona[];
+  onSave: (p: Persona[]) => Promise<void>;
+  onReset: () => Promise<void>;
+}
+
+const NEW_PERSONA: Persona = {
+  persona_id: "P_NEW",
+  name: "New persona",
+  color: "#9D755D",
+  daily_group_count_mean: 10,
+  arrival_windows: [{ start_min: 180, end_min: 300, weight: 1 }],
+  group_size_probs: { "1": 0.5, "2": 0.5 },
+  activity_sequence: [{ task: "eat", dwell_mean_min: 30, dwell_std_min: 5 }],
+  noise_limit_db: 65,
+  needs_power: false,
+  needs_writable_surface: false,
+  needs_call_pod: false,
+  balk_patience_min: 3,
+  stress_patience_min: 10,
+  queue_patience_min: 12,
+  min_lux: 200,
+  glare_sensitive: false,
+  side_station_prob: 0.4,
+  menu_weights: { main: 0.6, veg: 0.15, special: 0.1, pasta: 0.15 },
+  station_probs: { dessert: 0.25, yoghurt: 0.15, cake: 0.1, fruit: 0.15, coffee: 0.15, salad: 0.2, soup: 0.15, water: 0.3 },
+};
+
+function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  return (
+    <label className="pfield" title={hint}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export default function PersonaEditor({ personas, onSave, onReset }: Props) {
+  const [draft, setDraft] = useState<Persona[]>(personas);
+  const [sel, setSel] = useState(0);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const [showJson, setShowJson] = useState(false);
+  const [json, setJson] = useState("");
+  const [sets, setSets] = useState<{ name: string; n_personas: number }[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { setDraft(personas); setSel(0); }, [personas]);
+  useEffect(() => { api.personaSets().then(setSets).catch(() => setSets([])); }, []);
+  useEffect(() => { if (showJson) setJson(JSON.stringify(draft, null, 2)); }, [showJson, draft]);
+
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(personas), [draft, personas]);
+  const p = draft[sel];
+  const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
+  const set = (patch: Partial<Persona>) => setDraft(draft.map((x, i) => (i === sel ? { ...x, ...patch } : x)));
+  const uniqueId = (base: string) => {
+    const ids = new Set(draft.map((x) => x.persona_id));
+    let id = base, k = 2;
+    while (ids.has(id)) id = `${base}_${k++}`;
+    return id;
+  };
+
+  const validate = (list: Persona[]) => {
+    const ids = list.map((x) => x.persona_id);
+    if (new Set(ids).size !== ids.length) return "Persona ids must be unique.";
+    for (const x of list) {
+      if (!/^[A-Za-z0-9_-]+$/.test(x.persona_id)) return `Id "${x.persona_id}" may only use letters, digits, _ and -.`;
+      if (!x.arrival_windows.length) return `${x.name}: needs at least one arrival window.`;
+      if (!x.activity_sequence.length && !(x.activity_variants ?? []).length) return `${x.name}: needs at least one activity.`;
+      if (!Object.values(x.group_size_probs).some((v) => v > 0)) return `${x.name}: group sizes need a probability > 0.`;
+    }
+    return "";
+  };
+
+  const saveAll = async (list = draft) => {
+    const v = validate(list);
+    if (v) { setErr(v); return; }
+    setErr("");
+    try { await onSave(list); flash("Saved on the server — used by every future run, also after restarting the app."); }
+    catch (e: any) { setErr(e.message); }
+  };
+
+  if (!p) return <div className="empty">No personas. <button onClick={() => setDraft([clone(NEW_PERSONA)])}>Add one</button></div>;
+
+  const steps = p.activity_variants?.length ? null : p.activity_sequence;
+  const setStep = (i: number, patch: Partial<ActivityStep>) =>
+    set({ activity_sequence: p.activity_sequence.map((st, k) => (k === i ? { ...st, ...patch } : st)) });
+  const sizes = ["1", "2", "3", "4", "5", "6"];
+
+  return (
+    <div className="personas">
+      <div className="row between">
+        <h3>Personas {dirty && <span className="badge warn">unsaved changes</span>}</h3>
+        <div className="row">
+          {msg && <span className="ok small">{msg}</span>}
+          <button className="primary" onClick={() => saveAll()} disabled={!dirty}>Save personas</button>
+        </div>
+      </div>
+      <p className="muted small">
+        Personas are stored on the server (<code>backend/storage/personas.json</code>) and survive restarts. Every simulation run also keeps a
+        copy of the personas it used. Save named <b>persona sets</b> (e.g. "survey WS 26/27", "exam week") to switch between scenarios.
+      </p>
+      <div className="row persona-toolbar">
+        <button onClick={() => { const n = { ...clone(NEW_PERSONA), persona_id: uniqueId("P_NEW") }; setDraft([...draft, n]); setSel(draft.length); }}>+ Add persona</button>
+        <button onClick={() => { const c = { ...clone(p), persona_id: uniqueId(p.persona_id + "_COPY"), name: p.name + " (copy)" }; setDraft([...draft, c]); setSel(draft.length); }}>Duplicate</button>
+        <button className="danger" disabled={draft.length <= 1} onClick={() => {
+          if (!confirm(`Remove persona "${p.name}" from the list? (Takes effect when you save.)`)) return;
+          setDraft(draft.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1));
+        }}>Delete</button>
+        <span className="sep" />
+        <button onClick={() => download("personas.json", JSON.stringify(draft, null, 2))}>Export JSON</button>
+        <button onClick={() => fileRef.current?.click()}>Import JSON</button>
+        <input ref={fileRef} type="file" accept=".json" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = "";
+          if (!f) return;
+          try { const list = JSON.parse(await f.text()); if (!Array.isArray(list)) throw new Error("expected a JSON array"); setDraft(list); setSel(0); flash("Imported — review and press Save."); }
+          catch (er: any) { setErr(`Import failed: ${er.message}`); }
+        }} />
+        <span className="sep" />
+        <select value="" onChange={async (e) => {
+          const n = e.target.value; if (!n) return;
+          if (dirty && !confirm("Replace the current (unsaved) personas with this set?")) return;
+          setDraft(await api.personaSet(n)); setSel(0); flash(`Loaded set "${n}" — press Save to use it for runs.`);
+        }} aria-label="Load persona set">
+          <option value="">Load persona set…</option>
+          {sets.map((s) => <option key={s.name} value={s.name}>{s.name} ({s.n_personas})</option>)}
+        </select>
+        <button onClick={async () => {
+          const n = prompt("Name for this persona set (letters, digits, _ or -):", "my_scenario");
+          if (!n) return;
+          try { await api.savePersonaSet(n.replace(/[^A-Za-z0-9_-]/g, "_"), draft); setSets(await api.personaSets()); flash(`Saved set "${n}".`); }
+          catch (er: any) { setErr(er.message); }
+        }}>Save as set…</button>
+        {sets.length > 0 && <button className="small-btn" onClick={async () => {
+          const n = prompt(`Delete which set? (${sets.map((s) => s.name).join(", ")})`); if (!n) return;
+          if (!confirm(`Delete persona set "${n}" permanently?`)) return;
+          try { await api.deletePersonaSet(n); setSets(await api.personaSets()); } catch (er: any) { setErr(er.message); }
+        }}>Delete a set</button>}
+        <button onClick={async () => { if (confirm("Restore the 6 seed personas? Your saved personas will be replaced.")) await onReset(); }}>Reset to seed</button>
+      </div>
+      {err && <div className="issue error">{err}</div>}
+
+      <div className="persona-grid">
+        <div className="persona-list">
+          {draft.map((x, i) => (
+            <button key={i} className={`persona-item ${i === sel ? "on" : ""}`} onClick={() => setSel(i)}>
+              <i className="dot" style={{ background: x.color ?? PERSONA_FALLBACK[i % 8] }} />
+              <span><b>{x.name}</b><br /><span className="muted small">{x.persona_id} · {x.daily_group_count_mean} groups/day</span></span>
+            </button>
+          ))}
+        </div>
+
+        <div className="persona-form">
+          <h4>Identity</h4>
+          <div className="pgrid">
+            <Field label="Name"><input value={p.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="Id"><input value={p.persona_id} onChange={(e) => set({ persona_id: e.target.value.replace(/[^A-Za-z0-9_-]/g, "_") })} /></Field>
+            <Field label="Colour"><input type="color" value={p.color ?? "#888888"} onChange={(e) => set({ color: e.target.value })} /></Field>
+            <Field label="Groups per day" hint="Mean of a Poisson draw per simulated day"><input type="number" min={0} step={1} value={p.daily_group_count_mean} onChange={(e) => set({ daily_group_count_mean: +e.target.value })} /></Field>
+          </div>
+
+          <h4>When they arrive</h4>
+          {p.arrival_windows.map((w, i) => (
+            <div key={i} className="row">
+              <input type="time" step={300} value={minToClock(w.start_min)} onChange={(e) => set({ arrival_windows: p.arrival_windows.map((x, k) => k === i ? { ...x, start_min: clockToMin(e.target.value) } : x) })} />
+              <span className="small">to</span>
+              <input type="time" step={300} value={minToClock(w.end_min)} onChange={(e) => set({ arrival_windows: p.arrival_windows.map((x, k) => k === i ? { ...x, end_min: clockToMin(e.target.value) } : x) })} />
+              <span className="small">weight</span>
+              <input type="number" step={0.1} min={0} style={{ width: 64 }} value={w.weight} onChange={(e) => set({ arrival_windows: p.arrival_windows.map((x, k) => k === i ? { ...x, weight: +e.target.value } : x) })} />
+              <button className="icon" title="Remove window" onClick={() => set({ arrival_windows: p.arrival_windows.filter((_, k) => k !== i) })}>✕</button>
+            </div>
+          ))}
+          <button className="small-btn" onClick={() => set({ arrival_windows: [...p.arrival_windows, { start_min: 180, end_min: 240, weight: 1 }] })}>+ Arrival window</button>
+
+          <h4>Group size probabilities</h4>
+          <div className="row">
+            {sizes.map((k) => (
+              <label key={k} className="pfield tiny"><span>{k} {k === "1" ? "person" : "people"}</span>
+                <input type="number" step={0.05} min={0} max={1} value={p.group_size_probs[k] ?? 0}
+                  onChange={(e) => { const g = { ...p.group_size_probs, [k]: +e.target.value }; if (!+e.target.value) delete g[k]; set({ group_size_probs: g }); }} />
+              </label>
+            ))}
+          </div>
+
+          <h4>What they do (in order)</h4>
+          {steps ? (
+            <>
+              {steps.map((st, i) => (
+                <div key={i} className="row step-row">
+                  <select value={st.task} onChange={(e) => setStep(i, { task: e.target.value })}>
+                    {TASKS.map((t) => <option key={t} value={t}>{TASK_LABEL[t]}</option>)}
+                  </select>
+                  <span className="small">for</span>
+                  <input type="number" min={5} style={{ width: 60 }} value={st.dwell_mean_min} onChange={(e) => setStep(i, { dwell_mean_min: +e.target.value })} />
+                  <span className="small">± </span>
+                  <input type="number" min={0} style={{ width: 52 }} value={st.dwell_std_min} onChange={(e) => setStep(i, { dwell_std_min: +e.target.value })} />
+                  <span className="small">min · chance</span>
+                  <input type="number" min={0} max={1} step={0.05} style={{ width: 60 }} value={st.probability ?? 1} onChange={(e) => setStep(i, { probability: +e.target.value })} />
+                  <span className="small">buys</span>
+                  <select value={st.purchase ?? ""} onChange={(e) => setStep(i, { purchase: (e.target.value || null) as ActivityStep["purchase"] })}>
+                    <option value="">default</option><option value="meal">meal</option><option value="snack">snack / coffee</option><option value="none">nothing</option>
+                  </select>
+                  <button className="icon" title="Remove step" onClick={() => set({ activity_sequence: steps.filter((_, k) => k !== i) })}>✕</button>
+                </div>
+              ))}
+              <button className="small-btn" onClick={() => set({ activity_sequence: [...steps, { task: "solo_study", dwell_mean_min: 60, dwell_std_min: 10 }] })}>+ Activity</button>
+            </>
+          ) : (
+            <p className="muted small">This persona uses alternative activity sequences (<code>activity_variants</code>) — edit them in the JSON below.</p>
+          )}
+
+          <h4>Comfort & needs</h4>
+          <div className="pgrid">
+            <Field label="Noise limit (dB)" hint="Above this level they get stressed"><input type="number" step={0.5} value={p.noise_limit_db} onChange={(e) => set({ noise_limit_db: +e.target.value })} /></Field>
+            <Field label="Leaves after (stressed min)"><input type="number" min={1} value={p.stress_patience_min ?? 10} onChange={(e) => set({ stress_patience_min: +e.target.value })} /></Field>
+            <Field label="Seat search patience (min)"><input type="number" min={0} value={p.balk_patience_min} onChange={(e) => set({ balk_patience_min: +e.target.value })} /></Field>
+            <Field label="Max queue wait (min)"><input type="number" min={1} value={p.queue_patience_min ?? 15} onChange={(e) => set({ queue_patience_min: +e.target.value })} /></Field>
+            <Field label="Needs light (lux)" hint="Reading/laptop ≈ 500, eating ≈ 200"><input type="number" min={0} step={50} value={p.min_lux ?? 200} onChange={(e) => set({ min_lux: +e.target.value })} /></Field>
+            <Field label="Own voice level (dB, optional)"><input type="number" step={1} value={p.emission_db ?? ""} placeholder="by activity" onChange={(e) => set({ emission_db: e.target.value === "" ? undefined : +e.target.value })} /></Field>
+          </div>
+          <div className="checks">
+            {([["needs_power", "Needs a power socket"], ["needs_writable_surface", "Needs a whiteboard / writable table"], ["needs_call_pod", "Prefers a call pod"], ["glare_sensitive", "Avoids direct sun glare"]] as const).map(([k, t]) => (
+              <label key={k} className="check"><input type="checkbox" checked={!!p[k]} onChange={(e) => set({ [k]: e.target.checked } as any)} /> {t}</label>
+            ))}
+          </div>
+
+          <h4>Food choices</h4>
+          <div className="row">
+            {["main", "veg", "special", "pasta"].map((k) => (
+              <label key={k} className="pfield tiny"><span>{k}</span>
+                <input type="number" step={0.05} min={0} max={1} value={p.menu_weights?.[k] ?? 0} onChange={(e) => set({ menu_weights: { ...(p.menu_weights ?? {}), [k]: +e.target.value } })} />
+              </label>
+            ))}
+          </div>
+          <p className="muted small">Chance to also visit each self-service station:</p>
+          <div className="row">
+            {STATION_KINDS.map((k) => (
+              <label key={k} className="pfield tiny"><span>{STATION_LABEL[k]}</span>
+                <input type="number" step={0.05} min={0} max={1} value={p.station_probs?.[k] ?? 0} onChange={(e) => set({ station_probs: { ...(p.station_probs ?? {}), [k]: +e.target.value } })} />
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <button className="small-btn" onClick={() => setShowJson(!showJson)}>{showJson ? "▾" : "▸"} Advanced: edit all personas as JSON</button>
+      {showJson && (
+        <>
+          <textarea className="code" rows={20} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} />
+          <button onClick={() => {
+            try { const list = JSON.parse(json); if (!Array.isArray(list)) throw new Error("expected a JSON array"); setDraft(list); setErr(""); flash("Applied — press Save personas."); }
+            catch (e: any) { setErr(e.message); }
+          }}>Apply JSON</button>
+        </>
+      )}
+    </div>
+  );
+}
