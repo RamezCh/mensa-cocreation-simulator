@@ -273,3 +273,17 @@ textarea.code { width: 100%; font-family: ui-monospace, Consolas, monospace; fon
 details.advanced { margin: 4px 0 8px; font-size: 12px; }
 details.advanced summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 @media (max-width: 1100px) { .live { grid-template-columns: 1fr; } }
+label.inline { flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--fg, inherit); }
+label.inline input[type="time"] { width: auto; }
+.chairs .chair { fill: #b98b57; stroke: #7a5630; stroke-width: 0.03; }
+.chairs .chair.moved { fill: #f2a541; stroke: #b25e00; stroke-width: 0.05; }
+.chairs .stool { fill: #ffffff; stroke: #8c8c8c; stroke-width: 0.04; }
+.chairs .stool.moved { stroke: #b25e00; stroke-width: 0.06; }
+.chairs .bench-seat rect { fill: #c9a273; stroke: #7a5630; stroke-width: 0.03; }
+.staff-list { list-style: none; padding: 0; margin: 4px 0; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }
+.staff-list .tag { font-size: 11px; padding: 0 6px; border-radius: 999px; margin-left: 4px; }
+.tag.rude { background: #fde2e1; color: #a1251b; } .tag.polite { background: #e3f4e6; color: #1e6b32; } .tag.neutral { background: #eef0f2; color: #555; }
+.chair-swatch { display: inline-block; width: 10px; height: 10px; background: #f2a541; border: 1px solid #b25e00; border-radius: 2px; vertical-align: -1px; }
+.staff-editor { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
+.staff-table input, .staff-table select { width: 100%; min-width: 70px; }
+.staff-table td:first-child input { min-width: 220px; }

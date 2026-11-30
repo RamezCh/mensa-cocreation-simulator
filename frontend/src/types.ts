@@ -26,6 +26,9 @@ export interface Feature {
   side_station?: boolean;
   role?: "entrance" | "exit" | "both";
   station_kind?: string;
+  staff_id?: string;
+  landing_x?: number;
+  landing_y?: number;
 }
 
 export interface Room {
@@ -65,6 +68,8 @@ export interface Item {
   dimensions_m: { width: number; depth: number; height: number };
   properties: ItemProperties;
   modes: Mode[];
+  seating?: "chairs" | "benches" | "stools" | "none";
+  color?: string;
 }
 
 export interface Layout {
@@ -176,7 +181,7 @@ export interface SimResult {
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
   door_balks: number;
-  grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]> };
+  grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]>; traffic?: Record<string, (number | null)[][]> };
   validation: Validation;
   telemetry_file: string | null;
 }
@@ -207,6 +212,8 @@ export interface Persona {
   queue_patience_min?: number;
   station_probs?: Record<string, number>;
   category?: string;
+  portion_size?: number;
+  scoop_speed?: number;
   stress_recovery_per_min?: number;
   activity_variants?: { weight: number; sequence: ActivityStep[] }[];
   noise_limit_db: number;
@@ -220,7 +227,7 @@ export interface Persona {
 
 export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | null;
 
-export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "balking" | "queues";
+export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffic" | "both" | "balking" | "queues";
 
 /** One simulated day (first seed), minute by minute, for the live view. */
 export interface Playback {
@@ -232,5 +239,31 @@ export interface Playback {
   entrances: [number, number][];
   exits: [number, number][];
   servers: { fid: string; kind: string; station_kind: string | null; label: string }[];
+  chair_moves?: [number, number, number][]; // minute, item index, +chairs carried in / -lent out
+  staff?: Record<string, { name: string; friendliness: string; time_factor: number; color?: string }>;
+  noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
+}
+
+/** A value grid drawn as a semi-transparent image over the plan. */
+export interface HeatLayer {
+  x0: number;
+  y0: number;
+  cell: number;
+  nx: number;
+  ny: number;
+  values: (number | null)[][];
+  color: (v: number) => [number, number, number] | [number, number, number, number]; // optional alpha 0..1
+  opacity?: number;
 }
 export type Period = "morning" | "lunch" | "extended";
+
+/** A cashier profile: how fast they work and how they treat people. */
+export interface StaffProfile {
+  staff_id: string;
+  name: string;
+  role?: "cashier";
+  time_factor: number;
+  friendliness: "rude" | "neutral" | "polite";
+  weight: number;
+  color?: string;
+}

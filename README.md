@@ -72,7 +72,9 @@ The tests cover geometry, collision, daisy-chain power, egress blocking, distanc
 - **The room**: any shape, entry doors, stairs (entrance / exit), elevators, columns, power outlets, windows and decorative floor zones (drawing only).
 - **The service**: tray carts, food lines (interchangeable lines share an offering), cashier lanes (with salad / dessert side stations), cutlery & napkins, a croissant & pastry counter for the morning, self-service stations (coffee, cake, dessert, yoghurt, fruit, salad, soup, water refill), the tray / dish return.
 - **The furniture**: tables of every shape (square 6-seaters, round, 2-seaters, long tables), sofas, armchairs, acoustic dividers, phone pods, custom furniture with time-based modes.
+- **Chairs**: every table shows its chairs; bigger groups pull chairs over from nearby tables when no table is big enough.
+- **Staff**: cashier profiles (fast & rude, slow & polite, …) drawn per day; self-service food counters where plate size and scooping speed set the pace.
 - **The people**: 10 editable personas (Bachelor, Master, PhD, staff, professor, external, coffee break) with arrival times, group sizes, activities, noise tolerance, food choices and queue patience, saved on the server and as named sets.
 - **Conditions**: sound-absorbing ceiling panels, opening hours (to 14:30 or 18:00), visitor volume.
-- **Live view**: play one simulated day on the floor plan: one dot per person coloured by journey step or persona, tables coloured by how loud it is, a live headcount per step.
-- **Results**: occupancy, noise and early exits, queues and waits, balking, time-series charts, and a side-by-side scorecard of saved runs.
+- **Live view / replay**: play one simulated day on the floor plan, from real time up to 15 minutes per second, or jump to any time: one dot per person coloured by journey step or persona, a traffic heatmap (last 15 minutes), a live noise map, or both combined, tables coloured by how loud it is, a live headcount per step.
+- **Results**: occupancy, traffic heatmap (where people walk and queue), noise map, traffic + noise combined, early exits, queues and waits, balking, time-series charts, and a side-by-side scorecard of saved runs.

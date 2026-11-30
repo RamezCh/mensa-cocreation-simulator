@@ -69,6 +69,8 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "call_hours": sp[si["CALL"]].sum() / 60.0,
         "peak_lunch_throughput_per_h": peak,
         "lunch_covers": float(eat[lo:hi].sum()) if hi > lo else 0.0,
+        "chairs_borrowed": float(res["chairs_moved"]),
+        "groups_pulling_up_chairs": float(res["borrow_groups"]),
         "mean_room_db": float(op.mean()),
         "mean_lunch_room_db": float(lunch_db.mean()),
         "peak_room_db": float(op.max()),
@@ -97,6 +99,8 @@ def _flow_kpis(res: Dict, arrived: float, lo: int, hi: int) -> Dict:
         "meals_sold": float(res["meals_sold"]),
         "snacks_sold": float(res["snacks_sold"]),
         "breakfasts_sold": float(res["breakfasts_sold"]),
+        "served_by_rude_cashier_pct": 100.0 * res["p_rude"].sum() / max(1.0, float(res["meals_sold"] + res["snacks_sold"] + res["breakfasts_sold"])),
+        "served_by_polite_cashier_pct": 100.0 * res["p_polite"].sum() / max(1.0, float(res["meals_sold"] + res["snacks_sold"] + res["breakfasts_sold"])),
     }
 
 
@@ -107,7 +111,7 @@ def circularity_pct(layout: Layout) -> float:
 
 
 def run_simulation(layout: Layout, personas: List[Persona], params: SimulationParams,
-                   runs_dir: Optional[Path] = None) -> Dict:
+                   runs_dir: Optional[Path] = None, staff: Optional[list] = None) -> Dict:
     t0 = time.time()
     gamma_base = params.absorption_gamma if params.absorption_gamma is not None else layout.room.absorption_gamma
     baffles = params.ceiling_baffles if params.ceiling_baffles is not None else layout.room.ceiling_baffles
@@ -126,7 +130,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     for k, seed in enumerate(seeds):
         want_tel = params.telemetry == "all" or (params.telemetry == "first_seed" and k == 0)
         r = run_seed(prep, personas, seed, record_telemetry=want_tel, demand_scale=demand,
-                     record_playback=params.playback and k == 0)
+                     record_playback=params.playback and k == 0, staff=staff)
         if r.get("playback"):
             playback = {**r["playback"], "seed": seed, "states": ALL_STATES}
         r["playback"] = None
@@ -171,11 +175,13 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     balk_desired = mean_of("item_balk_desired")
     over60 = mean_of("over60")
     groups = mean_of("item_groups")
+    chairs_in = mean_of("item_chairs_in")
     active_periods = [k for k, (_, lo, hi) in enumerate(PERIODS) if lo < T]
     item_metrics = {}
     for i, iid in enumerate(prep.item_ids):
         m = {"seated_groups": round(float(groups[i]), 2),
              "noise_exits": round(float(noise_exits[i]), 3),
+             "chairs_pulled_up": round(float(chairs_in[i]), 2),
              "balk_desired": round(float(balk_desired[i]), 3),
              "pct_minutes_over_60db": round(100.0 * float(over60[i]) / T, 1),
              "mean_db_occupied": None if math.isnan(item_exp[i]) else round(float(item_exp[i]), 1)}
@@ -192,6 +198,14 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     grid = {"x0": g["x0"], "y0": g["y0"], "cell": g["cell"], "nx": g["nx"], "ny": g["ny"], "layers": {}}
     for k in active_periods:
         grid["layers"][PERIODS[k][0]] = prep.field.grid_db(srcE[:, k])
+    # traffic: people passing through each cell per hour (mean over seeds)
+    trf = mean_of("traffic")
+    inside = prep.field.grid["inside"]
+    grid["traffic"] = {}
+    for k in active_periods:
+        hours = max(1e-9, (min(PERIODS[k][2], T) - PERIODS[k][1]) / 60.0)
+        lay = np.where(inside, trf[k] / hours, np.nan)
+        grid["traffic"][PERIODS[k][0]] = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in lay]
 
     # ------------------------------------------------------------ persona table
     def pmean(key):

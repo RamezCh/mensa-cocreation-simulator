@@ -1,4 +1,4 @@
-import type { FurniturePreset, Layout, Persona, RoomTemplate, RunSummary, SimResult, Validation } from "./types";
+import type { FurniturePreset, Layout, Persona, StaffProfile, RoomTemplate, RunSummary, SimResult, Validation } from "./types";
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -54,6 +54,9 @@ export const api = {
   personas: () => req<Persona[]>("GET", "/api/personas"),
   savePersonas: (p: Persona[]) => req<{ saved: number }>("PUT", "/api/personas", p),
   resetPersonas: () => req<Persona[]>("POST", "/api/personas/reset"),
+  staff: () => req<StaffProfile[]>("GET", "/api/staff"),
+  saveStaff: (s: StaffProfile[]) => req<{ saved: number }>("PUT", "/api/staff", s),
+  resetStaff: () => req<StaffProfile[]>("POST", "/api/staff/reset"),
   personaSets: () => req<{ name: string; n_personas: number }[]>("GET", "/api/persona-sets"),
   personaSet: (n: string) => req<Persona[]>("GET", `/api/persona-sets/${encodeURIComponent(n)}`),
   savePersonaSet: (n: string, p: Persona[]) => req<{ saved: string }>("PUT", `/api/persona-sets/${encodeURIComponent(n)}`, p),

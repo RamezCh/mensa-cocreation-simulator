@@ -79,7 +79,18 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 | Circularity score | % of furniture items with `circular_repo_item: true` |
 | also | lunch covers, call hours, mean/peak room dB, mean experienced dB, morning/lunch seat utilisation, per-persona balk/exit/served %, meals / croissant breakfasts / snacks sold |
 
-### 2.6 Telemetry (Schema 3)
+### 2.5b Chairs and chair borrowing
+Each item has a seating style (`item.seating`: `chairs`, `benches`, `stools`, `none`; inferred from the label and height if missing: sofas / armchairs / pods / dividers / banquettes → none, labels with "bench" → benches, height ≥ 1.0 m → stools, otherwise chairs). The editor draws one chair per seat (long sides first, then the ends) and hides chairs that would stand in a wall or another piece of furniture.
+
+If a group of 3+ finds no table with enough free seats, it tries (probability 0.8) to **pull up chairs**: it picks, by the usual utility, a table that allows its task, has at least one free seat and is at most `MAX_EXTRA_CHAIRS` = 2 short, and takes the missing chairs from free seats at tables with movable chairs within 6 m (nearest first). The donor tables' capacity drops and the receiving table's capacity rises by the same number; the chairs go back when the group leaves the table. KPIs: `chairs_borrowed`, `groups_pulling_up_chairs`; per item `chairs_pulled_up`. The live recording has `chair_moves` = `[minute, item, ±chairs]`, so the frontend draws the moved chairs (orange) and seats people on them.
+
+### 2.5c Self-service scooping and cashier staff
+Food lines and the self-scooped stations (bakery, salad, soup, yoghurt, fruit, dessert) take `service_s × portion_size / scoop_speed` per person (persona fields, both default 1). Cashier lanes take `service_s × time_factor` of the cashier on duty. Cashier profiles (`StaffProfile`: `staff_id, name, time_factor, friendliness ∈ rude | neutral | polite, weight`) live in `backend/storage/staff.json` (seed `backend/app/data/staff.json`, API `GET|PUT /api/staff`, `POST /api/staff/reset`). Each seed draws one profile per lane by weight from a separate random stream, unless the lane's `staff_id` pins one. After paying, a rude cashier adds 3 to the group's acoustic-stress counter and a polite one subtracts 2 (floor −3), so manner shifts how long people tolerate noise. KPIs: `served_by_rude_cashier_pct`, `served_by_polite_cashier_pct`. Each run stores the staff snapshot (`staff.json`) and, for the recorded day, who was on which lane (`playback.staff`).
+
+### 2.6 Traffic heatmap
+Every minute each group present has a position: its table centre when seated, its spot in a queue (see section 6), the cashier exit after paying, or its last position while searching. When the position changes between two minutes (including entrance → first position and last position → exit) the straight segment is added to a 1 m grid as footfall (each person counts about once per cell crossed). The grid is summed per period (morning / lunch / extended), averaged over seeds and divided by the period's hours: `result.grid.traffic[period]` = people passing per m² per hour, shown in the **Where do people walk?** overlay. Paths are straight lines, so they can cross furniture; read the map as "where the flows go", not as exact footsteps.
+
+### 2.7 Telemetry (Schema 3)
 Per run, either the first seed (default), all seeds or none is written to `backend/storage/runs/<run_id>/sim_telemetry.parquet` (or `.csv.gz` without pyarrow). Columns: `layout_id, seed, minute, group_id, persona_id, group_size, state, item_id, local_db, db_excess, utility_score`. There is one row per group per minute while it is searching or seated, plus one row for each terminal event (BALKED, LEFT_EARLY_NOISE).
 
 ---
@@ -132,7 +143,13 @@ With `params.playback` (on by default) the first seed is recorded minute by minu
 - `groups`: `[persona index, size, entrance index, exit index]` per group.
 - `frames[t]`: a flat list of 6 integers per group present at minute *t*: `group, state, x·10, y·10, item, extra`. Seated groups have `item ≥ 0` and `extra` = their first seat index at the table. Groups in the flow have `item = −1`, their position in decimetres, and `extra` = server index + 1 (which cart, counter, station or lane).
 - `item_db[t]`: the sound level at every item at minute *t*.
-- `entrances`, `exits` (stairs by role, otherwise doors) and `servers` (id, kind, station kind, label).
+- `entrances`, `exits` (stairs by role at their `landing_x/landing_y`, else their centre; otherwise doors) and `servers` (id, kind, station kind, label).
+
+- `noise_grid`: the room's sound field on the 1 m grid every 2 minutes (`frames` = one dB value per inside cell, row by row; `inside` marks which cells are in the room). Drawn by the **Noise right now** heatmap. **Traffic + noise** draws the noise map at reduced opacity with the traffic layer on top in a single purple hue whose opacity grows with footfall (the Results tab has the same combination as *Walking + noise*).
+
+The **Traffic (last 15 min)** heatmap is computed in the browser from the frames: every group's move between consecutive minutes (entrance → first position, position → position, last position → exit) is drawn as a straight segment into a 1 m grid.
+
+Speeds go from real time (1/60 simulated minute per second, clock with seconds) to 15 simulated minutes per second; the timeline, a *Go to* time field and ±1 / ±10 minute steps let you replay any moment.
 
 Queue positions start at the counter front and run along the queue direction (inward wall normal, the island's +normal side, or back up a cashier lane) at 0.6 m per person, folding into a snake after 8 people and clamped to the room. The frontend draws one dot per person, places seated people on an ellipse around their table, interpolates positions between minutes (arriving groups walk in from their entrance, departing groups walk out to their exit) and colours tables by the current `item_db` level. A recording is roughly 0.4–0.5 MB of JSON for a busy day.
 
@@ -154,15 +171,15 @@ Persona fields beyond the spec: `category` (Bachelor student, Master student, Ph
 
 | id | category | groups/day × layout demand | arrives | does | noise limit |
 |---|---|---|---|---|---|
-| `P_BACHELOR_LUNCH` | Bachelor student | 30 | lecture breaks 11:30 / 12:15 / 13:15 | eat 25 min, 40 % chat 15 min | 75 dB |
+| `P_BACHELOR_LUNCH` | Bachelor student | 30 | lecture breaks 11:30 / 12:15 / 13:15 | eat 25 min, 40 % chat 15 min, big plate (1.2) | 75 dB |
 | `P_BACHELOR_BREAKFAST` | Bachelor student | 12 | 08:30–10:30 | croissant 20 min (×0.6), 30 % study | 70 dB |
 | `P_BACHELOR_TEAM` | Bachelor student | 6 | 09:00–10:30, 13:20–14:10 | group work (power + writable), sometimes lunch first | 70 dB |
 | `P_MASTER_LUNCH` | Master student | 20 | 11:15–12:45 | eat 30 min, 30 % study 40 min | 73 dB |
 | `P_MASTER_STUDY` | Master student | 12 | 08:00–10:00 | study ~110 min with power, optional breakfast and call | 62 dB |
 | `P_PHD` | PhD | 14 | 12:00–13:00 | eat 35 min, 35 % coffee & talk | 72 dB |
-| `P_STAFF` | Staff | 12 | 11:30–13:00 | eat 30 min, queue patience 10 min | 71 dB |
+| `P_STAFF` | Staff | 12 | 11:30–13:00 | eat 30 min, queue patience 10 min, quick at the counters (1.2) | 71 dB |
 | `P_PROFESSOR` | Professor | 4 | 12:00–13:30 | eat 40 min, patience 8 min | 70 dB |
-| `P_EXTERNAL` | External | 6 | 11:30–13:30 | eat 30 min, more specials and desserts | 73 dB |
+| `P_EXTERNAL` | External | 6 | 11:30–13:30 | eat 30 min, more specials and desserts, slow at the counters (0.75) | 73 dB |
 | `P_COFFEE_BREAK` | Mixed | 14 | 09:15–10:45, 13:30–14:25 | coffee / cake / croissant, talk 20 min | 72 dB |
 
 The values are plausible starting points, not survey data: replace them once you have counts or a survey. If `backend/storage/personas.json` was saved with an older version, press **Reset to seed** in the Personas tab to load this set.
@@ -171,7 +188,7 @@ The values are plausible starting points, not survey data: replace them once you
 
 - **Schema 1, `layout_config.json`:** exactly as in the spec, plus optional `name`, `description`, feature `depth_m` (counter) and item property `daisy_chain`. See `backend/app/data/layouts/*.json`.
 - **Schema 2, `personas.json`:** as in the spec, plus optional `category`, `activity_variants`, step `probability` and `purchase`, `stress_patience_min`, `stress_recovery_per_min`, `emission_db` and `color`. Unknown keys are preserved, so survey pipelines can add metadata.
-- **Schema 3:** see 2.6.
+- **Schema 3:** see 2.7.
 
 Pydantic validates everything at the API boundary (`backend/app/schemas.py`).
 
@@ -218,25 +235,26 @@ The hub's dividers and quiet zone keep most of the morning studiers in when lunc
 
   | KPI | BHT | TU |
   |---|---|---|
-  | Seats | 304 | 358 |
+  | Seats | 273 | 358 |
   | Visitors / day | ~1,100 | ~1,290 |
   | Croissant breakfasts / hot meals | ~100 / ~810 | ~120 / ~950 |
-  | Mean meal wait (P90) | 6.1 min (10.7) | 3.3 min (5.5) |
-  | Longest queues | the 3 cashiers, ~27 people each | the main-dish lines, ~13 people |
+  | Mean meal wait (P90) | 6.5 min (11.1) | 3.3 min (5.5) |
+  | Longest queues | the 3 cashiers, ~23–28 people each | the main-dish lines, ~13 people |
   | Peak queue overflow outside lanes | ~50 people | ~13 people |
-  | Balking (no seat / queue too long) | 3.4 % | 6.2 % |
-  | Noise early-exit rate | 15 % | 17 % |
+  | Balking (no seat / queue too long) | 4.4 % | 6.2 % |
+  | Noise early-exit rate | 18 % | 17 % |
   | Mean lunch room level | 66.9 dB | 67.2 dB |
 
-  At BHT the three cashiers are the bottleneck when the 12:15 lecture break arrives. At TU the six cashiers keep up, but the hall fills up and the four round islands get loud. In both canteens the professors and the master students who study in the morning are the groups most often driven out by noise.
+  At BHT the three cashiers are the bottleneck when the 12:15 lecture break arrives; the traffic map shows the busiest floor between the food counters and the tray carts, west of the cashiers at the cutlery spots, and on the way to the dish return and exit stairs. At TU the six cashiers keep up, but the hall fills up and the four round islands get loud. In both canteens the professors and the master students who study in the morning are the groups most often driven out by noise.
 
 ### 9.1 Sources for the BHT & TU layouts (and what is estimated)
 
 | | BHT Mensa (Haus Bauwesen, Mensa level) | TU Mensa (ground floor, EG) |
 |---|---|---|
-| Traced from the floor plan | Hall 36.0 × 25.4 m (rooms D M/101 + D M/102), 6 m column grid, two internal staircases (19 steps, 30 cm treads; used for the scale), two lifts on the east wall, door D V1/007 (north), side staircase D V1/006 (west), service doors (east) | Serving block with island counters and a row of cashier booths, entrance lobby with stairs and lifts (east), dining hall with four round islands in a wave (tables inside, curved bench on one side), long tables between the islands, round tables, table row along the façade, stairs down in the hall |
-| From a student's description | 6 food lines (4 identical), 3 vertical cashier lanes with a salad / pasta / fruit / yoghurt / cake stop, tray carts at each lane start and by the entrance stairs, entrance and exit stairs, dish return by the exit stairs, furniture mix (6-seat squares, round, two-seat, sofas, normal chairs) | – |
-| **Estimated** | Which staircase is entrance and which exit, counter and lane positions, croissant / coffee / cake / water / cutlery stations, furniture positions and counts, service times | Scale (~30 px/m from the structural grid), the hall's east end (cut off on the plan), which counter serves what, number of cashiers (6), stations, service times |
+| Traced from the floor plan | Hall 36.0 × 25.4 m (rooms D M/101 + D M/102), 6 m column grid, two internal staircases (19 steps, 30 cm treads; used for the scale) | Serving block with island counters and a row of cashier booths, entrance lobby with stairs and lifts (east), dining hall with four round islands in a wave (tables inside, curved bench on one side), long tables between the islands, round tables, table row along the façade, stairs down in the hall |
+| From photos | wooden tables with chairs and with benches, Chesterfield leather sofas, a long white tall table with white bar stools, a grey banquette along the window wall with small tables |
+| From a student's description | no doors: in by the entrance stairs, out by the exit stairs (the kitchen door behind the food counters is outside this room); you arrive at the top of the entrance stairs facing the food counters, with three tray stacks beside the landing; lifts on the top wall above the entrance stairs; a tray cart at the start of each cashier lane on the left; the long tray & dish return line with Restmüll right before the exit stairs; 6 food lines (4 identical) on the right (east wall) in front of the cashiers; 3 cashier lanes with their tray carts between the two staircases (lanes 1–2 with a salad / pasta / fruit stop); yoghurt, cake, crème and water refill before the bottom lane; two cutlery & napkin spots after the cashiers in the middle of the hall; a tall wooden table for ~20 people in the centre; furniture mix (6-seat squares, round, two-seat, sofas, normal chairs) | – |
+| **Estimated** | Which plan staircase is entrance and which exit, the number of lifts (3), exact counter / lane / station positions, croissant and coffee counter, furniture positions and counts, service times | Scale (~30 px/m from the structural grid), the hall's east end (cut off on the plan), which counter serves what, number of cashiers (6), stations, service times |
 
 Both layouts are ordinary layout files: correct anything you know better in the editor and save.
 

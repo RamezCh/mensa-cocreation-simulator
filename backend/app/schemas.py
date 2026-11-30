@@ -81,6 +81,9 @@ class Feature(_Loose):
     side_station: Optional[bool] = None
     role: Optional[Literal["entrance", "exit", "both"]] = None
     station_kind: Optional[str] = None  # station: one of STATION_KINDS
+    landing_x: Optional[float] = None  # stairs: where people step on / off (default: the stair centre)
+    landing_y: Optional[float] = None
+    staff_id: Optional[str] = None  # cashier_lane: pin a cashier profile (otherwise drawn per day by weight)
 
 
 class Room(_Loose):
@@ -141,6 +144,10 @@ class Item(_Loose):
     dimensions_m: Dimensions
     properties: ItemProperties = Field(default_factory=ItemProperties)
     modes: List[Mode] = Field(default_factory=list)
+    # how people sit at it (drawing + chair borrowing). None -> inferred from label / height:
+    # chairs (movable, can be lent to other tables), benches, stools (tall tables), none (sofas, pods, dividers)
+    seating: Optional[Literal["chairs", "benches", "stools", "none"]] = None
+    color: Optional[str] = None  # optional fill colour in the editor
 
 
 class Layout(_Loose):
@@ -204,7 +211,23 @@ class Persona(_Loose):
     station_probs: Dict[str, float] = Field(default_factory=lambda: {
         "dessert": 0.25, "yoghurt": 0.15, "cake": 0.1, "fruit": 0.15, "coffee": 0.15,
         "salad": 0.2, "soup": 0.15, "water": 0.3})
+    # self-service food counters: people scoop their own food
+    portion_size: float = Field(1.0, gt=0)  # 1 = normal plate, 1.3 = piles it high (takes longer), 0.8 = small
+    scoop_speed: float = Field(1.0, gt=0)  # 1 = average, 1.2 = quick and decisive, 0.8 = slow / undecided
     category: Optional[str] = None  # e.g. Bachelor student, Master student, PhD, Staff, Professor, External
+    color: Optional[str] = None
+
+
+# --------------------------------------------------------------------------
+# Staff (cashiers)
+# --------------------------------------------------------------------------
+class StaffProfile(_Loose):
+    staff_id: str
+    name: str
+    role: Literal["cashier"] = "cashier"
+    time_factor: float = Field(1.0, gt=0)  # x the lane's service time (0.75 = fast, 1.3 = slow)
+    friendliness: Literal["rude", "neutral", "polite"] = "polite"
+    weight: float = Field(1.0, ge=0)  # how often this profile works a till on a given day
     color: Optional[str] = None
 
 
@@ -226,4 +249,5 @@ class SimulationRequest(BaseModel):
     layout: Layout
     params: SimulationParams = Field(default_factory=SimulationParams)
     personas: Optional[List[Persona]] = None  # None -> server-side personas.json
+    staff: Optional[List[StaffProfile]] = None  # None -> server-side staff.json
     save_run: bool = True

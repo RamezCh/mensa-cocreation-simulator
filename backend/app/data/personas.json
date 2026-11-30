@@ -67,7 +67,9 @@
    "salad": 0.1,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 1.2,
+  "scoop_speed": 1.1
  },
  {
   "persona_id": "P_BACHELOR_BREAKFAST",
@@ -129,7 +131,9 @@
    "salad": 0.0,
    "soup": 0.0,
    "water": 0.25
-  }
+  },
+  "portion_size": 0.8,
+  "scoop_speed": 1.1
  },
  {
   "persona_id": "P_BACHELOR_TEAM",
@@ -206,7 +210,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 1.0,
+  "scoop_speed": 1.0
  },
  {
   "persona_id": "P_MASTER_LUNCH",
@@ -269,7 +275,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 1.1,
+  "scoop_speed": 1.0
  },
  {
   "persona_id": "P_MASTER_STUDY",
@@ -353,7 +361,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 0.9,
+  "scoop_speed": 1.0
  },
  {
   "persona_id": "P_PHD",
@@ -412,7 +422,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 1.0,
+  "scoop_speed": 0.95
  },
  {
   "persona_id": "P_STAFF",
@@ -464,7 +476,9 @@
    "salad": 0.3,
    "soup": 0.2,
    "water": 0.25
-  }
+  },
+  "portion_size": 0.9,
+  "scoop_speed": 1.2
  },
  {
   "persona_id": "P_PROFESSOR",
@@ -515,7 +529,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 0.9,
+  "scoop_speed": 0.9
  },
  {
   "persona_id": "P_EXTERNAL",
@@ -567,7 +583,9 @@
    "salad": 0.15,
    "soup": 0.1,
    "water": 0.25
-  }
+  },
+  "portion_size": 1.0,
+  "scoop_speed": 0.75
  },
  {
   "persona_id": "P_COFFEE_BREAK",
@@ -624,6 +642,8 @@
    "salad": 0.0,
    "soup": 0.0,
    "water": 0.1
-  }
+  },
+  "portion_size": 0.8,
+  "scoop_speed": 1.2
  }
 ]

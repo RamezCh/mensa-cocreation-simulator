@@ -44,6 +44,18 @@ LOMBARD_THRESHOLD_DB = 65.0
 LOMBARD_SLOPE = 0.5
 LOMBARD_CAP_DB = 10.0
 MIN_DWELL = 5
+# chair borrowing: a big group that finds no table large enough pulls chairs over from nearby free seats
+BORROW_MIN_GROUP = 3        # only groups of 3+ bother
+BORROW_PROB = 0.8           # share of such groups that try it
+MAX_EXTRA_CHAIRS = 2        # chairs one table can take on top of its normal seats
+BORROW_RADIUS_M = 6.0       # chairs are only carried from tables this close
+# self-service: scooping time scales with portion / speed; these station kinds are also self-scooped
+SELF_SCOOP_STATIONS = {"bakery", "salad", "soup", "yoghurt", "fruit", "dessert"}
+# how a cashier's manner carries over: added to the group's acoustic-stress counter (rude = less patience afterwards)
+FRIENDLINESS_STRESS = {"rude": 3.0, "neutral": 0.0, "polite": -2.0}
+DEFAULT_STAFF = [{"staff_id": "AVG_POLITE", "name": "Average speed, polite", "time_factor": 1.0,
+                  "friendliness": "polite", "weight": 1.0}]
+NO_CHAIR_WORDS = ("sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch")
 
 PERIODS = [("morning", 0, 180), ("lunch", 180, 390), ("extended", 390, 600)]
 STATE_IDX = {s: i for i, s in enumerate(ALL_STATES)}
@@ -75,6 +87,24 @@ class PreparedLayout:
     item_ids: List[str]
     servers: List[dict]
     flow_enabled: bool
+    lend_ok: np.ndarray = None    # item has movable chairs it can lend
+    extend_ok: np.ndarray = None  # chairs can be pulled up to this item
+    near: list = None             # per item: other item indices within BORROW_RADIUS_M, nearest first
+
+
+def seating_style(it) -> str:
+    if it.seating:
+        return it.seating
+    lab = (it.label or "").lower()
+    if it.properties.is_call_pod or it.dimensions_m.height >= 1.4 or any(w in lab for w in NO_CHAIR_WORDS):
+        return "none"
+    if not any(m.seat_capacity > 0 for m in it.modes):
+        return "none"
+    if "bench" in lab:
+        return "benches"
+    if it.dimensions_m.height >= 1.0:
+        return "stools"
+    return "chairs"
 
 
 def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
@@ -96,11 +126,21 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     has_write = np.array([it.properties.has_writable_surface for it in items], dtype=bool)
     is_pod = np.array([it.properties.is_call_pod for it in items], dtype=bool)
 
+    style = [seating_style(it) for it in items]
+    lend_ok = np.array([s_ == "chairs" for s_ in style], dtype=bool)
+    extend_ok = np.array([s_ in ("chairs", "benches", "stools") for s_ in style], dtype=bool)
+    pos = np.array([[it.x_m, it.y_m] for it in items], dtype=float).reshape(-1, 2)
+    near = []
+    for i in range(n):
+        d = np.hypot(pos[:, 0] - pos[i, 0], pos[:, 1] - pos[i, 1])
+        idx = [k for k in np.argsort(d) if k != i and d[k] <= BORROW_RADIUS_M]
+        near.append(idx)
     servers = _server_specs(layout)
     fld = AcousticField(layout, gamma, dynamic_points=[s["pos"] for s in servers])
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
-                          [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers))
+                          [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
+                          lend_ok, extend_ok, near)
 
 
 # --------------------------------------------------------------------------
@@ -120,7 +160,8 @@ STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0}
 SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
 SIDE_STATION_MIN_PER_PERSON = 0.5
 QUEUE_SPACING_M = 0.6  # metres of queue per person (live view)
-QUEUE_ROW_PEOPLE = 8  # live view: a queue longer than this folds into a snake
+QUEUE_ROW_PEOPLE = 8
+NOISE_GRID_EVERY_MIN = 2  # live view: noise map snapshot interval  # live view: a queue longer than this folds into a snake
 BREAKFAST_DWELL_FACTOR = 0.6  # croissant & coffee is quicker than a hot meal
 KIND_OF = {"food_line": "food", "cashier_lane": "cashier", "dish_return": "return", "station": "station",
            "tray_station": "tray"}
@@ -183,10 +224,11 @@ def access_points(layout: Layout):
     for f in layout.room.features:
         if f.type == "stairs":
             role = f.role or "both"
+            pt = (f.landing_x if f.landing_x is not None else f.x, f.landing_y if f.landing_y is not None else f.y)
             if role in ("entrance", "both"):
-                ent.append((f.x, f.y))
+                ent.append(pt)
             if role in ("exit", "both"):
-                ext.append((f.x, f.y))
+                ext.append(pt)
     doors = [(f.x, f.y) for f in layout.room.features if f.type == "entry_door"]
     ent = ent or doors or [tuple(layout.room.vertices_m[0])]
     ext = ext or doors or ent
@@ -199,6 +241,7 @@ class Server:
     idx: int
     queue: deque = field(default_factory=deque)
     side: list = field(default_factory=list)  # groups at the lane's side station (cashier lanes)
+    staff: Optional[dict] = None  # cashier on duty (cashier lanes)
 
     def is_open(self, t: int) -> bool:
         lo, hi = self.spec["active"]
@@ -249,6 +292,7 @@ class Group:
     # live view
     pos: tuple = (0.0, 0.0)
     seat0: int = 0
+    borrowed: list = field(default_factory=list)  # [(donor item, chairs)] carried to self.item
     ent: int = 0
     ext: int = 0
 
@@ -300,7 +344,7 @@ def generate_groups(personas: List[Persona], rng: np.random.Generator, T: int, d
 # One Monte Carlo replication
 # --------------------------------------------------------------------------
 def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_telemetry: bool = False,
-             demand_scale: float = 1.0, record_playback: bool = False) -> Dict:
+             demand_scale: float = 1.0, record_playback: bool = False, staff: Optional[list] = None) -> Dict:
     rng = np.random.default_rng(seed)
     T, n = prep.T, prep.n
     fld = prep.field
@@ -328,8 +372,26 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             stations_by_kind[sv.spec["station_kind"]].append(sv)
     flow_on = prep.flow_enabled
     S = len(servers)
+    # cashier staff on duty today (pinned per lane via staff_id, otherwise drawn by weight)
+    pool = [sp if isinstance(sp, dict) else sp.model_dump() for sp in (staff or DEFAULT_STAFF)] or DEFAULT_STAFF
+    by_id = {sp["staff_id"]: sp for sp in pool}
+    sw = np.array([max(0.0, float(sp.get("weight", 1.0))) for sp in pool])
+    sw = sw / sw.sum() if sw.sum() > 0 else np.full(len(pool), 1 / len(pool))
+    rng_staff = np.random.default_rng(seed + 104729)
+    feat_by_id = {f.id: f for f in prep.layout.room.features}
+    for sv in lanes:
+        pin = feat_by_id[sv.spec["fid"]].staff_id
+        sv.staff = by_id.get(pin) if pin else None
+        if sv.staff is None:
+            sv.staff = pool[int(rng_staff.choice(len(pool), p=sw))]
+    p_rude = np.zeros(nP)
+    p_polite = np.zeros(nP)
 
     occ = np.zeros(n, dtype=int)
+    extra = np.zeros(n, dtype=int)  # chairs carried in (+) / lent out (-)
+    chairs_moved = 0
+    borrow_groups = 0
+    item_chairs_in = np.zeros(n)
     field_prev = np.full(n, amb_db)
     searching: List[Group] = []
     seated: List[Group] = []
@@ -376,17 +438,35 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     breakfasts_sold = 0
     tel = defaultdict(list) if record_telemetry else None
     entrances, exits = access_points(prep.layout)
+    # entrance / exit per group from a separate stream, so recording never changes the results
+    rng_door = np.random.default_rng(seed + 7919)
+    for gi, g in enumerate(groups):
+        g.ent = int(rng_door.integers(len(entrances)))
+        g.ext = int(rng_door.integers(len(exits)))
+        g.pos = entrances[g.ent]
+        g.pb = gi
+    # traffic heatmap: footfall (people passing through each 1 m cell), per period
+    tg = fld.grid
+    tgx0, tgy0, tcell, tnx, tny = tg["x0"], tg["y0"], tg["cell"], tg["nx"], tg["ny"]
+    traffic = np.zeros((P, tny, tnx))
+    last_xy: Dict[int, tuple] = {}
     pb = None
     if record_playback:
-        pb = {"groups": [], "frames": [], "item_db": [], "entrances": entrances, "exits": exits,
+        ins = fld.grid["inside"]
+        pb = {"groups": [[g.pidx, g.size, g.ent, g.ext] for g in groups], "frames": [], "item_db": [],
+              "entrances": entrances, "exits": exits,
+              "chair_moves": [],
               "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"]}
-                          for sv in prep.servers]}
-        for gi, g in enumerate(groups):
-            g.ent = int(rng.integers(len(entrances)))
-            g.ext = int(rng.integers(len(exits)))
-            g.pos = entrances[g.ent]
-            g.pb = gi
-            pb["groups"].append([g.pidx, g.size, g.ent, g.ext])
+                          for sv in prep.servers],
+              "staff": {},
+              "noise_grid": {"x0": tgx0, "y0": tgy0, "cell": tcell, "nx": tnx, "ny": tny,
+                             "inside": ["".join("1" if v else "0" for v in row) for row in ins.tolist()],
+                             "every_min": NOISE_GRID_EVERY_MIN, "frames": []}}
+
+    if pb is not None:
+        pb["staff"] = {sv.spec["fid"]: {"name": sv.staff.get("name"), "friendliness": sv.staff.get("friendliness"),
+                                         "time_factor": sv.staff.get("time_factor", 1.0), "color": sv.staff.get("color")}
+                       for sv in lanes}
 
     def log(t, g, state, item, db, excess, util):
         if tel is None:
@@ -403,7 +483,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
 
     def utility(g: Group, t: int) -> np.ndarray:
         p = g.persona
-        cap_t = prep.cap[:, t]
+        cap_t = np.maximum(0, prep.cap[:, t] + extra)
         fit = 1.0 - np.clip(cap_t - occ - g.size, 0, None) / np.maximum(cap_t, 1)
         u = W["fit"] * fit
         if p.needs_power:
@@ -420,6 +500,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     # ---------------------------------------------------------------- flow helpers
     def enqueue(s: Server, g: Group, state: str):
         mu = s.spec["service_min"]
+        kind = s.spec["kind"]
+        if kind == "food" or (kind == "station" and s.spec["station_kind"] in SELF_SCOOP_STATIONS):
+            mu *= g.persona.portion_size / g.persona.scoop_speed  # self-service: how much and how fast you scoop
+        elif kind == "cashier" and getattr(s, "staff", None):
+            mu *= float(s.staff.get("time_factor", 1.0))
         g.work = float(sum(max(0.05 * mu, rng.normal(mu, 0.25 * mu)) for _ in range(g.size)))
         g.server = s
         g.state = state
@@ -525,11 +610,59 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         next_step(g, t)
         return "queued"
 
+    def chair_move(t: int, item: int, delta: int):
+        extra[item] += delta
+        if pb is not None:
+            pb["chair_moves"].append([t, int(item), int(delta)])
+
+    def leave_seat(g: Group, t: int):
+        """Free the group's seats; borrowed chairs go back to where they came from."""
+        occ[g.item] -= g.size
+        for k, c in g.borrowed:
+            chair_move(t, g.item, -c)
+            chair_move(t, k, +c)
+        g.borrowed = []
+        g.last_item = g.item
+        g.item = -1
+
+    def try_borrow(g: Group, t: int, task: int, cap_t: np.ndarray):
+        """Pick a table that is a few chairs short and pull chairs over from free seats nearby."""
+        nonlocal chairs_moved, borrow_groups
+        free = cap_t - occ
+        cand = (prep.allowed[task, :, t] & prep.extend_ok & (prep.cap[:, t] > 0) & (free >= 1) & (free < g.size)
+                & (g.size - free + np.maximum(extra, 0) <= MAX_EXTRA_CHAIRS)
+                & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
+        if not cand.any():
+            return -1
+        u = utility(g, t)
+        u[~cand] = -np.inf
+        for j in np.argsort(-u):
+            if not np.isfinite(u[j]):
+                break
+            need = int(g.size - free[j])
+            plan, got = [], 0
+            for k in prep.near[j]:
+                fk = int(cap_t[k] - occ[k])
+                if prep.lend_ok[k] and fk > 0:
+                    take = min(fk, need - got)
+                    plan.append((int(k), take))
+                    got += take
+                    if got >= need:
+                        break
+            if got >= need:
+                for k, c in plan:
+                    chair_move(t, k, -c)
+                    chair_move(t, j, +c)
+                g.borrowed = plan
+                chairs_moved += need
+                borrow_groups += 1
+                item_chairs_in[j] += need
+                return int(j)
+        return -1
+
     def depart(g: Group, t: int, final: str):
         if g.item >= 0:
-            occ[g.item] -= g.size
-            g.last_item = g.item
-            g.item = -1
+            leave_seat(g, t)
         if g.has_tray and returns:
             pos = prep.field.item_pos[g.last_item] if g.last_item >= 0 else np.array(prep.servers[0]["pos"])
             s = min(returns, key=lambda r: math.hypot(r.spec["pos"][0] - pos[0], r.spec["pos"][1] - pos[1]))
@@ -554,6 +687,14 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             snacks_sold += g.size
         if g.server is not None and g.server.spec.get("exit_pos"):
             g.pos = g.server.spec["exit_pos"]
+        st = getattr(g.server, "staff", None) if g.server is not None else None
+        if st:
+            mood = st.get("friendliness", "neutral")
+            g.stress = max(-3.0, g.stress + FRIENDLINESS_STRESS.get(mood, 0.0))
+            if mood == "rude":
+                p_rude[g.pidx] += g.size
+            elif mood == "polite":
+                p_polite[g.pidx] += g.size
         g.has_tray = True
         g.paid = True
         g.queue_start = None
@@ -617,7 +758,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         y = fy + dy * QUEUE_SPACING_M * col + dx * QUEUE_SPACING_M * int(row)
         return (min(max(x, bx0), bx1), min(max(y, by0), by1))
 
-    def record_frame(t: int, field_db: np.ndarray):
+    def update_positions():
         for sv in servers:
             cum = 0
             for g in sv.queue:
@@ -625,9 +766,40 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 cum += g.size
             for g in sv.side:
                 g.pos = sv.spec["side_pos"] or sv.spec["front"]
-        fr = []
         for g in seated:
             g.pos = (float(item_xy[g.item][0]), float(item_xy[g.item][1]))
+
+    def walk(a, b, people: int, per: int):
+        """Footfall along the straight segment a -> b: in total `people` x cells crossed."""
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 1e-6:
+            return
+        k = int(math.ceil(L / (tcell * 0.5)))
+        w = people * (L / tcell) / (k + 1)
+        for s_ in range(k + 1):
+            f_ = s_ / k
+            i_ = int((a[0] + (b[0] - a[0]) * f_ - tgx0) / tcell)
+            j_ = int((a[1] + (b[1] - a[1]) * f_ - tgy0) / tcell)
+            if 0 <= i_ < tnx and 0 <= j_ < tny:
+                traffic[per, j_, i_] += w
+
+    def track_traffic(t: int, per: int):
+        now: Dict[int, tuple] = {}
+        live = list(seated) + [g for g in searching if g.search_start <= t] + list(in_flow)
+        for g in live:
+            now[g.pb] = (g.pos, g.size, g.ent)
+        for gid, (pos, size, ent) in now.items():
+            prev = last_xy.get(gid)
+            walk(prev[0] if prev else entrances[ent], pos, size, per)
+        for gid, (pos, size, _) in last_xy.items():
+            if gid not in now:
+                walk(pos, exits[groups[gid].ext], size, per)
+        last_xy.clear()
+        last_xy.update(now)
+
+    def record_frame(t: int, field_db: np.ndarray, E_src: np.ndarray):
+        fr = []
+        for g in seated:
             fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, g.seat0]
         for g in searching:
             if g.search_start <= t:
@@ -637,6 +809,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                    (g.server.idx + 1) if g.server is not None else 0]
         pb["frames"].append(fr)
         pb["item_db"].append([int(round(v)) for v in field_db])
+        if t % NOISE_GRID_EVERY_MIN == 0:
+            vals = 10.0 * np.log10(amb_E + E_src @ fld.grid_coef)
+            pb["noise_grid"]["frames"].append([int(round(v)) for v in vals])
 
     for t in range(T):
         per = period_of(t)
@@ -708,14 +883,20 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     still.append(g)
                     continue
                 task = g.steps[g.step][0]
+                cap_t = np.maximum(0, prep.cap[:, t] + extra)
                 ok = (prep.allowed[task, :, t]
-                      & (prep.cap[:, t] - occ >= g.size)
+                      & (cap_t - occ >= g.size)
                       & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
+                j = -1
                 if ok.any():
                     u = utility(g, t)
                     u[~ok] = -np.inf
                     j = int(np.argmax(u))
-                    g.item, g.utility = j, float(u[j])
+                elif g.size >= BORROW_MIN_GROUP and rng.random() < BORROW_PROB:
+                    j = try_borrow(g, t, task, cap_t)
+                if j >= 0:
+                    u_j = utility(g, t)[j] if not ok.any() else u[j]
+                    g.item, g.utility = j, float(u_j)
                     g.state = TASK_TO_STATE[TASKS[task]]
                     g.remaining = g.steps[g.step][1]
                     g.last_db = float(field_prev[j])
@@ -805,9 +986,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 if stay:
                     g.holding_seat = True  # keep the table while fetching food
                 else:
-                    occ[j] -= g.size
-                    g.last_item = j
-                    g.item = -1
+                    leave_seat(g, t)
                 r = begin_purchase(g, t, kind)
                 if r == "queued":
                     continue
@@ -824,9 +1003,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 nxt.append(g)
             else:
                 if g.item >= 0:
-                    occ[g.item] -= g.size
-                    g.last_item = g.item
-                    g.item = -1
+                    leave_seat(g, t)
                 g.state = "SEARCHING"
                 g.search_start = t + 1
                 searching.append(g)
@@ -841,8 +1018,10 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             persona_people[g.pidx, t] += g.size
             log(t, g, g.state, g.item, room_db[t], 0.0, None)
         field_prev = field_db
+        update_positions()
+        track_traffic(t, per)
         if pb is not None:
-            record_frame(t, field_db)
+            record_frame(t, field_db, E_src)
 
     for g in groups:
         if g.seated_ever:
@@ -904,6 +1083,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "p_pmin": p_pmin,
         "snacks_sold": snacks_sold,
         "breakfasts_sold": breakfasts_sold,
+        "chairs_moved": chairs_moved,
+        "p_rude": p_rude,
+        "p_polite": p_polite,
+        "borrow_groups": borrow_groups,
+        "item_chairs_in": item_chairs_in,
         "playback": pb,
+        "traffic": traffic,
         "telemetry": dict(tel) if tel is not None else None,
     }

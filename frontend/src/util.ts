@@ -205,3 +205,90 @@ export function loudness(t: number): string {
   const col = p.map((v, k) => Math.round(v + (q[k] - v) * f));
   return `rgb(${col[0]},${col[1]},${col[2]})`;
 }
+
+/** RGB versions of the colour scales, for heat images. */
+export function heatRgb(t: number): [number, number, number] {
+  const m = heat(t).match(/\d+/g)!.map(Number);
+  return [m[0], m[1], m[2]];
+}
+/** Traffic scale: pale yellow -> orange -> deep purple. */
+export function trafficRgb(t: number): [number, number, number] {
+  const stops: [number, number[]][] = [[0, [255, 250, 205]], [0.35, [253, 174, 97]], [0.7, [215, 48, 39]], [1, [84, 39, 143]]];
+  const x = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < stops.length; i++)
+    if (x <= stops[i][0]) {
+      const [t0, c0] = stops[i - 1];
+      const [t1, c1] = stops[i];
+      const f = (x - t0) / (t1 - t0);
+      return [0, 1, 2].map((k) => Math.round(c0[k] + (c1[k] - c0[k]) * f)) as [number, number, number];
+    }
+  return [84, 39, 143];
+}
+export const rgbCss = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+/** Robust top of the traffic scale: 95th percentile of the non-zero cells (at least 1). */
+export function p95(values: (number | null)[][]): number {
+  const v = values.flat().filter((x): x is number => x != null && x > 0).sort((a, b) => a - b);
+  if (!v.length) return 1;
+  return Math.max(1, v[Math.floor(0.95 * (v.length - 1))]);
+}
+
+/** Traffic drawn on top of the noise map ("both"): one purple hue, more opaque where busier. */
+export const trafficOverlayRgba = (t: number): [number, number, number, number] => [70, 20, 130, 0.15 + 0.8 * Math.max(0, Math.min(1, t))];
+
+// ---------------------------------------------------------------- chairs
+export type SeatingStyle = "chairs" | "benches" | "stools" | "none";
+const NO_CHAIR_WORDS = ["sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch"];
+
+/** How people sit at an item (mirrors engine.seating_style). */
+export function seatingStyle(it: Item): SeatingStyle {
+  if (it.seating) return it.seating;
+  const lab = (it.label || "").toLowerCase();
+  if (it.properties.is_call_pod || it.dimensions_m.height >= 1.4 || NO_CHAIR_WORDS.some((w) => lab.includes(w))) return "none";
+  if (!it.modes.some((m) => m.seat_capacity > 0)) return "none";
+  if (lab.includes("bench")) return "benches";
+  if (it.dimensions_m.height >= 1.0) return "stools";
+  return "chairs";
+}
+
+/** Seat spots (world metres) for n people around a table: along the long sides first, then the ends. */
+export function chairSpots(it: Item, n: number): [number, number][] {
+  if (n <= 0) return [];
+  const { width: w, depth: d } = it.dimensions_m;
+  const local: [number, number][] = [];
+  if (it.shape === "circle") {
+    const r = w / 2 + 0.3;
+    for (let k = 0; k < n; k++) {
+      const a = (2 * Math.PI * k) / n - Math.PI / 2;
+      local.push([r * Math.cos(a), r * Math.sin(a)]);
+    }
+  } else {
+    const horiz = w >= d;
+    const L = horiz ? w : d, D = horiz ? d : w;
+    const maxPerSide = Math.max(1, Math.floor(L / 0.55));
+    const ends = Math.min(2, Math.max(0, n - 2 * maxPerSide));
+    const side = n - ends;
+    const top = Math.ceil(side / 2), bottom = side - top;
+    const row = (count: number, off: number) => {
+      for (let i = 0; i < count; i++) {
+        const u = -L / 2 + (L * (i + 0.5)) / count;
+        local.push(horiz ? [u, off] : [off, u]);
+      }
+    };
+    row(top, -(D / 2 + 0.3));
+    row(bottom, D / 2 + 0.3);
+    for (let e = 0; e < ends; e++) {
+      const u = (e === 0 ? 1 : -1) * (L / 2 + 0.3);
+      local.push(horiz ? [u, 0] : [0, u]);
+    }
+  }
+  const t = (it.rotation_deg * Math.PI) / 180;
+  const c = Math.cos(t), s = Math.sin(t);
+  return local.map(([x, y]) => [it.x_m + x * c - y * s, it.y_m + x * s + y * c]);
+}
+
+/** Seats at an item right now: the active mode's capacity plus chairs carried in / lent out. */
+export function seatsNow(it: Item, minute: number, extra = 0): number {
+  const m = activeMode(it, minute);
+  return Math.max(0, (m?.seat_capacity ?? 0) + extra);
+}

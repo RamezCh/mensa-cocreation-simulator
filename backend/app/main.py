@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .runner import circularity_pct, run_simulation
-from .schemas import Layout, Persona, SimulationRequest
+from .schemas import Layout, Persona, SimulationRequest, StaffProfile
 from .validation import validate_layout
 
 APP_DIR = Path(__file__).resolve().parent
@@ -28,6 +28,8 @@ STORE_DIR = APP_DIR.parent / "storage"
 SAVED_DIR = STORE_DIR / "layouts"
 RUNS_DIR = STORE_DIR / "runs"
 PERSONAS_FILE = STORE_DIR / "personas.json"
+DEFAULT_STAFF = DATA_DIR / "staff.json"
+STAFF_FILE = STORE_DIR / "staff.json"
 PERSONA_SETS_DIR = STORE_DIR / "persona_sets"
 for d in (SAVED_DIR, RUNS_DIR, PERSONA_SETS_DIR):
     d.mkdir(parents=True, exist_ok=True)
@@ -136,6 +138,34 @@ def put_personas(personas: List[Persona]):
     return {"saved": len(personas)}
 
 
+# cashier staff profiles ---------------------------------------------------------------
+def load_staff() -> List[dict]:
+    return _read_json(STAFF_FILE if STAFF_FILE.exists() else DEFAULT_STAFF)
+
+
+@app.get("/api/staff")
+def get_staff():
+    return load_staff()
+
+
+@app.put("/api/staff")
+def put_staff(staff: List[StaffProfile]):
+    if not staff:
+        raise HTTPException(400, "at least one cashier profile is required")
+    ids = [s.staff_id for s in staff]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(400, "staff_id values must be unique")
+    _write_json(STAFF_FILE, [s.model_dump(mode="json", exclude_none=True) for s in staff])
+    return {"saved": len(staff)}
+
+
+@app.post("/api/staff/reset")
+def reset_staff():
+    if STAFF_FILE.exists():
+        STAFF_FILE.unlink()
+    return load_staff()
+
+
 # named persona sets (e.g. "survey_ws2026", "exam_week") ------------------------------
 @app.get("/api/persona-sets")
 def list_persona_sets():
@@ -196,11 +226,16 @@ def simulate(req: SimulationRequest):
     personas = req.personas or [Persona(**p) for p in load_personas()]
     if not req.layout.items:
         raise HTTPException(400, "layout has no furniture")
-    result = run_simulation(req.layout, personas, req.params, RUNS_DIR if req.save_run else None)
+    staff = [s.model_dump() for s in req.staff] if req.staff else load_staff()
+    result = run_simulation(req.layout, personas, req.params, RUNS_DIR if req.save_run else None, staff=staff)
     if req.save_run:
         run_dir = RUNS_DIR / result["run_id"]
         run_dir.mkdir(parents=True, exist_ok=True)
-        _write_json(run_dir / "result.json", result)
+        # the live recording is large: keep it in its own file so listing runs stays fast
+        _write_json(run_dir / "result.json", {k: v for k, v in result.items() if k != "playback"})
+        if result.get("playback"):
+            (run_dir / "playback.json").write_text(json.dumps(result["playback"]), encoding="utf-8")
+        _write_json(run_dir / "staff.json", staff)
         _write_json(run_dir / "layout.json", req.layout.model_dump(mode="json"))
         _write_json(run_dir / "personas.json", [p.model_dump(mode="json", exclude_none=True) for p in personas])
     return result
@@ -231,7 +266,11 @@ def get_run(run_id: str):
     p = RUNS_DIR / run_id / "result.json"
     if not p.exists():
         raise HTTPException(404, "run not found")
-    return _read_json(p)
+    res = _read_json(p)
+    pb = RUNS_DIR / run_id / "playback.json"
+    if pb.exists():
+        res["playback"] = _read_json(pb)
+    return res
 
 
 @app.get("/api/runs/{run_id}/layout")

@@ -135,7 +135,7 @@ def test_bht_layout_valid_and_flow_runs():
     lay = load("bht_mensa")
     assert validate_layout(lay)["n_errors"] == 0
     prep = prepare(lay, 1.5, 390)
-    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 6 + 4  # lines, cashiers, dish return, stations, tray carts
+    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 8 + 6  # lines, cashiers, dish return, stations, tray carts + stacks
     r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
     assert r["meals_sold"] > 0 and r["s_served"].sum() > 0
     assert np.isfinite(r["wait_meal_mean"]) and r["wait_meal_mean"] >= 1
@@ -232,3 +232,44 @@ def test_flow_order_tray_food_cashier_cutlery():
     assert served["food"] >= r["meals_sold"]
     assert served["cutlery"] >= full_trays
     assert served["return"] > 0.8 * full_trays
+
+
+def test_traffic_heatmap_and_live_noise_grid():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    a = run_seed(prep, PERSONAS, 2, demand_scale=lay.demand_scale, record_playback=True)
+    b = run_seed(prep, PERSONAS, 2, demand_scale=lay.demand_scale, record_playback=False)
+    assert np.array_equal(a["state_people"], b["state_people"])  # recording never changes results
+    assert a["traffic"][1].sum() > a["traffic"][0].sum() > 0  # lunch busier than the morning
+    ng = a["playback"]["noise_grid"]
+    assert len(ng["frames"]) == 390 // ng["every_min"]
+    assert len(ng["frames"][0]) == sum(r.count("1") for r in ng["inside"])
+
+
+def test_big_groups_pull_up_chairs_and_return_them():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 3, demand_scale=lay.demand_scale * 1.3, record_playback=True)
+    assert r["chairs_moved"] > 0 and r["borrow_groups"] > 0
+    net = {}
+    for t, item, d in r["playback"]["chair_moves"]:
+        net[item] = net.get(item, 0) + d
+    # every move is a transfer: the room never gains or loses chairs
+    assert sum(d for _, _, d in r["playback"]["chair_moves"]) == 0
+
+
+def test_cashier_staff_speed_and_self_service_portions():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    fast = [{"staff_id": "F", "name": "fast", "time_factor": 0.6, "friendliness": "rude", "weight": 1}]
+    slow = [{"staff_id": "S", "name": "slow", "time_factor": 1.6, "friendliness": "polite", "weight": 1}]
+    wf = np.mean([run_seed(prep, PERSONAS, s, demand_scale=lay.demand_scale, staff=fast)["wait_meal_mean"] for s in range(3)])
+    ws = np.mean([run_seed(prep, PERSONAS, s, demand_scale=lay.demand_scale, staff=slow)["wait_meal_mean"] for s in range(3)])
+    assert wf < ws
+    rf = run_seed(prep, PERSONAS, 0, demand_scale=lay.demand_scale, staff=fast)
+    assert rf["p_rude"].sum() > 0 and rf["p_polite"].sum() == 0
+    big = [p.model_copy(update={"portion_size": 1.6, "scoop_speed": 0.7}) for p in PERSONAS]
+    food = [i for i, s in enumerate(prep.servers) if s["kind"] == "food"]
+    b0 = run_seed(prep, PERSONAS, 1, demand_scale=lay.demand_scale)["s_busy"][food].sum()
+    b1 = run_seed(prep, big, 1, demand_scale=lay.demand_scale)["s_busy"][food].sum()
+    assert b1 > b0

@@ -224,6 +224,10 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
             <Field label="Noise limit (dB)" hint="Above this level they get stressed"><input type="number" step={0.5} value={p.noise_limit_db} onChange={(e) => set({ noise_limit_db: +e.target.value })} /></Field>
             <Field label="Leaves after (stressed min)"><input type="number" min={1} value={p.stress_patience_min ?? 10} onChange={(e) => set({ stress_patience_min: +e.target.value })} /></Field>
             <Field label="Seat search patience (min)"><input type="number" min={0} value={p.balk_patience_min} onChange={(e) => set({ balk_patience_min: +e.target.value })} /></Field>
+            <Field label="Plate size (× normal)" hint="Self-service counters: 1.3 = piles it high (takes longer), 0.8 = small portion">
+              <input type="number" step={0.05} min={0.3} max={3} value={p.portion_size ?? 1} onChange={(e) => set({ portion_size: +e.target.value })} /></Field>
+            <Field label="Scooping speed (× normal)" hint="1.2 = quick and decisive, 0.8 = slow or undecided">
+              <input type="number" step={0.05} min={0.3} max={3} value={p.scoop_speed ?? 1} onChange={(e) => set({ scoop_speed: +e.target.value })} /></Field>
             <Field label="Max queue wait (min)"><input type="number" min={1} value={p.queue_patience_min ?? 15} onChange={(e) => set({ queue_patience_min: +e.target.value })} /></Field>
             <Field label="Own voice level (dB, optional)"><input type="number" step={1} value={p.emission_db ?? ""} placeholder="by activity" onChange={(e) => set({ emission_db: e.target.value === "" ? undefined : +e.target.value })} /></Field>
           </div>

@@ -36,6 +36,12 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Opening hours:** the Mensa opens at 08:00. **Before 11:00 there is no hot food**: people pick up croissants, pastries and coffee instead (tray → croissant counter → cashier → napkins). Hot food is served from 11:00. Coffee-only visitors skip the tray and the food queue.
 
+**Self-service food counters:** people fill their own plates, so how long a counter takes depends on the visitor: how much they put on the plate (*plate size*) and how quickly they scoop (*scooping speed*). Hungry Bachelor students pile it high, staff know exactly what they want, and external guests take their time.
+
+**Cashiers** differ too: some are fast but rude, some slow and polite, most average and polite (see *Cashier staff* in section 9). A fast cashier shortens the queue; a rude one leaves people a bit more irritable, so they tolerate noise slightly less afterwards. A polite one has the opposite effect.
+
+**Chairs move:** every table shows its chairs. When a bigger group (3+) finds no table that is big enough, it often pulls one or two chairs over from free seats at nearby tables. In the live view those borrowed chairs turn orange and the table they came from has fewer chairs until the group leaves. Benches, sofas and the tall table's stools cannot be carried around (but a bench table can get an extra chair at its end).
+
 People give up and leave if the queue looks too long, if they find no seat within a few minutes, or if it stays too loud for them at their table.
 
 ---
@@ -107,9 +113,16 @@ Press **▶ Run simulation**. A run takes a few seconds, then the app opens the 
 
 ---
 
-## 6. Live view: watch the day
+## 6. Live view: watch and replay the day
 
-- Press **▶ Play**. Each dot is one person. Pick a speed (slow … very fast), drag the timeline, or use **Jump to** (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30).
+- Press **▶ Play**. Each dot is one person.
+- **Speed:** *Real time* (one simulated second per second, the clock shows seconds), *10×*, *1 min/s*, *5 min/s* or *15 min/s* (the whole day in under 30 seconds).
+- **Replay any moment:** drag the timeline, type a time into **Go to** (for example 12:47), step with **−10 min / −1 min / +1 min / +10 min**, or use the quick buttons (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30). You can pause, jump and play again as often as you like.
+- **Heatmap** (under the controls):
+  - **Traffic (last 15 min)**: where people walked and queued in the 15 minutes before the clock time. Pale yellow = a few people, red/purple = many.
+  - **Noise right now**: a sound map of the whole room at that moment (blue = quiet, red = loud).
+  - **Traffic + noise**: both at once: the noise colours underneath, busy walkways shaded purple on top.
+  - **None**: just the people.
 - **Dot colours** show the journey step (tray, food queue, cashier, eating, …). Switch to **Who (persona)** to colour by visitor type instead.
 - **Table colours** show how loud it is at each table right now: pale green is quiet, yellow is lively, red is loud.
 - The panel on the right shows the clock, people inside, the room sound level, whether hot food or only croissants are served, and a live headcount for every journey step.
@@ -134,6 +147,8 @@ Each number shows "± …": the range you can expect, because every simulated da
 ### The coloured floor plan
 Choose a question above the plan:
 - **How full are the seats?** Table colour = share of seats used (morning or lunch).
+- **Where do people walk?** A traffic heatmap: how many people pass through each square metre per hour, averaged over all simulated days (morning or lunch). Purple shows the busiest walkways and queue areas.
+- **Walking + noise**: the noise map with the traffic shaded purple on top, to see where busy walkways run through loud areas.
 - **How loud is it?** A noise map; red dots mark where people left because of noise.
 - **How long are the queues?** Every tray cart, counter, station and cashier with its longest queue compared with the space it has. A red ring means the queue spills into the walkway.
 - **Where did people give up?** Seats people wanted but could not get.
@@ -176,7 +191,7 @@ Change them or add your own:
    - **When they arrive**: time windows. Several are allowed.
    - **Group size**: how likely they come alone, in pairs, and so on.
    - **What they do**: a sequence such as "eat 25 min, then study 40 min". Steps can be optional ("chance") and say what they buy (a meal, a snack, nothing).
-   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard.
+   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard, their **plate size** and **scooping speed** at the self-service counters.
    - **Food choices**: which counters they prefer and how likely they are to grab extras.
 3. Press **Save personas**.
 
@@ -186,6 +201,10 @@ Change them or add your own:
 - **Export / Import JSON** moves personas between computers or shares them with your team.
 - Every run remembers which personas it used, so old results stay reproducible.
 - **Reset to seed** brings back the original ten. Do this once if you saved personas with an older version of the app.
+
+### Cashier staff
+
+Below the personas is the **Cashier staff** table. Each row is a type of cashier: a name, a **speed** (× the lane's normal time: 0.75 = fast, 1.3 = slow), a **manner** (polite, neutral, rude) and a **share** (how often this type works a till). Every simulated day each cashier lane gets one of them, drawn by share; the live view lists who is on duty. To always put the same profile on one lane, select the lane on the plan and type the profile id (for example `FAST_RUDE`). Press **Save staff**; **Reset to defaults** brings back the six defaults (fast & rude, fast & polite, average & polite, average & matter-of-fact, slow & polite, trainee).
 
 ---
 
@@ -201,6 +220,6 @@ Change them or add your own:
 
 ## 11. Good to know
 
-- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. Counter positions, the number of cashiers, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
+- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description: there are no doors (you come up the entrance stairs and leave down the exit stairs), you arrive at the top of the entrance stairs facing the food counters, with three tray stacks right beside you, lifts on the top wall above the entrance stairs, the three cashier lanes between the two staircases with a tray cart at the start of each lane on the left, the long tray & dish return line with Restmüll right before the exit stairs, the food counters to the right on the east wall, yoghurt / cake / crème / water refill before the bottom lane, two cutlery & napkin spots after the cashiers and a tall wooden table for about 20 people in the middle. Exact positions, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
 - The app simulates **one floor**. Galleries and upper rooms are not included.
 - It is a **model**: use it to compare options ("A is better than B"), not to predict exact minutes.

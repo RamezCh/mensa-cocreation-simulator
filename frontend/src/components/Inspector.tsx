@@ -117,12 +117,18 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         {f.type === "cashier_lane" && [n("width_m", "lane width (m)", 0.1), n("length_m", "lane length (m)", 0.5), n("rotation_deg", "rotation °", 90),
           n("service_s_per_person", "cashier s/person", 1), n("queue_capacity", "lane holds (people)", 1)]}
         {f.type === "dish_return" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.1), n("service_s_per_person", "s/person", 1), n("noise_db", "clatter dB", 1)]}
-        {f.type === "stairs" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5), n("rotation_deg", "rotation °", 90)]}
+        {f.type === "stairs" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5), n("rotation_deg", "rotation °", 90),
+          n("landing_x", "landing x (where people step off)", 0.5), n("landing_y", "landing y", 0.5)]}
         {f.type === "station" && [n("width_m", "width (m)", 0.2), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation ° (blank = wall)", 90),
           n("service_s_per_person", "s/person", 1), n("queue_capacity", "queue area (people)", 1)]}
         {f.type === "elevator" && [n("width_m", "width (m)", 0.1), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation °", 90)]}
         {f.type === "zone" && [n("radius_m", "radius (m, 0 = rect)", 0.5), n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5)]}
       </div>
+      {f.type === "cashier_lane" && (
+        <label>Cashier profile id (optional: pin one staff profile to this lane, e.g. FAST_RUDE; empty = drawn each day)
+          <input value={f.staff_id ?? ""} placeholder="drawn each day" onChange={(e) => update({ ...f, staff_id: e.target.value || undefined })} />
+        </label>
+      )}
       {f.type === "food_line" && (
         <label>Offering (lines with the same offering are interchangeable)
           <input list="offerings" value={f.offering ?? "main"} onChange={(e) => update({ ...f, offering: e.target.value })} />

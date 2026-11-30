@@ -6,9 +6,10 @@ import LiveView from "./components/LiveView";
 import Palette from "./components/Palette";
 import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
+import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
-import type { FurniturePreset, Layout, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
-import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, PERSONA_FALLBACK, round } from "./util";
+import type { FurniturePreset, StaffProfile, Layout, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
+import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
 
 type Tab = "design" | "live" | "results" | "compare" | "personas";
 const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", personas: "Personas" };
@@ -27,6 +28,7 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem(CUSTOM_KEY) || "[]"); } catch { return []; }
   });
   const [personas, setPersonas] = useState<Persona[]>([]);
+  const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [designOverlay, setDesignOverlay] = useState<OverlayMode>("none");
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
@@ -65,6 +67,7 @@ export default function App() {
         setTemplates(pr.room_templates);
         setLayouts(ls);
         setPersonas(ps);
+        api.staff().then(setStaff).catch(() => setStaff([]));
         refreshRuns();
         if (ls.length) await openLayout((ls.find((l) => l.layout_id === "bht_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
@@ -247,6 +250,24 @@ export default function App() {
         <div className="map-legend">
           <span className="ramp">45 dB {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => <i key={t} style={{ background: heat(t) }} />)} 75 dB Leq ({PERIOD_LABEL[period]}); numbers = mean dB at item</span>
           <span><i className="exit-swatch" />early noise exits (size ∝ people/day)</span>
+        </div>
+      );
+    if (resultOverlay === "traffic") {
+      const vals = result.grid.traffic?.[period];
+      const top = vals ? p95(vals) : 1;
+      return (
+        <div className="map-legend">
+          <span className="ramp">few {[0, 0.25, 0.5, 0.75, 1].map((t) => <i key={t} style={{ background: rgbCss(trafficRgb(t)) }} />)} ≥ {Math.round(top)} people passing per m² per hour ({PERIOD_LABEL[period]}, mean over days)</span>
+          <span>Includes walking between entrance, counters, cashier, seat, dish return and exit, and shuffling forward in queues.</span>
+        </div>
+      );
+    }
+    if (resultOverlay === "both")
+      return (
+        <div className="map-legend">
+          <span className="ramp">noise 45 dB {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => <i key={t} style={{ background: heat(t), opacity: 0.6 }} />)} 75 dB</span>
+          <span className="ramp">traffic: few {[0.1, 0.4, 0.7, 1].map((t) => { const c = trafficOverlayRgba(t); return <i key={t} style={{ background: `rgba(${c[0]},${c[1]},${c[2]},${c[3]})` }} />; })} many people passing</span>
+          <span>({PERIOD_LABEL[period]}, mean over days) — purple shading on top of the noise colours shows the busy walkways.</span>
         </div>
       );
     if (resultOverlay === "queues")
@@ -448,9 +469,9 @@ export default function App() {
               <section className="center">
                 <div className="toolbar">
                   <div className="seg">
-                    {((result.flow_enabled ? ["occupancy", "acoustic", "queues", "balking"] : ["occupancy", "acoustic", "balking"]) as OverlayMode[]).map((o) => (
+                    {((result.flow_enabled ? ["occupancy", "traffic", "acoustic", "both", "queues", "balking"] : ["occupancy", "traffic", "acoustic", "both", "balking"]) as OverlayMode[]).map((o) => (
                       <button key={o} className={resultOverlay === o ? "on" : ""} onClick={() => setResultOverlay(o)}>
-                        {{ occupancy: "How full are the seats?", acoustic: "How loud is it?", balking: "Where did people give up?", queues: "How long are the queues?" }[o as string]}
+                        {{ occupancy: "How full are the seats?", traffic: "Where do people walk?", acoustic: "How loud is it?", both: "Walking + noise", balking: "Where did people give up?", queues: "How long are the queues?" }[o as string]}
                       </button>
                     ))}
                   </div>
@@ -555,6 +576,9 @@ export default function App() {
           <PersonaEditor personas={personas}
             onSave={async (p) => { await api.savePersonas(p); setPersonas(await api.personas()); }}
             onReset={async () => setPersonas(await api.resetPersonas())} />
+          <StaffEditor staff={staff}
+            onSave={async (s) => { await api.saveStaff(s); setStaff(await api.staff()); }}
+            onReset={async () => setStaff(await api.resetStaff())} />
         </main>
       )}
 

@@ -1,0 +1,8 @@
+[
+ {"staff_id": "FAST_RUDE", "name": "Fast but rude", "time_factor": 0.75, "friendliness": "rude", "weight": 0.2, "color": "#d62728"},
+ {"staff_id": "FAST_POLITE", "name": "Fast and polite", "time_factor": 0.8, "friendliness": "polite", "weight": 0.15, "color": "#2ca02c"},
+ {"staff_id": "AVG_POLITE", "name": "Average speed, polite", "time_factor": 1.0, "friendliness": "polite", "weight": 0.3, "color": "#1f77b4"},
+ {"staff_id": "AVG_NEUTRAL", "name": "Average speed, matter-of-fact", "time_factor": 1.0, "friendliness": "neutral", "weight": 0.15, "color": "#7f7f7f"},
+ {"staff_id": "SLOW_POLITE", "name": "Slow and polite (chats)", "time_factor": 1.3, "friendliness": "polite", "weight": 0.15, "color": "#9467bd"},
+ {"staff_id": "TRAINEE", "name": "Trainee (slow, unsure)", "time_factor": 1.5, "friendliness": "neutral", "weight": 0.05, "color": "#ff7f0e"}
+]

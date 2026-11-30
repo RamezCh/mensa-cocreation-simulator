@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Feature, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
-import { activeMode, bbox, greens, heat, loudness, rectCorners, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
+import { activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -17,6 +17,50 @@ interface Props {
   /** live view: people dots (metres) and the current sound level at every item */
   liveDots?: { k: string; x: number; y: number; c: string; r?: number; tip?: string }[];
   liveDb?: number[] | null;
+  /** optional heat images (live noise / traffic), drawn bottom to top; otherwise derived from the result overlay */
+  heatLayers?: HeatLayer[] | null;
+  /** live view: chairs carried in (+) / lent out (-) per item at this minute */
+  chairExtra?: number[] | null;
+}
+
+function insidePoly(poly: [number, number][], px: number, py: number) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+/** Is (px, py) on another item's footprint (with a small margin)? */
+function onItem(it: Item, px: number, py: number, m = 0.12) {
+  const dx = px - it.x_m, dy = py - it.y_m;
+  if (it.shape === "circle") return Math.hypot(dx, dy) < it.dimensions_m.width / 2 + m;
+  const t = (-it.rotation_deg * Math.PI) / 180;
+  const lx = dx * Math.cos(t) - dy * Math.sin(t), ly = dx * Math.sin(t) + dy * Math.cos(t);
+  return Math.abs(lx) < it.dimensions_m.width / 2 + m && Math.abs(ly) < it.dimensions_m.depth / 2 + m;
+}
+
+function heatImage(layer: HeatLayer) {
+  {
+    const canvas = document.createElement("canvas");
+    canvas.width = layer.nx;
+    canvas.height = layer.ny;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const img = ctx.createImageData(layer.nx, layer.ny);
+    const a = Math.round(255 * (layer.opacity ?? 0.72));
+    for (let j = 0; j < layer.ny; j++)
+      for (let i = 0; i < layer.nx; i++) {
+        const v = layer.values[j]?.[i];
+        if (v == null) continue;
+        const c = layer.color(v);
+        img.data.set([c[0], c[1], c[2], c.length > 3 ? Math.round(255 * (c as number[])[3]) : a], (j * layer.nx + i) * 4);
+      }
+    ctx.putImageData(img, 0, 0);
+    return { href: canvas.toDataURL(), ...layer };
+  }
 }
 
 const DB_MIN = 45;
@@ -147,7 +191,7 @@ export default function Floorplan(p: Props) {
   }, [drag]);
 
   const metrics = p.result?.items ?? {};
-  const showResults = p.result && ["occupancy", "acoustic", "balking", "queues"].includes(p.overlay);
+  const showResults = p.result && ["occupancy", "acoustic", "traffic", "both", "balking", "queues"].includes(p.overlay);
 
   // ---------------------------------------------------------------- render helpers
   const gridLines: JSX.Element[] = [];
@@ -156,23 +200,62 @@ export default function Floorplan(p: Props) {
   for (let y = Math.ceil(bb.y0); y <= bb.y1; y++)
     gridLines.push(<line key={`gy${y}`} x1={bb.x0} y1={y} x2={bb.x1} y2={y} className={y % 5 === 0 ? "grid5" : "grid1"} />);
 
-  const acousticCells: JSX.Element[] = [];
-  if (p.overlay === "acoustic" && p.result) {
-    const g = p.result.grid;
-    const layer = g.layers[p.period];
-    if (layer)
-      for (let j = 0; j < g.ny; j++)
-        for (let i = 0; i < g.nx; i++) {
-          const v = layer[j][i];
-          if (v == null) continue;
-          acousticCells.push(
-            <rect key={`a${i}_${j}`} x={g.x0 + i * g.cell} y={g.y0 + j * g.cell} width={g.cell + 0.01} height={g.cell + 0.01}
-              fill={heat((v - DB_MIN) / (DB_MAX - DB_MIN))} opacity={0.72}>
-              <title>{`Leq ${v} dB (${p.period})`}</title>
-            </rect>,
-          );
-        }
-  }
+  const heatImgs = useMemo(() => {
+    let layers: HeatLayer[] = [];
+    if (p.heatLayers !== undefined) layers = p.heatLayers ?? [];
+    else if (p.result) {
+      const g = p.result.grid;
+      const both = p.overlay === "both";
+      if ((p.overlay === "acoustic" || both) && g.layers[p.period])
+        layers.push({ ...g, values: g.layers[p.period], color: (v) => heatRgb((v - DB_MIN) / (DB_MAX - DB_MIN)), opacity: both ? 0.5 : 0.72 });
+      if ((p.overlay === "traffic" || both) && g.traffic?.[p.period]) {
+        const top = p95(g.traffic[p.period]);
+        const vals = g.traffic[p.period].map((row) => row.map((v) => (v != null && v > (both ? 0.12 : 0.04) * top ? v : null)));
+        layers.push({ ...g, values: vals, opacity: 0.75,
+          color: (v) => (both ? trafficOverlayRgba(Math.sqrt(Math.min(1, v / top))) : trafficRgb(Math.sqrt(Math.min(1, v / top)))) });
+      }
+    }
+    return layers.map(heatImage).filter((x): x is NonNullable<ReturnType<typeof heatImage>> => !!x);
+  }, [p.heatLayers, p.result, p.overlay, p.period]);
+
+  // chairs / stools / benches around tables; chairs that would sit in a wall or another piece of furniture are not drawn
+  const chairLayer = useMemo(() => {
+    const items = p.layout.items;
+    const out: JSX.Element[] = [];
+    items.forEach((it, idx) => {
+      const style = seatingStyle(it);
+      if (style === "none") return;
+      const n = seatsNow(it, p.minute, p.chairExtra?.[idx] ?? 0);
+      if (style === "benches") {
+        const { width: w, depth: d } = it.dimensions_m;
+        const horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w;
+        out.push(
+          <g key={`b${it.id}`} transform={`translate(${it.x_m} ${it.y_m}) rotate(${it.rotation_deg + (horiz ? 0 : 90)})`} className="bench-seat">
+            <rect x={-L / 2} y={-D / 2 - 0.5} width={L} height={0.36} rx={0.04} />
+            <rect x={-L / 2} y={D / 2 + 0.14} width={L} height={0.36} rx={0.04} />
+          </g>,
+        );
+        const base = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
+        if (n <= base) return;
+        // extra chairs pulled up to a bench table go to the ends
+        const ends = chairSpots({ ...it, dimensions_m: { ...it.dimensions_m, width: horiz ? w : 0.01, depth: horiz ? 0.01 : d } }, 2);
+        ends.slice(0, n - base).forEach(([x, y], k) => out.push(<rect key={`be${it.id}${k}`} x={x - 0.2} y={y - 0.2} width={0.4} height={0.4} rx={0.07} className="chair moved" />));
+        return;
+      }
+      const base = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
+      chairSpots(it, n).forEach(([x, y], k) => {
+        if (!insidePoly(poly, x, y)) return;
+        if (items.some((o) => o !== it && onItem(o, x, y))) return;
+        const moved = k >= base;
+        out.push(style === "stools"
+          ? <circle key={`c${it.id}${k}`} cx={x} cy={y} r={0.17} className={`stool ${moved ? "moved" : ""}`} />
+          : <rect key={`c${it.id}${k}`} x={x - 0.2} y={y - 0.2} width={0.4} height={0.4} rx={0.07}
+              transform={`rotate(${it.rotation_deg} ${x} ${y})`} className={`chair ${moved ? "moved" : ""}`} />);
+      });
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.layout.items, p.chairExtra, Math.floor(p.minute / 5), room.vertices_m]);
 
   function renderFeature(f: Feature) {
     const sel = p.selection?.kind === "feature" && p.selection.id === f.id;
@@ -304,7 +387,10 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={down}>
             <rect x={f.x! - w / 2} y={f.y! - w / 2} width={w} height={w} className="trays" />
-            <text x={f.x} y={f.y! - w / 2 - 0.12} className="flabel" fontSize={0.24} pointerEvents="none">TRAYS</text>
+            {!room.features.some((o) => o.type === "tray_station" && o.id !== f.id && Math.hypot((o.x ?? 0) - f.x!, (o.y ?? 0) - f.y!) < 0.9 && (o.x ?? 0) < f.x!) && (
+              <text x={f.x} y={f.y! - w / 2 - 0.12} className="flabel" fontSize={0.24} pointerEvents="none"
+                style={{ textAnchor: room.features.some((o) => o.type === "tray_station" && o.id !== f.id && Math.hypot((o.x ?? 0) - f.x!, (o.y ?? 0) - f.y!) < 0.9) ? "start" : "middle" }}>TRAYS</text>
+            )}
             <title>{`${f.id} · ${f.label ?? "tray cart"} — step 1: take a tray`}</title>
           </g>
         );
@@ -349,8 +435,9 @@ export default function Floorplan(p: Props) {
         const db = m[`mean_db_${p.period}`];
         return { fill: "rgba(255,255,255,0.55)", label: db != null ? `${db}` : undefined };
       }
-      if (p.overlay === "balking" || p.overlay === "queues") return { fill: seating ? "#f4f4f4" : "#e6e6e6" };
+      if (p.overlay === "balking" || p.overlay === "queues" || p.overlay === "traffic" || p.overlay === "both") return { fill: seating ? "rgba(255,255,255,0.75)" : "#e6e6e6" };
     }
+    if (it.color) return { fill: it.color };
     if (it.properties.is_call_pod) return { fill: "#d9c8ef" };
     if (it.dimensions_m.height >= 1.4) return { fill: "#5b6573" };
     if (it.properties.has_writable_surface) return { fill: "#fff4cc" };
@@ -485,7 +572,10 @@ export default function Floorplan(p: Props) {
       </defs>
       <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-floor" />
       <g>{gridLines}</g>
-      {acousticCells}
+      {heatImgs.map((im, k) => (
+        <image key={k} href={im.href} x={im.x0} y={im.y0} width={im.nx * im.cell} height={im.ny * im.cell}
+          preserveAspectRatio="none" style={{ imageRendering: "auto" }} pointerEvents="none" />
+      ))}
       {egressImg && (
         <image href={egressImg.href} x={egressImg.x0} y={egressImg.y0} width={egressImg.nx * egressImg.cell}
           height={egressImg.ny * egressImg.cell} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} pointerEvents="none" />
@@ -494,6 +584,7 @@ export default function Floorplan(p: Props) {
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
       {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
+      <g className="chairs" pointerEvents="none">{chairLayer}</g>
       {p.layout.items.map(renderItem)}
       {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
