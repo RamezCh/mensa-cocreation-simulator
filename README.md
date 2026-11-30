@@ -12,6 +12,15 @@ Every visitor follows the real journey: **tray → food queue → cashier → cu
 
 ![stack](https://img.shields.io/badge/backend-FastAPI%20%2B%20NumPy%2FSciPy-0f6fde) ![stack](https://img.shields.io/badge/frontend-React%20%2B%20Vite%20%2B%20TypeScript-0f6fde)
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Live view: one dot per person, borrowed chairs in orange, cashiers on duty](docs/screenshots/live_view.png) | ![Live view with the traffic + noise heatmap](docs/screenshots/live_heatmap.png) |
+| **Live view** at the 12:30 lunch peak (BHT Mensa) | **Traffic + noise** heatmap during the replay |
+| ![Results: where people walk](docs/screenshots/results_traffic.png) | ![Design: the BHT Mensa layout in the editor](docs/screenshots/design.png) |
+| **Results**: where people walk, averaged over all simulated days | **Design**: the layout editor |
+
 ## Quick start
 
 > Full step-by-step instructions and troubleshooting are in [docs/INSTALL.md](docs/INSTALL.md).

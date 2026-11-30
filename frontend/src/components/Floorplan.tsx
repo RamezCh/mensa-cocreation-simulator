@@ -402,12 +402,18 @@ export default function Floorplan(p: Props) {
         const steps: JSX.Element[] = [];
         for (let k = 1; k < Math.floor(d / 0.4); k++) steps.push(<line key={k} x1={-w / 2} x2={w / 2} y1={-d / 2 + k * 0.4} y2={-d / 2 + k * 0.4} className="stair-step" />);
         const role = f.role ?? "both";
+        // entrance: arrow points to where you step off; exit: from where you step on, down the stairs
+        const arrow = (sign: number) => {
+          if (f.landing_x == null && f.landing_y == null) return sign > 0 ? "↑" : "↓";
+          const dx = sign * ((f.landing_x ?? f.x!) - f.x!), dy = sign * ((f.landing_y ?? f.y!) - f.y!);
+          return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "→" : "←") : dy >= 0 ? "↓" : "↑";
+        };
         return (
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${rot})`}>
             <rect x={-w / 2} y={-d / 2} width={w} height={d} className={`stairs ${role}`} />
             {steps}
             <g transform={`rotate(${-rot})`} pointerEvents="none">
-              <text className="flabel stair-label" y={0.1} fontSize={0.36}>{role === "entrance" ? "IN ↑" : role === "exit" ? "OUT ↓" : "STAIRS"}</text>
+              <text className="flabel stair-label" y={0.1} fontSize={0.36}>{role === "entrance" ? `IN ${arrow(1)}` : role === "exit" ? `OUT ${arrow(-1)}` : "STAIRS"}</text>
             </g>
             <title>{`${f.id} · ${f.label ?? "stairs"} (${role}) — egress target`}</title>
           </g>

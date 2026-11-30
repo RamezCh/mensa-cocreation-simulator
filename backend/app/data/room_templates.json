@@ -337,16 +337,22 @@
           "type": "station",
           "station_kind": "bakery",
           "label": "Croissants & pastries",
-          "x": 32.4,
-          "y": 0.4
+          "x": 22.5,
+          "y": 8.45,
+          "rotation_deg": 0,
+          "width_m": 1.8,
+          "depth_m": 0.5
         },
         {
           "id": "S2",
           "type": "station",
           "station_kind": "coffee",
           "label": "Coffee",
-          "x": 30.4,
-          "y": 0.4
+          "x": 24.6,
+          "y": 8.45,
+          "rotation_deg": 0,
+          "width_m": 1.6,
+          "depth_m": 0.5
         },
         {
           "id": "S3",
@@ -398,7 +404,7 @@
           "station_kind": "cutlery",
           "label": "Cutlery & napkins",
           "x": 19.9,
-          "y": 10.9,
+          "y": 11.2,
           "rotation_deg": 90,
           "width_m": 1.2,
           "depth_m": 0.6
@@ -409,7 +415,7 @@
           "station_kind": "cutlery",
           "label": "Cutlery & napkins",
           "x": 19.9,
-          "y": 13.8,
+          "y": 14.0,
           "rotation_deg": 90,
           "width_m": 1.2,
           "depth_m": 0.6
@@ -521,7 +527,7 @@
           "type": "cashier_lane",
           "label": "Cashier 1",
           "x": 24.6,
-          "y": 9.7,
+          "y": 10.2,
           "width_m": 1.2,
           "length_m": 6.4,
           "rotation_deg": 90,
@@ -534,7 +540,7 @@
           "type": "tray_station",
           "label": "Tray cart",
           "x": 27.5,
-          "y": 10.65,
+          "y": 9.25,
           "width_m": 0.5,
           "depth_m": 0.5
         },
@@ -543,7 +549,7 @@
           "type": "cashier_lane",
           "label": "Cashier 2",
           "x": 24.6,
-          "y": 12.3,
+          "y": 12.7,
           "width_m": 1.2,
           "length_m": 6.4,
           "rotation_deg": 90,
@@ -556,7 +562,7 @@
           "type": "tray_station",
           "label": "Tray cart",
           "x": 27.5,
-          "y": 13.25,
+          "y": 11.75,
           "width_m": 0.5,
           "depth_m": 0.5
         },
@@ -565,7 +571,7 @@
           "type": "cashier_lane",
           "label": "Cashier 3",
           "x": 24.6,
-          "y": 14.9,
+          "y": 15.2,
           "width_m": 1.2,
           "length_m": 6.4,
           "rotation_deg": 90,
@@ -578,7 +584,7 @@
           "type": "tray_station",
           "label": "Tray cart",
           "x": 27.5,
-          "y": 15.85,
+          "y": 14.25,
           "width_m": 0.5,
           "depth_m": 0.5
         },

@@ -114,7 +114,7 @@ def bht_room():
     Scale from the stair length and column spacing.
     Serving arrangement from a student's description: no doors (entrance stairs in, exit stairs out); lifts on the
     top wall in line with the entrance stairs; three tray stacks beside the top of the entrance stairs, where you arrive facing the food counters; a tray cart at the start
-    of each cashier lane on the left; the long tray return line with Restmuell right before the exit stairs; the three cashier lanes with their tray carts sit between the
+    of each cashier lane on its upper side; the long tray return line with Restmuell right before the exit stairs; the three cashier lanes with their tray carts sit between the
     two staircases; the food counters are in front of them on the right (east wall, kitchen side); yoghurt, cake,
     creme and water refill stand before the bottom lane; two cutlery & napkin spots left of the cashiers; a tall
     wooden table for ~20 people in the middle of the hall. Exact positions are ESTIMATES - correct them in the editor.
@@ -136,9 +136,11 @@ def bht_room():
         # the long tray & dish return line (with general waste / Restmuell) right before the exit stairs
         {"id": "DR1", "type": "dish_return", "label": "Tray & dish return + Restmüll", "x": 24.2, "y": 19.5,
          "rotation_deg": 0, "width_m": 6.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 4},
-        # morning counter + coffee on the north wall near the serving area
-        {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 32.4, "y": 0.4},
-        {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 30.4, "y": 0.4},
+        # croissants & coffee right under (south of) the entrance stairs
+        {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 22.5, "y": 8.45,
+         "rotation_deg": 0, "width_m": 1.8, "depth_m": 0.5},
+        {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 24.6, "y": 8.45,
+         "rotation_deg": 0, "width_m": 1.6, "depth_m": 0.5},
         # before the bottom cashier lane: yoghurt, cake, creme, water refill
         {"id": "S3", "type": "station", "station_kind": "yoghurt", "label": "Yoghurt", "x": 29.3, "y": 17.2,
          "rotation_deg": 0, "width_m": 1.2, "depth_m": 0.6},
@@ -149,9 +151,9 @@ def bht_room():
         {"id": "S6", "type": "station", "station_kind": "water", "label": "Water refill", "x": 33.75, "y": 17.2,
          "rotation_deg": 0, "width_m": 1.0, "depth_m": 0.5},
         # after the cashiers (west of the lanes, middle of the hall): cutlery & napkins
-        {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 10.9,
+        {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 11.2,
          "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
-        {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 13.8,
+        {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 14.0,
          "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
     ]
     # 6 food counters on the east (kitchen) wall, 4 identical
@@ -162,12 +164,12 @@ def bht_room():
                   "x": 35.5, "y": round(1.4 + 2.1 * i, 2), "width_m": 2.0, "depth_m": 1.0, "noise_db": 60.0,
                   "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
     # 3 cashier lanes between the staircases: enter from the east (tray cart), cashier at the west end
-    for i, y in enumerate([9.7, 12.3, 14.9]):
+    for i, y in enumerate([10.2, 12.7, 15.2]):
         f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": 24.6, "y": y,
                   "width_m": 1.2, "length_m": 6.4, "rotation_deg": 90, "side_station": i < 2,
                   "service_s_per_person": 20, "queue_capacity": 7})
-        # tray cart at the start of each lane, on your left as you walk in (lanes run east -> west)
-        f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Tray cart", "x": 27.5, "y": round(y + 0.95, 2),
+        # tray cart at the start of each lane, on its upper (north) side (lanes run east -> west)
+        f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Tray cart", "x": 27.5, "y": round(y - 0.95, 2),
                   "width_m": 0.5, "depth_m": 0.5})
     for j, (x, y) in enumerate([(0, 3), (0, 9), (0, 13), (0, 22), (8, 25.4), (16, 25.4), (26, 25.4), (8, 0), (14, 0)]):
         f.append({"id": f"P{j + 1}", "type": "power_outlet", "x": x, "y": y})
