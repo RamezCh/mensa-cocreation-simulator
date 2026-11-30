@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # --------------------------------------------------------------------------
 # Task / state vocabulary
@@ -41,9 +41,10 @@ FEATURE_TYPES = Literal[
     "zone",  # decorative floor zone (e.g. TU wood-floor islands); no physics
     "station",  # self-service station: yoghurt / cake / dessert / coffee / fruit / salad / soup / water
     "elevator",  # lift: step-free access point (not a fire-egress route)
-    "light",  # ceiling luminaire / task light (adds lux around it)
 ]
-STATION_KINDS = ["yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"]
+# bakery = croissants / pastries / breakfast rolls, sold before the hot food starts at 11:00
+# cutlery = cutlery & napkins, picked up right after the cashier
+STATION_KINDS = ["bakery", "cutlery", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"]
 
 
 class Feature(_Loose):
@@ -80,8 +81,6 @@ class Feature(_Loose):
     side_station: Optional[bool] = None
     role: Optional[Literal["entrance", "exit", "both"]] = None
     station_kind: Optional[str] = None  # station: one of STATION_KINDS
-    lux_at_1m: Optional[float] = None  # light: illuminance contributed at 1 m
-    transmittance: Optional[float] = None  # window_wall: glazing light transmittance (default 0.7)
 
 
 class Room(_Loose):
@@ -91,9 +90,15 @@ class Room(_Loose):
     ambient_db: float = 45.0
     absorption_gamma: float = 1.5
     ceiling_baffles: bool = False
-    base_lux: float = 300.0  # general artificial lighting at table height
-    north_deg: float = 0.0  # compass bearing of the plan's "up" direction (0 = up is north)
     features: List[Feature] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_retired_features(cls, data):
+        # older layouts may still contain luminaires from the removed lighting model
+        if isinstance(data, dict) and isinstance(data.get("features"), list):
+            data = {**data, "features": [f for f in data["features"] if not (isinstance(f, dict) and f.get("type") == "light")]}
+        return data
 
     @field_validator("vertices_m")
     @classmethod
@@ -199,9 +204,7 @@ class Persona(_Loose):
     station_probs: Dict[str, float] = Field(default_factory=lambda: {
         "dessert": 0.25, "yoghurt": 0.15, "cake": 0.1, "fruit": 0.15, "coffee": 0.15,
         "salad": 0.2, "soup": 0.15, "water": 0.3})
-    # lighting comfort
-    min_lux: float = 200.0  # seats darker than this are less attractive
-    glare_sensitive: bool = False  # avoids seats hit by direct sun (screens / reading)
+    category: Optional[str] = None  # e.g. Bachelor student, Master student, PhD, Staff, Professor, External
     color: Optional[str] = None
 
 
@@ -215,9 +218,7 @@ class SimulationParams(BaseModel):
     ceiling_baffles: Optional[bool] = None  # None -> use room value
     end_minute: int = Field(390, ge=60, le=600)
     demand_scale: Optional[float] = Field(None, gt=0)  # None -> layout.demand_scale
-    weather: Literal["sunny", "partly_cloudy", "overcast", "rainy"] = "partly_cloudy"
-    month: int = Field(11, ge=1, le=12)
-    weather_affects_demand: bool = True
+    playback: bool = True  # record the first seed minute by minute for the live view
     telemetry: Literal["none", "first_seed", "all"] = "first_seed"
 
 

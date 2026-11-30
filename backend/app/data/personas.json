@@ -1,253 +1,629 @@
 [
-  {
-    "persona_id": "P_EARLY_STUDIER",
-    "name": "Early Morning Deep-Work Student",
-    "color": "#4C78A8",
-    "daily_group_count_mean": 25,
-    "arrival_windows": [
-      {
-        "start_min": 0,
-        "end_min": 90,
-        "weight": 1.0
-      }
-    ],
-    "group_size_probs": {
-      "1": 0.85,
-      "2": 0.15
-    },
-    "activity_sequence": [
-      {
-        "task": "solo_study",
-        "dwell_mean_min": 210,
-        "dwell_std_min": 20
-      },
-      {
-        "task": "eat",
-        "dwell_mean_min": 25,
-        "dwell_std_min": 5,
-        "probability": 0.6
-      }
-    ],
-    "noise_limit_db": 54.0,
-    "needs_power": true,
-    "needs_writable_surface": false,
-    "needs_call_pod": false,
-    "balk_patience_min": 5,
-    "stress_patience_min": 10,
-    "min_lux": 500,
-    "glare_sensitive": true
+ {
+  "persona_id": "P_BACHELOR_LUNCH",
+  "name": "Bachelor student – lunch between lectures",
+  "category": "Bachelor student",
+  "color": "#4C78A8",
+  "daily_group_count_mean": 30,
+  "arrival_windows": [
+   {
+    "start_min": 210,
+    "end_min": 230,
+    "weight": 0.3
+   },
+   {
+    "start_min": 255,
+    "end_min": 285,
+    "weight": 0.45
+   },
+   {
+    "start_min": 315,
+    "end_min": 345,
+    "weight": 0.25
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.1,
+   "2": 0.3,
+   "3": 0.3,
+   "4": 0.2,
+   "5": 0.1
   },
-  {
-    "persona_id": "P_MASTER_LUNCH_1130",
-    "name": "Post-Lecture Master Student",
-    "color": "#F58518",
-    "daily_group_count_mean": 40,
-    "arrival_windows": [
-      {
-        "start_min": 210,
-        "end_min": 240,
-        "weight": 1.0
-      }
-    ],
-    "group_size_probs": {
-      "1": 0.1,
-      "2": 0.4,
-      "3": 0.25,
-      "4": 0.25
-    },
-    "activity_sequence": [
-      {
-        "task": "eat",
-        "dwell_mean_min": 30,
-        "dwell_std_min": 5
-      }
-    ],
-    "noise_limit_db": 72.0,
-    "needs_power": false,
-    "needs_writable_surface": false,
-    "needs_call_pod": false,
-    "balk_patience_min": 2,
-    "stress_patience_min": 10,
-    "queue_patience_min": 10,
-    "min_lux": 200,
-    "glare_sensitive": false
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 25,
+    "dwell_std_min": 6
+   },
+   {
+    "task": "socialize",
+    "dwell_mean_min": 15,
+    "dwell_std_min": 8,
+    "probability": 0.4,
+    "purchase": "none"
+   }
+  ],
+  "noise_limit_db": 75.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 12,
+  "queue_patience_min": 12,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
   },
-  {
-    "persona_id": "P_PHD_LUNCH_1230",
-    "name": "Midday PhD / Researcher",
-    "color": "#54A24B",
-    "daily_group_count_mean": 22,
-    "arrival_windows": [
-      {
-        "start_min": 270,
-        "end_min": 300,
-        "weight": 1.0
-      }
-    ],
-    "group_size_probs": {
-      "2": 0.3,
-      "3": 0.3,
-      "4": 0.25,
-      "5": 0.15
-    },
-    "activity_sequence": [
-      {
-        "task": "eat",
-        "dwell_mean_min": 30,
-        "dwell_std_min": 5
-      }
-    ],
-    "noise_limit_db": 68.0,
-    "needs_power": false,
-    "needs_writable_surface": false,
-    "needs_call_pod": false,
-    "balk_patience_min": 3,
-    "stress_patience_min": 10,
-    "queue_patience_min": 12,
-    "min_lux": 200,
-    "glare_sensitive": false
-  },
-  {
-    "persona_id": "P_PROJECT_TEAM",
-    "name": "Project Co-Creation Team",
-    "color": "#B279A2",
-    "daily_group_count_mean": 10,
-    "arrival_windows": [
-      {
-        "start_min": 90,
-        "end_min": 180,
-        "weight": 0.5
-      },
-      {
-        "start_min": 300,
-        "end_min": 390,
-        "weight": 0.5
-      }
-    ],
-    "group_size_probs": {
-      "3": 0.4,
-      "4": 0.4,
-      "5": 0.2
-    },
-    "activity_sequence": [
-      {
-        "task": "group_work",
-        "dwell_mean_min": 105,
-        "dwell_std_min": 10
-      }
-    ],
-    "activity_variants": [
-      {
-        "weight": 0.6,
-        "sequence": [
-          {
-            "task": "group_work",
-            "dwell_mean_min": 105,
-            "dwell_std_min": 10
-          }
-        ]
-      },
-      {
-        "weight": 0.4,
-        "sequence": [
-          {
-            "task": "eat",
-            "dwell_mean_min": 25,
-            "dwell_std_min": 5
-          },
-          {
-            "task": "group_work",
-            "dwell_mean_min": 75,
-            "dwell_std_min": 10
-          }
-        ]
-      }
-    ],
-    "noise_limit_db": 64.0,
-    "needs_power": true,
-    "needs_writable_surface": true,
-    "needs_call_pod": false,
-    "balk_patience_min": 4,
-    "stress_patience_min": 10,
-    "min_lux": 300,
-    "glare_sensitive": false
-  },
-  {
-    "persona_id": "P_CALL_SEEKER",
-    "name": "Online Meeting / Video Call Student",
-    "color": "#E45756",
-    "daily_group_count_mean": 15,
-    "arrival_windows": [
-      {
-        "start_min": 60,
-        "end_min": 360,
-        "weight": 1.0
-      }
-    ],
-    "group_size_probs": {
-      "1": 1.0
-    },
-    "activity_sequence": [
-      {
-        "task": "call",
-        "dwell_mean_min": 52,
-        "dwell_std_min": 5
-      }
-    ],
-    "noise_limit_db": 56.0,
-    "needs_power": true,
-    "needs_writable_surface": false,
-    "needs_call_pod": true,
-    "balk_patience_min": 2,
-    "stress_patience_min": 10,
-    "min_lux": 300,
-    "glare_sensitive": true
-  },
-  {
-    "persona_id": "P_COFFEE_SOCIAL",
-    "name": "Quick Coffee & Social Group",
-    "color": "#72B7B2",
-    "daily_group_count_mean": 18,
-    "arrival_windows": [
-      {
-        "start_min": 120,
-        "end_min": 195,
-        "weight": 0.5
-      },
-      {
-        "start_min": 330,
-        "end_min": 375,
-        "weight": 0.5
-      }
-    ],
-    "group_size_probs": {
-      "2": 0.4,
-      "3": 0.35,
-      "4": 0.25
-    },
-    "activity_sequence": [
-      {
-        "task": "socialize",
-        "dwell_mean_min": 35,
-        "dwell_std_min": 5
-      }
-    ],
-    "noise_limit_db": 75.0,
-    "needs_power": false,
-    "needs_writable_surface": false,
-    "needs_call_pod": false,
-    "balk_patience_min": 2,
-    "stress_patience_min": 10,
-    "emission_db": 71.0,
-    "queue_patience_min": 6,
-    "side_station_prob": 0.6,
-    "min_lux": 150,
-    "glare_sensitive": false,
-    "station_probs": {
-      "coffee": 0.9,
-      "cake": 0.4,
-      "dessert": 0.15,
-      "water": 0.2
-    }
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.3,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.05,
+   "salad": 0.1,
+   "soup": 0.1,
+   "water": 0.25
   }
+ },
+ {
+  "persona_id": "P_BACHELOR_BREAKFAST",
+  "name": "Bachelor student – croissant before the lecture",
+  "category": "Bachelor student",
+  "color": "#9ECAE9",
+  "daily_group_count_mean": 12,
+  "arrival_windows": [
+   {
+    "start_min": 30,
+    "end_min": 75,
+    "weight": 0.6
+   },
+   {
+    "start_min": 105,
+    "end_min": 150,
+    "weight": 0.4
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.5,
+   "2": 0.35,
+   "3": 0.15
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 20,
+    "dwell_std_min": 5
+   },
+   {
+    "task": "solo_study",
+    "dwell_mean_min": 45,
+    "dwell_std_min": 15,
+    "probability": 0.3
+   }
+  ],
+  "noise_limit_db": 70.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 10,
+  "queue_patience_min": 8,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.0,
+   "yoghurt": 0.15,
+   "cake": 0.05,
+   "fruit": 0.15,
+   "coffee": 0.35,
+   "salad": 0.0,
+   "soup": 0.0,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_BACHELOR_TEAM",
+  "name": "Bachelor project team (laptops)",
+  "category": "Bachelor student",
+  "color": "#72B7B2",
+  "daily_group_count_mean": 6,
+  "arrival_windows": [
+   {
+    "start_min": 60,
+    "end_min": 150,
+    "weight": 0.5
+   },
+   {
+    "start_min": 320,
+    "end_min": 370,
+    "weight": 0.5
+   }
+  ],
+  "group_size_probs": {
+   "3": 0.4,
+   "4": 0.4,
+   "5": 0.2
+  },
+  "activity_sequence": [],
+  "activity_variants": [
+   {
+    "weight": 0.6,
+    "sequence": [
+     {
+      "task": "group_work",
+      "dwell_mean_min": 90,
+      "dwell_std_min": 15
+     }
+    ]
+   },
+   {
+    "weight": 0.4,
+    "sequence": [
+     {
+      "task": "eat",
+      "dwell_mean_min": 25,
+      "dwell_std_min": 5
+     },
+     {
+      "task": "group_work",
+      "dwell_mean_min": 60,
+      "dwell_std_min": 10
+     }
+    ]
+   }
+  ],
+  "noise_limit_db": 70.0,
+  "needs_power": true,
+  "needs_writable_surface": true,
+  "needs_call_pod": false,
+  "balk_patience_min": 4,
+  "stress_patience_min": 12,
+  "queue_patience_min": 12,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.2,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.1,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_MASTER_LUNCH",
+  "name": "Master student – lunch",
+  "category": "Master student",
+  "color": "#F58518",
+  "daily_group_count_mean": 20,
+  "arrival_windows": [
+   {
+    "start_min": 195,
+    "end_min": 240,
+    "weight": 0.5
+   },
+   {
+    "start_min": 240,
+    "end_min": 285,
+    "weight": 0.5
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.2,
+   "2": 0.4,
+   "3": 0.25,
+   "4": 0.15
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 30,
+    "dwell_std_min": 6
+   },
+   {
+    "task": "solo_study",
+    "dwell_mean_min": 40,
+    "dwell_std_min": 10,
+    "probability": 0.3
+   }
+  ],
+  "noise_limit_db": 73.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 10,
+  "queue_patience_min": 10,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.2,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.1,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_MASTER_STUDY",
+  "name": "Master student – study session",
+  "category": "Master student",
+  "color": "#FFBF79",
+  "daily_group_count_mean": 12,
+  "arrival_windows": [
+   {
+    "start_min": 0,
+    "end_min": 120,
+    "weight": 1.0
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.8,
+   "2": 0.2
+  },
+  "activity_sequence": [],
+  "activity_variants": [
+   {
+    "weight": 0.7,
+    "sequence": [
+     {
+      "task": "eat",
+      "dwell_mean_min": 15,
+      "dwell_std_min": 4,
+      "probability": 0.5
+     },
+     {
+      "task": "solo_study",
+      "dwell_mean_min": 110,
+      "dwell_std_min": 25
+     },
+     {
+      "task": "call",
+      "dwell_mean_min": 20,
+      "dwell_std_min": 5,
+      "probability": 0.25,
+      "purchase": "none"
+     }
+    ]
+   },
+   {
+    "weight": 0.3,
+    "sequence": [
+     {
+      "task": "solo_study",
+      "dwell_mean_min": 90,
+      "dwell_std_min": 20
+     },
+     {
+      "task": "eat",
+      "dwell_mean_min": 25,
+      "dwell_std_min": 5
+     }
+    ]
+   }
+  ],
+  "noise_limit_db": 62.0,
+  "needs_power": true,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 4,
+  "stress_patience_min": 8,
+  "queue_patience_min": 12,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.2,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.4,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_PHD",
+  "name": "PhD researcher – lunch with the lab",
+  "category": "PhD",
+  "color": "#54A24B",
+  "daily_group_count_mean": 14,
+  "arrival_windows": [
+   {
+    "start_min": 240,
+    "end_min": 300,
+    "weight": 1.0
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.1,
+   "2": 0.3,
+   "3": 0.35,
+   "4": 0.25
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 35,
+    "dwell_std_min": 8
+   },
+   {
+    "task": "socialize",
+    "dwell_mean_min": 20,
+    "dwell_std_min": 8,
+    "probability": 0.35,
+    "purchase": "snack"
+   }
+  ],
+  "noise_limit_db": 72.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 10,
+  "queue_patience_min": 12,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.25,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.3,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_STAFF",
+  "name": "University staff – lunch break",
+  "category": "Staff",
+  "color": "#B279A2",
+  "daily_group_count_mean": 12,
+  "arrival_windows": [
+   {
+    "start_min": 210,
+    "end_min": 300,
+    "weight": 1.0
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.25,
+   "2": 0.4,
+   "3": 0.25,
+   "4": 0.1
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 30,
+    "dwell_std_min": 5
+   }
+  ],
+  "noise_limit_db": 71.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 10,
+  "queue_patience_min": 10,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.2,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.1,
+   "salad": 0.3,
+   "soup": 0.2,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_PROFESSOR",
+  "name": "Professor – lunch meeting",
+  "category": "Professor",
+  "color": "#E45756",
+  "daily_group_count_mean": 4,
+  "arrival_windows": [
+   {
+    "start_min": 240,
+    "end_min": 330,
+    "weight": 1.0
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.35,
+   "2": 0.4,
+   "3": 0.25
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 40,
+    "dwell_std_min": 10
+   }
+  ],
+  "noise_limit_db": 70.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 2,
+  "stress_patience_min": 8,
+  "queue_patience_min": 8,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.4,
+   "veg": 0.25,
+   "special": 0.25,
+   "pasta": 0.1
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.3,
+   "yoghurt": 0.1,
+   "cake": 0.05,
+   "fruit": 0.1,
+   "coffee": 0.4,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_EXTERNAL",
+  "name": "External guest / visitor",
+  "category": "External",
+  "color": "#9D755D",
+  "daily_group_count_mean": 6,
+  "arrival_windows": [
+   {
+    "start_min": 210,
+    "end_min": 330,
+    "weight": 1.0
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.3,
+   "2": 0.35,
+   "3": 0.2,
+   "4": 0.15
+  },
+  "activity_sequence": [
+   {
+    "task": "eat",
+    "dwell_mean_min": 30,
+    "dwell_std_min": 8
+   }
+  ],
+  "noise_limit_db": 73.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 4,
+  "stress_patience_min": 10,
+  "queue_patience_min": 15,
+  "side_station_prob": 0.35,
+  "menu_weights": {
+   "main": 0.45,
+   "veg": 0.15,
+   "special": 0.25,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.0,
+   "dessert": 0.35,
+   "yoghurt": 0.1,
+   "cake": 0.15,
+   "fruit": 0.1,
+   "coffee": 0.1,
+   "salad": 0.15,
+   "soup": 0.1,
+   "water": 0.25
+  }
+ },
+ {
+  "persona_id": "P_COFFEE_BREAK",
+  "name": "Coffee break (students & staff)",
+  "category": "Mixed",
+  "color": "#BAB0AC",
+  "daily_group_count_mean": 14,
+  "arrival_windows": [
+   {
+    "start_min": 75,
+    "end_min": 165,
+    "weight": 0.55
+   },
+   {
+    "start_min": 330,
+    "end_min": 385,
+    "weight": 0.45
+   }
+  ],
+  "group_size_probs": {
+   "1": 0.25,
+   "2": 0.45,
+   "3": 0.3
+  },
+  "activity_sequence": [
+   {
+    "task": "socialize",
+    "dwell_mean_min": 20,
+    "dwell_std_min": 6,
+    "purchase": "snack"
+   }
+  ],
+  "noise_limit_db": 72.0,
+  "needs_power": false,
+  "needs_writable_surface": false,
+  "needs_call_pod": false,
+  "balk_patience_min": 3,
+  "stress_patience_min": 10,
+  "queue_patience_min": 8,
+  "side_station_prob": 0.1,
+  "menu_weights": {
+   "main": 0.55,
+   "veg": 0.2,
+   "special": 0.1,
+   "pasta": 0.15
+  },
+  "station_probs": {
+   "bakery": 0.35,
+   "dessert": 0.0,
+   "yoghurt": 0.1,
+   "cake": 0.2,
+   "fruit": 0.1,
+   "coffee": 0.8,
+   "salad": 0.0,
+   "soup": 0.0,
+   "water": 0.1
+  }
+ }
 ]

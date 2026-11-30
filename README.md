@@ -1,6 +1,8 @@
 # TU Berlin / BHT Mensa Co-Creation Space & Acoustic Layout Simulator
 
-An interactive 2D floor-plan editor with a Monte Carlo simulation of visitors, queues, noise and daylight. Use it to test how a university Mensa could work as a multi-purpose co-creation space. It ships with **approximate layouts of the BHT Mensa and the TU Mensa Hardenbergstraße** (based on first-hand descriptions and public photos; dimensions estimated) plus two concept layouts.
+An interactive 2D floor-plan editor with a Monte Carlo simulation of visitors, queues and noise, and a **live view** that shows the simulated people moving through the Mensa minute by minute. Use it to test how a university Mensa could work as a multi-purpose co-creation space. It ships with **layouts of the BHT Mensa and the TU Mensa traced from their floor plans** (counters and furniture estimated) plus two concept layouts.
+
+Every visitor follows the real journey: **tray → food queue → cashier → cutlery & napkins → find a seat → eat / study / talk → return the tray → exit**. Hot food starts at 11:00; before that, the Mensa sells croissants, pastries and coffee. Visitors are Bachelor and Master students, PhDs, staff, professors and external guests.
 
 *Built in a 2-day hackathon.*
 
@@ -59,7 +61,7 @@ Interactive API docs (Swagger) are at http://127.0.0.1:8000/docs.
 cd backend && python -m pytest -q
 ```
 
-The tests cover geometry, collision, daisy-chain power, egress blocking, distance decay and barrier attenuation, determinism and people conservation in the engine, the zoning effect, and an API round-trip.
+The tests cover geometry, collision, daisy-chain power, egress blocking, distance decay and barrier attenuation, determinism and people conservation in the engine, the zoning effect, the visitor journey order, croissants before / hot food after 11:00, the live-view recording, and an API round-trip.
 
 > **OneDrive note:** this folder sits inside OneDrive. `frontend/node_modules` (~70 MB) and `backend/.venv` can make syncing slow. Consider excluding them from sync, or keep the project in a folder OneDrive doesn't sync.
 
@@ -67,9 +69,10 @@ The tests cover geometry, collision, daisy-chain power, egress blocking, distanc
 
 ## What you can model
 
-- **The room**: any shape, windows (glass transmittance), entry doors, stairs (entrance / exit), elevators, columns, power outlets, ceiling lights, decorative floor zones, compass orientation.
-- **The service**: food lines (interchangeable lines share an offering), cashier lanes (with salad / dessert side stations), self-service stations (yoghurt, cake, dessert, coffee, fruit, salad, soup, water refill), tray & cutlery carts, the tray / dish return.
+- **The room**: any shape, entry doors, stairs (entrance / exit), elevators, columns, power outlets, windows and decorative floor zones (drawing only).
+- **The service**: tray carts, food lines (interchangeable lines share an offering), cashier lanes (with salad / dessert side stations), cutlery & napkins, a croissant & pastry counter for the morning, self-service stations (coffee, cake, dessert, yoghurt, fruit, salad, soup, water refill), the tray / dish return.
 - **The furniture**: tables of every shape (square 6-seaters, round, 2-seaters, long tables), sofas, armchairs, acoustic dividers, phone pods, custom furniture with time-based modes.
-- **The people**: editable personas (arrival times, group sizes, activities, noise tolerance, light needs, food choices, queue patience), saved on the server and as named sets.
-- **Conditions**: weather (sunny / partly cloudy / overcast / rainy), month (sun angle), ceiling baffles, opening hours (to 14:30 or 18:00), visitor volume.
-- **Results**: occupancy, noise and early exits, light & glare, queues and waits, balking, time-series charts, and a side-by-side scorecard of saved runs.
+- **The people**: 10 editable personas (Bachelor, Master, PhD, staff, professor, external, coffee break) with arrival times, group sizes, activities, noise tolerance, food choices and queue patience, saved on the server and as named sets.
+- **Conditions**: sound-absorbing ceiling panels, opening hours (to 14:30 or 18:00), visitor volume.
+- **Live view**: play one simulated day on the floor plan: one dot per person coloured by journey step or persona, tables coloured by how loud it is, a live headcount per step.
+- **Results**: occupancy, noise and early exits, queues and waits, balking, time-series charts, and a side-by-side scorecard of saved runs.

@@ -6,21 +6,41 @@ This guide is for everyone: architects, students, Mensa staff, decision makers. 
 
 ## 1. What is this, in one paragraph?
 
-You draw a Mensa (the room, the counters, the tables) and the app "plays" a normal day in it many times over. Hundreds of virtual students arrive, queue for food, pay, look for a seat, eat, study, make calls or chat, and leave. Along the way the app measures what they experience: **how long they queue, whether they find a seat, how loud it is where they sit, whether it is bright enough, and whether the sun blinds them.** Change the layout, run it again, and compare. That way you can test ideas such as "more cashiers", "a quiet study corner" or "acoustic panels" before moving a single real table.
+You draw a Mensa (the room, the counters, the tables) and the app plays a normal day in it, many times over. Hundreds of virtual students, PhDs, staff, professors and guests arrive, queue, pay, look for a seat, eat, study or talk, and leave. You can **watch one of those days live** on the floor plan, and the app measures what everyone experienced: **how long they queued, whether they found a seat and how loud it was where they sat.** Change the layout, run it again and compare. That way you can test ideas such as "a fourth cashier", "a quiet study corner" or "sound-absorbing ceiling panels" before moving a single real table.
 
 ---
 
 ## 2. Starting the app
 
-1. Ask whoever set it up to run the start script once (see the README), or double-click/run `start.ps1` (Windows) or `start.sh` (Mac/Linux).
+1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
-3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: TU Mensa, or the two concept layouts.
+3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: TU Mensa or one of the two concept layouts.
 
-The top bar has four tabs: **Design**, **Results**, **Compare**, **Personas**.
+The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts** and **Personas**.
 
 ---
 
-## 3. Design: drawing your Mensa
+## 3. How a visit works
+
+Every visitor who buys food follows the same journey. The live view counts people at every step and uses the same colours:
+
+1. **Take a tray** at a tray cart
+2. **Food queue** at a food line (the one with the shortest queue for the dish they want)
+3. *(optional)* **Extras**: salad, dessert, coffee, croissants, or the salad/fruit/yoghurt/cake stop inside a cashier lane
+4. **Cashier**
+5. **Cutlery & napkins**
+6. **Find a seat**
+7. **Eat, study or talk** (some do several things in a row)
+8. **Return the tray** at the dish return
+9. **Exit**
+
+**Opening hours:** the Mensa opens at 08:00. **Before 11:00 there is no hot food**: people pick up croissants, pastries and coffee instead (tray → croissant counter → cashier → napkins). Hot food is served from 11:00. Coffee-only visitors skip the tray and the food queue.
+
+People give up and leave if the queue looks too long, if they find no seat within a few minutes, or if it stays too loud for them at their table.
+
+---
+
+## 4. Design: drawing your Mensa
 
 ### The floor plan
 - The big drawing in the middle is the floor plan, seen from above. Each grid square is 1 × 1 m. The scale bar at the bottom shows 5 m.
@@ -29,136 +49,158 @@ The top bar has four tabs: **Design**, **Results**, **Compare**, **Personas**.
 - **Keyboard:** `R` rotates by 90°, `Shift+R` by 15°, `Delete` removes the item, `Ctrl+D` duplicates it, `Ctrl+Z` undoes, arrow keys nudge it.
 
 ### Adding furniture (left panel)
-Click a piece of furniture in the **Furniture palette** to drop it in the middle of the room, then drag it where you want. You'll find standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers and phone pods.
+Click a piece of furniture in the **Furniture palette** to drop it in the middle of the room, then drag it where you want: standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers and phone pods.
 
-Want something special? Open **Create custom furniture**, type the size, tick what it offers (power socket, whiteboard, …) and choose its **time-based modes**. For example, "2 laptop seats until 11:00, then 4 lunch seats".
+Want something special? Open **Create custom furniture**, type the size, tick what it offers (power socket, whiteboard, …) and choose its **time-based modes**, for example "2 laptop seats until 11:00, then 4 lunch seats".
 
-### Adding fixed parts of the room (right panel, when nothing is selected)
+### Adding the fixed parts of the room (right panel, when nothing is selected)
 Click an empty spot on the plan, then use the buttons:
 
 | Button | What it is | What it does in the simulation |
 |---|---|---|
-| **+ Door** | a level entrance | escape route and step-free access |
 | **+ Stairs** (choose *entrance* / *exit*) | a staircase | where people come in and leave; also an escape route |
+| **+ Door** | a level door | escape route and step-free access |
 | **+ Elevator** | a lift | step-free access (the app warns you if a floor only has stairs) |
-| **+ Window wall** | glass façade | daylight and sun glare; window seats are popular |
-| **+ Light** | ceiling or pendant lamp | adds light around it |
+| **+ Tray station** | tray cart | step 1: everyone with a meal takes a tray at the nearest free cart |
+| **+ Food line** | a serving counter | people queue here for hot food (from 11:00); lines with the same *offering*, such as "main", are interchangeable |
+| **+ Cashier lane** | a lane ending at a till | everyone pays here; can include a salad/fruit/yoghurt/cake stop |
+| **Cutlery & napkins** | self-service station | picked up right after paying |
+| **Croissants & pastries** | self-service counter | breakfast before 11:00 |
+| **Coffee / Cake / Dessert / Yoghurt / Fruit / Salad / Soup** | self-service stations | optional extras before paying |
+| **Water refill** | self-service station | after paying |
+| **+ Dish return** | tray/dish conveyor | people return their tray here before leaving |
 | **+ Outlet** | power socket | laptop users need one within 3 m |
 | **+ Column** | pillar | an obstacle |
-| **+ Food line** | a serving counter | people queue here for their meal; lines with the same *offering* (e.g. "main") are interchangeable |
-| **+ Cashier lane** | a lane ending at a till | everyone pays here; can include a salad/dessert stop |
-| **+ Tray station** | tray & cutlery carts | marks where trays are picked up |
-| **+ Dish return** | tray/dish conveyor | people queue here to return trays before leaving |
-| **Yoghurt / Cake / Dessert / Coffee / Fruit / Salad / Soup / Water refill** | self-service stations | people stop here before paying (water: after paying), and small queues can form |
-| **+ Floor zone** | e.g. a wooden "island" floor | visual only |
+| **+ Window wall** | glass façade | drawing only |
+| **+ Floor zone** | e.g. a round wooden "island" floor | drawing only |
 
 Select any of these to change its size, name, opening times, how fast it serves, or how many people fit in its queue area.
 
 ### Room settings (right panel)
 - **Layout name / Save / Save as…**: saved layouts stay available after restarting the app.
 - **Room template** or **Set rectangle**: change the room shape.
-- **Acoustics**: how echoey the room is (γ) and whether it has ceiling sound panels (baffles).
-- **Light & sun**: general lighting level (lux) and which compass direction the top of your plan faces. This decides where the sun comes in.
+- **Acoustics**: how echoey the room is (γ) and whether it has sound-absorbing ceiling panels.
 - **demand ×**: more or fewer visitors overall.
 
 ### The live check (badge above the plan)
-While you edit, the app constantly checks the layout:
+While you edit, the app keeps checking the layout:
 - **Collisions**: furniture overlapping walls, columns, counters or each other (red outline).
 - **Fire escape**: every table must be near a continuous **1.2 m wide** walkway to a door or staircase. Click **Egress check** to see the walkways in green.
 - **Power**: laptop tables more than 3 m from a socket.
 - **Step-free access**: warns if only stairs lead in.
 
-Click any message in the list under the plan to jump to the problem.
+Click a message in the list under the plan to jump to the problem.
 
 ---
 
-## 4. Running a simulation (right panel, top)
+## 5. Running a simulation ("Simulate a day", right panel)
 
 | Setting | Meaning | Tip |
 |---|---|---|
-| **seeds** | how many virtual days to play | 20 is a good default; more gives steadier numbers |
-| **absorption γ / ceiling baffles** | how much the room swallows sound | try baffles on/off to see the effect of acoustic panels |
-| **closing** | 14:30 or 18:00 (extended co-creation) | |
-| **demand ×** | visitor volume | 1.5 = a busy exam week |
-| **weather** | sunny, partly cloudy, overcast, rainy | changes daylight, glare and how many people stay inside |
-| **month** | the time of year | changes how high the sun is |
-| **telemetry** | keep a minute-by-minute log for experts | |
+| **How busy?** | visitor volume (the sample layouts come with a realistic value) | +25 % ≈ a busy exam week |
+| **repetitions (days)** | how many virtual days to play | 20 gives steady numbers; 4 is enough for a quick look |
+| **closes at** | 14:30 or 18:00 (open for study in the afternoon) | |
+| **Sound-absorbing ceiling panels** | makes the room less echoey | switch on/off and compare |
+| *Advanced settings* | random seed, absorption γ, telemetry file, live recording | usually leave as is |
 
-Press **Run**. A typical run takes a few seconds, and the app switches to **Results**.
+Press **▶ Run simulation**. A run takes a few seconds, then the app opens the **Live view**.
 
 ---
 
-## 5. Reading the results
+## 6. Live view: watch the day
+
+- Press **▶ Play**. Each dot is one person. Pick a speed (slow … very fast), drag the timeline, or use **Jump to** (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30).
+- **Dot colours** show the journey step (tray, food queue, cashier, eating, …). Switch to **Who (persona)** to colour by visitor type instead.
+- **Table colours** show how loud it is at each table right now: pale green is quiet, yellow is lively, red is loud.
+- The panel on the right shows the clock, people inside, the room sound level, whether hot food or only croissants are served, and a live headcount for every journey step.
+
+The live view shows one simulated day. The numbers on **Results** are averages over all repetitions.
+
+---
+
+## 7. Results: the numbers
 
 ### The headline numbers (top row)
-- **Balking rate**: share of visitors who gave up, either because they found no seat or the queue was too long. *Lower is better.*
+- **Balking rate**: share of visitors who gave up (no seat, or the queue was too long). *Lower is better.*
 - **Noise early-exit rate**: share of visitors who left early because it was too loud for them. *Lower is better.*
 - **Co-creation & study hours**: total hours people spent studying or working in groups. *Higher is better.*
 - **Peak lunch throughput**: the most diners seated within one hour.
 - **Circularity score**: share of furniture marked as reused.
-- **Mean meal wait**: average time from joining a food queue until paying.
+- **Mean meal wait**: average time from joining the queue until paying.
 - **Peak queue overflow**: the most people standing outside the marked queue areas, in walkways.
 
 Each number shows "± …": the range you can expect, because every simulated day is a bit different.
 
 ### The coloured floor plan
-Switch the view with the buttons above the plan:
-- **Occupancy heatmap**: how full each table was (morning vs lunch).
-- **Acoustic stress**: a noise map; red dots mark where people left because of noise.
-- **Light & glare**: how bright each seat was (numbers in lux); orange dots mark seats where the sun dazzles.
-- **Balking map**: which seats people wanted but could not get.
-- **Queues**: each counter, station and cashier, with its longest queue compared with the space it has. A red ring means the queue spills into the walkway.
+Choose a question above the plan:
+- **How full are the seats?** Table colour = share of seats used (morning or lunch).
+- **How loud is it?** A noise map; red dots mark where people left because of noise.
+- **How long are the queues?** Every tray cart, counter, station and cashier with its longest queue compared with the space it has. A red ring means the queue spills into the walkway.
+- **Where did people give up?** Seats people wanted but could not get.
 
-Click a table to see all its numbers on the right.
+Click a table to see all its numbers on the right. The tables on the right list every service point and every persona (visitors, gave up, left because of noise, average sound level, average wait).
 
 ### The chart
-It shows how many people are doing what through the day: studying, eating, queueing and so on, plus the noise level (dark red line). Use **By persona** to see, for example, whether the early studiers are pushed out when the 11:30 lunch wave arrives. **Queues** shows queue lengths over time.
-
-### How much light is enough?
-Rule of thumb: about 200 lux is fine for eating, while reading and laptop work need about 500 lux. Seats near windows easily get 1,000+ lux on a bright day, while seats deep inside a winter hall may only get the ceiling lighting.
+It shows how many people are doing what through the day, plus the room sound level (dark red line). **By persona** shows who is in the room when, for example whether the master students studying in the morning leave when the 12:15 lecture-break rush arrives. **Queues** shows queue lengths over time.
 
 ---
 
-## 6. Compare: which layout is better?
+## 8. Compare: which layout is better?
 
-Every run is saved. On **Compare** you see the runs side by side, by default the latest run of each layout. The best value in each row is highlighted green. Tick or untick runs at the bottom to choose what to compare, download the minute-by-minute log, or delete old runs.
+Every run is saved. **Compare layouts** shows the runs side by side, by default the latest run of each layout. The best value in each row is highlighted green. Tick or untick runs at the bottom to choose what to compare, download the minute-by-minute log, or delete old runs.
 
 ---
 
-## 7. Personas: who visits the Mensa?
+## 9. Personas: who visits the Mensa?
 
-A **persona** is a type of visitor, for example "Early Morning Deep-Work Student" or "Post-Lecture Master Student". The app comes with six, and you can change them or add your own:
+A **persona** is a type of visitor. The app comes with ten:
+
+| Persona | Who | Typical day |
+|---|---|---|
+| Bachelor student – lunch between lectures | Bachelor | arrives in lecture breaks (11:30, 12:15, 13:15) in groups of 2–5, eats ~25 min, sometimes stays to chat |
+| Bachelor student – croissant before the lecture | Bachelor | 08:30–10:30, croissant & coffee, sometimes studies a bit |
+| Bachelor project team (laptops) | Bachelor | groups of 3–5, need sockets and a table to work on |
+| Master student – lunch | Master | 11:15–12:45, sometimes studies after eating |
+| Master student – study session | Master | arrives early, studies for hours with a laptop, needs it quiet |
+| PhD researcher – lunch with the lab | PhD | 12:00–13:00 with colleagues, often coffee afterwards |
+| University staff – lunch break | Staff | 11:30–13:00, ~30 min, little patience for queues |
+| Professor – lunch meeting | Professor | alone or with 1–2 guests, ~40 min, sensitive to noise |
+| External guest / visitor | External | 11:30–13:30, does not know the room, searches a bit longer |
+| Coffee break (students & staff) | Mixed | mid-morning and early afternoon, coffee and cake |
+
+Change them or add your own:
 
 1. Go to **Personas**, then **+ Add persona** (or **Duplicate** an existing one).
 2. Fill in the form:
-   - **When they arrive**: time windows. Several are allowed, for example morning and afternoon.
+   - **Who**: Bachelor student, Master student, PhD, Staff, Professor, External, or your own label.
+   - **When they arrive**: time windows. Several are allowed.
    - **Group size**: how likely they come alone, in pairs, and so on.
-   - **What they do**: a sequence such as "study 3 h, then eat 25 min". You can make a step optional ("chance") and say what they buy.
-   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, how much light they need, whether they need a socket or whiteboard, whether sun glare bothers them.
-   - **Food choices**: which counters they prefer and how likely they are to grab yoghurt, cake, coffee, water and so on.
+   - **What they do**: a sequence such as "eat 25 min, then study 40 min". Steps can be optional ("chance") and say what they buy (a meal, a snack, nothing).
+   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard.
+   - **Food choices**: which counters they prefer and how likely they are to grab extras.
 3. Press **Save personas**.
 
 **Nothing gets lost:**
-- Saved personas are stored on the server and used by every future run, even after you close and restart the app.
+- Saved personas are stored on the server and used by every future run, even after you restart the app.
 - **Save as set…** stores the current personas under a name, for example "Survey WS 26/27" or "Exam week". **Load persona set…** switches back at any time.
 - **Export / Import JSON** moves personas between computers or shares them with your team.
 - Every run remembers which personas it used, so old results stay reproducible.
-- **Reset to seed** brings back the original six.
+- **Reset to seed** brings back the original ten. Do this once if you saved personas with an older version of the app.
 
 ---
 
-## 8. Good questions to try
+## 10. Good questions to try
 
-- What happens to queues if we add a fourth cashier? Add a cashier lane, run, then compare.
-- Do ceiling panels keep the studiers in after 11:30? Run with and without baffles.
-- Which seats are too dark in December? Set the month to Dec and weather to overcast, then use **Light & glare**.
-- Is the veg line a bottleneck? Use **Queues** and look for a red ring at Line 5.
-- How does a rainy exam week feel? Set weather to rainy and demand × to 1.3.
+- What happens to the lunch queues if BHT gets a fourth cashier? Add a cashier lane, run, then compare.
+- Where do the queues spill into the walkways at 12:15? Watch the live view, then check **How long are the queues?**
+- Do ceiling panels keep the master students studying after 11:00? Run with and without the panels.
+- Is the vegan line a bottleneck? Look for a red ring at Line 5.
+- How does an exam week feel? Raise **How busy?** by 25 %.
 
 ---
 
-## 9. Good to know
+## 11. Good to know
 
-- The **BHT and TU layouts** are approximations based on descriptions and public photos: room sizes, table counts, counter positions and serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
+- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. Counter positions, the number of cashiers, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
 - The app simulates **one floor**. Galleries and upper rooms are not included.
 - It is a **model**: use it to compare options ("A is better than B"), not to predict exact minutes.

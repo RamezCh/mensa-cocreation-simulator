@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
-import { activeMode, bbox, greens, heat, rectCorners, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { activeMode, bbox, greens, heat, loudness, rectCorners, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -14,6 +14,9 @@ interface Props {
   validation: Validation | null;
   result: SimResult | null;
   minute: number;
+  /** live view: people dots (metres) and the current sound level at every item */
+  liveDots?: { k: string; x: number; y: number; c: string; r?: number; tip?: string }[];
+  liveDb?: number[] | null;
 }
 
 const DB_MIN = 45;
@@ -144,7 +147,7 @@ export default function Floorplan(p: Props) {
   }, [drag]);
 
   const metrics = p.result?.items ?? {};
-  const showResults = p.result && ["occupancy", "acoustic", "balking", "queues", "lighting"].includes(p.overlay);
+  const showResults = p.result && ["occupancy", "acoustic", "balking", "queues"].includes(p.overlay);
 
   // ---------------------------------------------------------------- render helpers
   const gridLines: JSX.Element[] = [];
@@ -180,7 +183,7 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={(e) => { e.stopPropagation(); p.onSelect({ kind: "feature", id: f.id }); }}>
             <line x1={f.x1} y1={f.y1} x2={f.x2} y2={f.y2} className="window" />
-            <title>{`${f.id} · window wall (natural light)`}</title>
+            <title>{`${f.id} · window wall`}</title>
           </g>
         );
       case "entry_door": {
@@ -227,11 +230,13 @@ export default function Floorplan(p: Props) {
         const w = f.width_m ?? (f.type === "food_line" ? 4 : 3),
           d = f.depth_m ?? (f.type === "food_line" ? 1 : 0.8);
         const isFood = f.type === "food_line";
-        const txt = isFood ? `${f.label ?? f.id} · ${f.offering ?? "main"}` : (f.label ?? "Dish return");
+        const txt = isFood ? (f.label ?? `${f.id} · ${f.offering ?? "main"}`) : (f.label ?? "Dish return");
+        const vertical = Math.abs(Math.abs(ang % 180) - 90) < 1;
         return (
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${ang})`}>
             <rect x={-w / 2} y={-d / 2} width={w} height={d} className={isFood ? `foodline off-${f.offering ?? "main"}` : "dishreturn"} />
-            <text className="flabel" transform={`rotate(${-ang})`} y={0.1} fontSize={Math.min(0.32, d * 0.4)}>{txt}</text>
+            <text className="flabel" transform={vertical ? `rotate(${ang > 0 ? 0 : 180})` : `rotate(${-ang})`} y={0.1}
+              fontSize={Math.min(0.32, d * 0.4, (w * 1.6) / Math.max(4, txt.length))}>{txt}</text>
             <title>{isFood
               ? `${f.id} · food line (${f.offering ?? "main"}), ${f.service_s_per_person ?? 21} s/person, queue area ${f.queue_capacity ?? 6} people`
               : `${f.id} · tray & dish return conveyor, ${f.service_s_per_person ?? 6} s/person`}</title>
@@ -284,16 +289,6 @@ export default function Floorplan(p: Props) {
           </g>
         );
       }
-      case "light": {
-        const lux = f.lux_at_1m ?? 400;
-        return (
-          <g key={f.id} className={cls} onPointerDown={down}>
-            <circle cx={f.x} cy={f.y} r={Math.sqrt(lux / 50)} className="light-halo" />
-            <circle cx={f.x} cy={f.y} r={0.18} className="light" />
-            <title>{`${f.id} · ${f.label ?? "light"}: ${lux} lux at 1 m (halo ≈ where it adds ≥ 50 lux)`}</title>
-          </g>
-        );
-      }
       case "zone": {
         const r = f.radius_m;
         return (
@@ -309,7 +304,8 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={down}>
             <rect x={f.x! - w / 2} y={f.y! - w / 2} width={w} height={w} className="trays" />
-            <title>{`${f.id} · ${f.label ?? "trays & cutlery carts"}`}</title>
+            <text x={f.x} y={f.y! - w / 2 - 0.12} className="flabel" fontSize={0.24} pointerEvents="none">TRAYS</text>
+            <title>{`${f.id} · ${f.label ?? "tray cart"} — step 1: take a tray`}</title>
           </g>
         );
       }
@@ -337,6 +333,12 @@ export default function Floorplan(p: Props) {
   function itemFill(it: Item): { fill: string; label?: string } {
     const m = metrics[it.id];
     const seating = it.modes.some((mm) => mm.seat_capacity > 0);
+    if (p.liveDb) {
+      const idx = p.layout.items.indexOf(it);
+      const db = p.liveDb[idx];
+      if (db == null || !seating) return { fill: "#ececec" };
+      return { fill: loudness((db - 50) / 22) };
+    }
     if (showResults && m) {
       if (p.overlay === "occupancy") {
         const u = m[`util_${p.period}`];
@@ -348,11 +350,6 @@ export default function Floorplan(p: Props) {
         return { fill: "rgba(255,255,255,0.55)", label: db != null ? `${db}` : undefined };
       }
       if (p.overlay === "balking" || p.overlay === "queues") return { fill: seating ? "#f4f4f4" : "#e6e6e6" };
-      if (p.overlay === "lighting") {
-        const lx = m[`lux_${p.period}`];
-        if (lx == null) return { fill: "#e6e6e6" };
-        return { fill: `rgb(${Math.round(60 + 195 * Math.min(1, lx / 800))},${Math.round(60 + 180 * Math.min(1, lx / 800))},${Math.round(70 + 60 * Math.min(1, lx / 800))})`, label: `${Math.round(lx)}` };
-      }
     }
     if (it.properties.is_call_pod) return { fill: "#d9c8ef" };
     if (it.dimensions_m.height >= 1.4) return { fill: "#5b6573" };
@@ -391,7 +388,7 @@ export default function Floorplan(p: Props) {
         )}
         {tall && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">
-          {label ? (
+          {p.liveDb ? null : label ? (
             <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15}>{label}</text>
           ) : (
             <>
@@ -414,8 +411,7 @@ export default function Floorplan(p: Props) {
       let qx = f.x,
         qy = f.y;
       if (f.type !== "cashier_lane") {
-        const e = nearestEdge(poly, f.x, f.y);
-        const a = (e.angle * Math.PI) / 180;
+        const a = ((f.rotation_deg ?? nearestEdge(poly, f.x, f.y).angle) * Math.PI) / 180;
         let nx = -Math.sin(a),
           ny = Math.cos(a);
         const off = (f.depth_m ?? 1) / 2 + 0.9;
@@ -428,7 +424,7 @@ export default function Floorplan(p: Props) {
           }
           return c;
         };
-        if (!inside(f.x + nx * off, f.y + ny * off)) { nx = -nx; ny = -ny; }
+        if (f.rotation_deg == null && !inside(f.x + nx * off, f.y + ny * off)) { nx = -nx; ny = -ny; }
         qx = f.x + nx * off;
         qy = f.y + ny * off;
       }
@@ -451,17 +447,6 @@ export default function Floorplan(p: Props) {
           <circle key={`ex${it.id}`} cx={it.x_m + 0.45} cy={it.y_m - 0.3} r={Math.min(0.55, 0.1 + 0.11 * Math.sqrt(ex))} className="exit-marker">
             <title>{`${ex} early noise exits / day (people, mean over seeds)`}</title>
           </circle>,
-        );
-    }
-  if (showResults && p.overlay === "lighting")
-    for (const it of p.layout.items) {
-      const gp = metrics[it.id]?.[`glare_pct_${p.period}`] ?? 0;
-      if (gp > 0.5)
-        markers.push(
-          <g key={`gl${it.id}`}>
-            <circle cx={it.x_m + 0.45} cy={it.y_m - 0.3} r={0.14 + 0.25 * Math.sqrt(gp / 100)} className="glare-marker" />
-            <title>{`direct-sun glare ${gp}% of the ${p.period} period`}</title>
-          </g>,
         );
     }
   if (showResults && p.overlay === "balking") {
@@ -507,18 +492,24 @@ export default function Floorplan(p: Props) {
       )}
       <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
-      {room.features.filter((f) => !["power_outlet", "tray_station", "zone", "light"].includes(f.type)).map(renderFeature)}
+      {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
       {p.layout.items.map(renderItem)}
-      {room.features.filter((f) => f.type === "power_outlet" || f.type === "light").map(renderFeature)}
+      {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
+      {p.liveDots && (
+        <g className="live-people" pointerEvents="none">
+          {p.liveDots.map((d) => (
+            <circle key={d.k} cx={d.x} cy={d.y} r={d.r ?? 0.2} fill={d.c} className="person" />
+          ))}
+        </g>
+      )}
       {/* scale bar */}
       <g transform={`translate(${bb.x0} ${bb.y1 + 0.75})`} className="scalebar">
         <line x1={0} y1={0} x2={5} y2={0} />
         <line x1={0} y1={-0.12} x2={0} y2={0.12} />
         <line x1={5} y1={-0.12} x2={5} y2={0.12} />
         <text x={2.5} y={-0.18}>5 m</text>
-        <text x={bb.x1 - bb.x0} y={-0.18} style={{ textAnchor: "end" }}>{`plan up = ${Math.round(room.north_deg ?? 0)}° (N = 0°)`}</text>
       </g>
     </svg>
   );

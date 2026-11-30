@@ -2,14 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type LayoutSummary, type SimParams } from "./api";
 import Floorplan from "./components/Floorplan";
 import Inspector from "./components/Inspector";
+import LiveView from "./components/LiveView";
 import Palette from "./components/Palette";
 import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
 import TimeSeriesChart from "./components/TimeSeriesChart";
 import type { FurniturePreset, Layout, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
-import { clone, download, greens, heat, KPI_DEFS, minToClock, MONTHS, nextId, PERSONA_FALLBACK, round } from "./util";
+import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, PERSONA_FALLBACK, round } from "./util";
 
-type Tab = "design" | "results" | "compare" | "personas";
+type Tab = "design" | "live" | "results" | "compare" | "personas";
+const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", personas: "Personas" };
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
 export default function App() {
@@ -30,7 +32,7 @@ export default function App() {
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
   const [period, setPeriod] = useState<Period>("lunch");
   const [minute, setMinute] = useState(60);
-  const [params, setParams] = useState<SimParams>({ n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null, end_minute: 390, telemetry: "first_seed", demand_scale: null, weather: "partly_cloudy", month: new Date().getMonth() + 1, weather_affects_demand: true });
+  const [params, setParams] = useState<SimParams>({ n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null, end_minute: 390, telemetry: "first_seed", demand_scale: null, playback: true });
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SimResult | null>(null);
   const [resultLayout, setResultLayout] = useState<Layout | null>(null);
@@ -182,7 +184,7 @@ export default function App() {
       setResult(r);
       setResultLayout(clone(layout));
       setResultSel(null);
-      setTab("results");
+      setTab(r.playback ? "live" : "results");
       refreshRuns();
       notify(`Simulated ${r.n_seeds} seeds in ${r.runtime_s}s`);
     } catch (e: any) {
@@ -247,14 +249,6 @@ export default function App() {
           <span><i className="exit-swatch" />early noise exits (size ∝ people/day)</span>
         </div>
       );
-    if (resultOverlay === "lighting")
-      return (
-        <div className="map-legend">
-          <span className="ramp">dark {[0, 0.25, 0.5, 0.75, 1].map((t) => <i key={t} style={{ background: `rgb(${Math.round(60 + 195 * t)},${Math.round(60 + 180 * t)},${Math.round(70 + 60 * t)})` }} />)} ≥ 800 lux · numbers = mean lux at the seat ({PERIOD_LABEL[period]})</span>
-          <span><i className="glare-swatch" />direct-sun glare (size ∝ share of the period)</span>
-          <span>{result.lighting ? `${result.lighting.weather.replace("_", " ")}, ${MONTHS[result.lighting.month - 1]}` : ""}</span>
-        </div>
-      );
     if (resultOverlay === "queues")
       return (
         <div className="map-legend">
@@ -299,7 +293,7 @@ export default function App() {
       <header>
         <div className="brand">
           <b>Mensa Co-Creation Simulator</b>
-          <span className="muted small">TU Berlin · layout × agents × acoustics</span>
+          <span className="muted small">Try a Mensa layout · watch people use it · compare noise, queues & seats</span>
         </div>
         <div className="layout-bar">
           <select value={layouts.some((l) => l.layout_id === layout.layout_id) ? layout.layout_id : ""} aria-label="Open layout"
@@ -332,9 +326,9 @@ export default function App() {
           )}
         </div>
         <nav>
-          {(["design", "results", "compare", "personas"] as Tab[]).map((t) => (
+          {(["design", "live", "results", "compare", "personas"] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? "on" : ""} onClick={() => { setTab(t); if (t === "compare") refreshRuns(); }}>
-              {{ design: "Design", results: "Results", compare: "Compare", personas: "Personas" }[t]}
+              {TAB_LABEL[t]}
             </button>
           ))}
         </nav>
@@ -380,59 +374,54 @@ export default function App() {
           </section>
           <aside className="right">
             <div className="sim-panel">
-              <h3>Monte Carlo simulation</h3>
-              <div className="grid2">
-                <label className="num"><span>seeds</span>
-                  <input type="number" min={1} max={200} value={params.n_seeds} onChange={(e) => setParams({ ...params, n_seeds: Math.max(1, parseInt(e.target.value || "1")) })} />
-                </label>
-                <label className="num"><span>base seed</span>
-                  <input type="number" value={params.base_seed} onChange={(e) => setParams({ ...params, base_seed: parseInt(e.target.value || "0") })} />
-                </label>
-                <label className="num"><span>absorption γ</span>
-                  <input type="number" step={0.1} min={0.5} max={4} value={params.absorption_gamma ?? layout.room.absorption_gamma}
-                    onChange={(e) => setParams({ ...params, absorption_gamma: parseFloat(e.target.value) })} />
-                </label>
-                <label className="num"><span>closing</span>
-                  <select value={params.end_minute} onChange={(e) => setParams({ ...params, end_minute: parseInt(e.target.value) })}>
-                    <option value={390}>14:30 (standard)</option>
-                    <option value={600}>18:00 (extended co-creation)</option>
-                  </select>
-                </label>
-              </div>
-              <label className="num"><span>demand × (visitor volume; layout default {layout.demand_scale ?? 1})</span>
+              <h3>Simulate a day</h3>
+              <p className="muted small">
+                Visitors arrive from 08:00 (croissants & coffee), hot food starts at 11:00. Each visitor takes a tray, queues for food,
+                pays, picks up cutlery & napkins, finds a seat, eats / studies / talks, returns the tray and leaves.
+              </p>
+              <label className="num"><span>How busy? (visitor volume × — this layout: {layout.demand_scale ?? 1})</span>
                 <input type="number" step={0.25} min={0.1} value={params.demand_scale ?? layout.demand_scale ?? 1}
                   onChange={(e) => setParams({ ...params, demand_scale: parseFloat(e.target.value) || null })} />
               </label>
               <div className="grid2">
-                <label className="num"><span>weather</span>
-                  <select value={params.weather} onChange={(e) => setParams({ ...params, weather: e.target.value as SimParams["weather"] })}>
-                    <option value="sunny">☀ sunny</option><option value="partly_cloudy">⛅ partly cloudy</option>
-                    <option value="overcast">☁ overcast</option><option value="rainy">🌧 rainy</option>
-                  </select>
+                <label className="num"><span>repetitions (days)</span>
+                  <input type="number" min={1} max={200} value={params.n_seeds} onChange={(e) => setParams({ ...params, n_seeds: Math.max(1, parseInt(e.target.value || "1")) })} />
                 </label>
-                <label className="num"><span>month (sun angle)</span>
-                  <select value={params.month} onChange={(e) => setParams({ ...params, month: parseInt(e.target.value) })}>
-                    {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                <label className="num"><span>closes at</span>
+                  <select value={params.end_minute} onChange={(e) => setParams({ ...params, end_minute: parseInt(e.target.value) })}>
+                    <option value={390}>14:30</option>
+                    <option value={600}>18:00 (open for study)</option>
                   </select>
                 </label>
               </div>
               <label className="check">
-                <input type="checkbox" checked={params.weather_affects_demand ?? true} onChange={(e) => setParams({ ...params, weather_affects_demand: e.target.checked })} />
-                Weather changes visitor numbers (rain: more stay in)
-              </label>
-              <label className="check">
                 <input type="checkbox" checked={params.ceiling_baffles ?? layout.room.ceiling_baffles}
-                  onChange={(e) => setParams({ ...params, ceiling_baffles: e.target.checked })} /> Ceiling acoustic baffles (γ + 0.5)
+                  onChange={(e) => setParams({ ...params, ceiling_baffles: e.target.checked })} /> Sound-absorbing ceiling panels
               </label>
-              <label className="num"><span>telemetry</span>
-                <select value={params.telemetry} onChange={(e) => setParams({ ...params, telemetry: e.target.value as SimParams["telemetry"] })}>
-                  <option value="first_seed">store first seed</option>
-                  <option value="all">store all seeds (large)</option>
-                  <option value="none">none</option>
-                </select>
-              </label>
+              <details className="advanced">
+                <summary>Advanced settings</summary>
+                <div className="grid2">
+                  <label className="num"><span>base seed</span>
+                    <input type="number" value={params.base_seed} onChange={(e) => setParams({ ...params, base_seed: parseInt(e.target.value || "0") })} />
+                  </label>
+                  <label className="num"><span>sound absorption γ</span>
+                    <input type="number" step={0.1} min={0.5} max={4} value={params.absorption_gamma ?? layout.room.absorption_gamma}
+                      onChange={(e) => setParams({ ...params, absorption_gamma: parseFloat(e.target.value) })} />
+                  </label>
+                </div>
+                <label className="num"><span>telemetry file</span>
+                  <select value={params.telemetry} onChange={(e) => setParams({ ...params, telemetry: e.target.value as SimParams["telemetry"] })}>
+                    <option value="first_seed">first day only</option>
+                    <option value="all">all days (large)</option>
+                    <option value="none">none</option>
+                  </select>
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={params.playback ?? true} onChange={(e) => setParams({ ...params, playback: e.target.checked })} /> Record the first day for the live view
+                </label>
+              </details>
               <button className="primary wide big" onClick={runSim} disabled={running || !layout.items.length}>
-                {running ? "Simulating…" : `Run ${params.n_seeds} seeds ▶`}
+                {running ? "Simulating…" : "▶ Run simulation"}
               </button>
             </div>
             <Inspector layout={layout} selection={selection} validation={validation} templates={templates}
@@ -449,7 +438,7 @@ export default function App() {
                 <h2>{result.layout_name}</h2>
                 <div className="muted small">
                   {result.n_seeds} seeds · γ<sub>eff</sub> {result.params.gamma_effective} {result.params.ceiling_baffles ? "(baffles)" : ""} · until {minToClock(result.params.end_minute)} ·
-                  {" "}{round(result.kpis.visitors?.mean ?? 0, 0)} visitors/day (demand × {result.params.demand_scale ?? 1}) · {String(result.params.weather ?? "").replace("_", " ")}, {MONTHS[(result.params.month ?? 1) - 1]} · computed in {result.runtime_s}s
+                  {" "}{round(result.kpis.visitors?.mean ?? 0, 0)} visitors/day (demand × {result.params.demand_scale ?? 1}) · computed in {result.runtime_s}s
                   {result.telemetry_file && <> · <a href={api.telemetryUrl(result.run_id)}>download telemetry ({result.telemetry_file.split(".").slice(1).join(".")})</a></>}
                 </div>
               </div>
@@ -459,9 +448,9 @@ export default function App() {
               <section className="center">
                 <div className="toolbar">
                   <div className="seg">
-                    {((result.flow_enabled ? ["occupancy", "acoustic", "lighting", "balking", "queues"] : ["occupancy", "acoustic", "lighting", "balking"]) as OverlayMode[]).map((o) => (
+                    {((result.flow_enabled ? ["occupancy", "acoustic", "queues", "balking"] : ["occupancy", "acoustic", "balking"]) as OverlayMode[]).map((o) => (
                       <button key={o} className={resultOverlay === o ? "on" : ""} onClick={() => setResultOverlay(o)}>
-                        {{ occupancy: "Occupancy heatmap", acoustic: "Acoustic stress", lighting: "Light & glare", balking: "Balking map", queues: "Queues" }[o as string]}
+                        {{ occupancy: "How full are the seats?", acoustic: "How loud is it?", balking: "Where did people give up?", queues: "How long are the queues?" }[o as string]}
                       </button>
                     ))}
                   </div>
@@ -539,7 +528,23 @@ export default function App() {
             </div>
           </main>
         ) : (
-          <div className="empty">No results yet. Go to <b>Design</b> and press <b>Run</b>.</div>
+          <div className="empty">No results yet. Go to <b>1 · Design layout</b> and press <b>▶ Run simulation</b>.</div>
+        )
+      )}
+
+      {tab === "live" && (
+        result && resultLayout ? (
+          <main className="padded live-wrap">
+            <div className="results-head">
+              <div>
+                <h2>{result.layout_name} — live</h2>
+                <div className="muted small">Press play to watch one simulated day. Tables turn red where it gets loud.</div>
+              </div>
+            </div>
+            <LiveView result={result} layout={resultLayout} personas={personas} />
+          </main>
+        ) : (
+          <div className="empty">Nothing to show yet. Go to <b>1 · Design layout</b> and press <b>▶ Run simulation</b>.</div>
         )
       )}
 

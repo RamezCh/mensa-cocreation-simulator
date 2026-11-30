@@ -106,8 +106,8 @@ def test_engine_is_deterministic_and_conserves_people():
     assert (a["p_balked"] + a["p_seated"] <= a["p_arrived"] + 1e-9).all()
 
 
-def test_zoning_protects_call_seekers():
-    pid = [p.persona_id for p in PERSONAS].index("P_CALL_SEEKER")
+def test_zoning_protects_quiet_studiers():
+    pid = [p.persona_id for p in PERSONAS].index("P_MASTER_STUDY")
     base = run_seed(prepare(load("baseline_grid"), 1.5, 390), PERSONAS, 3)
     hub = run_seed(prepare(load("zoned_hub"), 1.5, 390), PERSONAS, 3)
     assert hub["p_noise"][pid] < base["p_noise"][pid]
@@ -135,7 +135,7 @@ def test_bht_layout_valid_and_flow_runs():
     lay = load("bht_mensa")
     assert validate_layout(lay)["n_errors"] == 0
     prep = prepare(lay, 1.5, 390)
-    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 6  # lines, cashiers, dish return, stations
+    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 6 + 4  # lines, cashiers, dish return, stations, tray carts
     r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
     assert r["meals_sold"] > 0 and r["s_served"].sum() > 0
     assert np.isfinite(r["wait_meal_mean"]) and r["wait_meal_mean"] >= 1
@@ -175,18 +175,60 @@ def test_tu_real_layout_valid_and_runs():
     assert any(f.type == "zone" for f in lay.room.features)
 
 
-def test_persona_sets_roundtrip_and_lighting():
+def test_persona_sets_roundtrip():
     c = TestClient(app)
     ps = c.get("/api/personas").json()
     assert c.put("/api/persona-sets/test_set_xyz", json=ps).status_code == 200
     assert any(s["name"] == "test_set_xyz" for s in c.get("/api/persona-sets").json())
     assert len(c.get("/api/persona-sets/test_set_xyz").json()) == len(ps)
     assert c.delete("/api/persona-sets/test_set_xyz").status_code == 200
-    # lighting: June is brighter than November at the same seat; stations get visitors
+
+
+def test_new_personas_cover_university_roles():
+    cats = {p.category for p in PERSONAS}
+    assert {"Bachelor student", "Master student", "PhD", "Staff", "Professor", "External"} <= cats
+
+
+def test_croissants_before_eleven_hot_food_after():
     lay = load("bht_mensa")
-    jun = prepare(lay, 1.5, 390, "overcast", 6).lux.mean()
-    nov = prepare(lay, 1.5, 390, "overcast", 11).lux.mean()
-    assert jun > nov
-    r = run_seed(prepare(lay, 1.5, 390), PERSONAS, 4)
-    kinds = [s.get("station_kind") for s in prepare(lay, 1.5, 390).servers]
-    assert sum(r["s_served"][i] for i, k in enumerate(kinds) if k) > 0
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 4, demand_scale=lay.demand_scale)
+    assert r["breakfasts_sold"] > 0 and r["meals_sold"] > 0
+    kinds = [(s["kind"], s.get("station_kind")) for s in prep.servers]
+    bakery = [i for i, k in enumerate(kinds) if k == ("station", "bakery")]
+    food = [i for i, k in enumerate(kinds) if k[0] == "food"]
+    assert r["s_busy"][bakery][:, :180].sum() > 0 and r["s_busy"][bakery][:, 180:].sum() == 0
+    assert r["s_busy"][food][:, :180].sum() == 0 and r["s_busy"][food][:, 180:].sum() > 0
+
+
+def test_playback_frames_are_consistent():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 1, demand_scale=lay.demand_scale, record_playback=True)
+    pb = r["playback"]
+    assert len(pb["frames"]) == 390 and len(pb["item_db"]) == 390
+    assert pb["entrances"] and pb["exits"]
+    peak = max(len(f) // 6 for f in pb["frames"])
+    assert peak > 10
+    for f in pb["frames"][::30]:
+        assert len(f) % 6 == 0
+        for k in range(0, len(f), 6):
+            gi, st, x, y, item, seat0 = f[k:k + 6]
+            assert 0 <= gi < len(pb["groups"])
+            assert item >= 0 or (0 <= x <= 360 and 0 <= y <= 254)
+
+
+def test_flow_order_tray_food_cashier_cutlery():
+    """Every hot meal: tray -> food line -> cashier -> cutlery & napkins (then seat, eat, dish return)."""
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 6, demand_scale=lay.demand_scale)
+    served = {}
+    for i, sv in enumerate(prep.servers):
+        key = sv["station_kind"] if sv["kind"] == "station" else sv["kind"]
+        served[key] = served.get(key, 0) + r["s_served"][i]
+    full_trays = r["meals_sold"] + r["breakfasts_sold"]
+    assert served["tray"] >= full_trays
+    assert served["food"] >= r["meals_sold"]
+    assert served["cutlery"] >= full_trays
+    assert served["return"] > 0.8 * full_trays

@@ -108,141 +108,232 @@ def l_shape_room():
 
 
 def bht_room():
-    """BHT Mensa (Haus Bauwesen, Luxemburger Str. 9) - Mensa level.
+    """BHT Mensa (Haus Bauwesen) - Mensa level, traced from the CAD floor plan (rooms D M/101 + D M/102).
 
-    Arrangement from a student's description (6 food lines of which 4 identical, 3 vertical cashier lanes with a
-    salad / pasta / fruit / yoghurt / cake stop, tray carts, entrance stairs left, exit stairs + dish return right,
-    seating on the left and along the front) and the studierendenWERK photos (back-wall counters plus free-standing
-    island counters, cashier area, backshop / coffee corner). Room size (36 x 29 m), kitchen strip and all
-    positions are ESTIMATES - correct them in the editor.
+    Hall 36.0 x 25.4 m, 6 m column grid, two internal staircases (19 steps, 30 cm treads), two lifts on the east wall,
+    door D V1/007 (north) and the side staircase D V1/006 (west). Scale from the stair length and column spacing.
+    Serving arrangement from a student's description: 6 food lines (4 identical), 3 vertical cashier lanes with a
+    salad / pasta / fruit / yoghurt / cake stop, tray carts at each lane start and at the entrance stairs, exit stairs
+    with the dish return nearby. Counter, lane and furniture positions are ESTIMATES - correct them in the editor.
     """
     f = [
-        {"id": "W1", "type": "window_wall", "x1": 0, "y1": 29, "x2": 36, "y2": 29},
-        {"id": "W2", "type": "window_wall", "x1": 0, "y1": 4, "x2": 0, "y2": 29},
-        {"id": "D1", "type": "entry_door", "x": 12.5, "y": 29, "width_m": 2.0},
-        {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Entrance stairs",
-         "x": 2.0, "y": 9.6, "width_m": 3.0, "depth_m": 4.5},
-        {"id": "ST_OUT", "type": "stairs", "role": "exit", "label": "Exit stairs",
-         "x": 33.6, "y": 24.5, "width_m": 3.0, "depth_m": 4.5},
-        {"id": "TR0", "type": "tray_station", "label": "Trays & cutlery", "x": 2.0, "y": 6.6},
-        {"id": "BS", "type": "food_counter", "label": "Backshop / Coffeebar", "x": 4.25, "y": 5.6,
-         "width_m": 6.0, "depth_m": 0.8, "noise_db": 58.0, "active_min": [120, 450]},
-        {"id": "DR1", "type": "dish_return", "label": "Dish return", "x": 35.6, "y": 18.5,
-         "width_m": 3.0, "depth_m": 0.8, "noise_db": 66.0, "active_min": [180, 390]},
-        {"id": "EL1", "type": "elevator", "label": "Elevator", "x": 6.0, "y": 8.0, "width_m": 2.0, "depth_m": 2.2},
-        # self-service stations (positions estimated)
-        {"id": "S1", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 29.4, "y": 4.4},
-        {"id": "S2", "type": "station", "station_kind": "cake", "label": "Cake", "x": 31.2, "y": 4.4},
-        {"id": "S3", "type": "station", "station_kind": "dessert", "label": "Dessert", "x": 33.0, "y": 4.4},
-        {"id": "S4", "type": "station", "station_kind": "fruit", "label": "Fruit", "x": 18.2, "y": 8.3,
-         "rotation_deg": 0, "width_m": 1.2},
-        {"id": "S5", "type": "station", "station_kind": "yoghurt", "label": "Yoghurt", "x": 19.8, "y": 8.3,
-         "rotation_deg": 0, "width_m": 1.2},
-        {"id": "S6", "type": "station", "station_kind": "water", "label": "Water refill", "x": 35.6, "y": 10.5},
+        {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs up (entrance)",
+         "x": 24.2, "y": 6.8, "width_m": 5.6, "depth_m": 2.6},
+        {"id": "ST_OUT", "type": "stairs", "role": "exit", "label": "Stairs down (exit)",
+         "x": 24.2, "y": 17.75, "width_m": 5.6, "depth_m": 1.6},
+        {"id": "EL1", "type": "elevator", "label": "Lifts", "x": 35.2, "y": 16.2, "width_m": 1.4, "depth_m": 2.3},
+        {"id": "D1", "type": "entry_door", "label": "Door D V1/007", "x": 19.5, "y": 0, "width_m": 2.0},
+        {"id": "D2", "type": "entry_door", "label": "Staircase D V1/006", "x": 0, "y": 17.6, "width_m": 1.2},
+        {"id": "D3", "type": "entry_door", "label": "Service door", "x": 36, "y": 14.1, "width_m": 1.0},
+        {"id": "D4", "type": "entry_door", "label": "Side door", "x": 36, "y": 21.0, "width_m": 1.0},
+        {"id": "TR0", "type": "tray_station", "label": "Trays & cutlery", "x": 20.7, "y": 6.8},
+        {"id": "DR1", "type": "dish_return", "label": "Dish & tray return", "x": 32.5, "y": 18.9, "rotation_deg": 0,
+         "width_m": 4.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 3},
+        {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 35.6, "y": 2.6},
+        {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 35.6, "y": 4.8},
+        {"id": "S3", "type": "station", "station_kind": "cake", "label": "Cake", "x": 35.6, "y": 7.0},
+        {"id": "S4", "type": "station", "station_kind": "water", "label": "Water refill", "x": 35.6, "y": 11.2},
+        {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 29.9, "y": 13.4,
+         "rotation_deg": 0, "width_m": 1.2, "depth_m": 0.6},
+        {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 32.5, "y": 13.4,
+         "rotation_deg": 0, "width_m": 1.2, "depth_m": 0.6},
     ]
-    # 6 serving lines: 4 identical main-dish counters along the back wall + 2 island counters (different offers)
-    for i, x in enumerate([12.0, 16.5, 21.0, 25.5]):
-        f.append({"id": f"L{i + 1}", "type": "food_line", "label": f"Line {i + 1}", "offering": "main",
-                  "x": x, "y": 4.5, "width_m": 4.0, "depth_m": 1.0, "noise_db": 60.0,
+    offers = [("main", "Line 1"), ("main", "Line 2"), ("main", "Line 3"), ("main", "Line 4"),
+              ("veg", "Line 5 (vegan)"), ("special", "Line 6 (special)")]
+    for i, (off, lab) in enumerate(offers):
+        f.append({"id": f"L{i + 1}", "type": "food_line", "label": lab, "offering": off,
+                  "x": round(21.9 + 2.3 * i, 2), "y": 0.5, "width_m": 2.2, "depth_m": 1.0, "noise_db": 60.0,
                   "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
-    f.append({"id": "L5", "type": "food_line", "label": "Line 5 (island)", "offering": "veg", "x": 14.5, "y": 8.3,
-              "rotation_deg": 0, "width_m": 3.6, "depth_m": 1.2, "noise_db": 58.0,
-              "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
-    f.append({"id": "L6", "type": "food_line", "label": "Line 6 (island)", "offering": "special", "x": 23.5, "y": 8.3,
-              "rotation_deg": 0, "width_m": 3.6, "depth_m": 1.2, "noise_db": 58.0,
-              "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
-    for i, x in enumerate([14.0, 20.0, 26.0]):
-        f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": x, "y": 14.75,
-                  "width_m": 1.2, "length_m": 6.5, "rotation_deg": 0, "side_station": True,
+    for i, x in enumerate([28.6, 31.2, 33.8]):
+        f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": x, "y": 9.0,
+                  "width_m": 1.2, "length_m": 7.0, "rotation_deg": 0, "side_station": True,
                   "service_s_per_person": 20, "queue_capacity": 7})
-        f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Trays", "x": x - 1.3, "y": 11.9})
-    for j, (x, y) in enumerate([(0, 16), (0, 24), (8, 29), (20, 29), (28, 29), (36, 12), (36, 8)]):
+        f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Tray cart", "x": round(x - 1.0, 2), "y": 5.5,
+                  "width_m": 0.5, "depth_m": 0.5})
+    for j, (x, y) in enumerate([(0, 3), (0, 9), (0, 13), (0, 22), (8, 25.4), (16, 25.4), (26, 25.4), (8, 0), (14, 0)]):
         f.append({"id": f"P{j + 1}", "type": "power_outlet", "x": x, "y": y})
-    for j, x in enumerate([10.5, 17.25, 24.0, 30.75]):
-        f.append({"id": f"C{j + 1}", "type": "column", "x": x, "y": 20.8, "radius_m": 0.35})
+    cols = [(x, 4.29) for x in (6.24, 12.2, 18.2, 24.17, 30.17)] + [(6.24, 12.27)] + \
+           [(x, 16.13) for x in (6.24, 12.2, 18.2, 24.17, 30.17)]
+    for j, (x, y) in enumerate(cols):
+        f.append({"id": f"C{j + 1}", "type": "column", "x": x, "y": y, "radius_m": 0.3})
     return {
-        "shape": "custom_polygon",
-        "vertices_m": [[0, 4.0], [36, 4.0], [36, 29], [0, 29]],  # estimated; kitchen strip above y = 4 not shown
+        "shape": "rectangle",
+        "vertices_m": [[0, 0], [36, 0], [36, 25.4], [0, 25.4]],
         "ceiling_height_m": 3.6, "ambient_db": 45.0, "absorption_gamma": 1.5, "ceiling_baffles": False,
-        "base_lux": 300.0, "north_deg": 0.0,  # set the real orientation in the editor (Light & sun)
         "features": f,
     }
 
 
-# estimated hall: entry/serving zone top-left, kitchen block (not shown) top-right, dining hall below
-TU_POLY = [[0, 4], [22, 4], [22, 12], [52, 12], [52, 54], [0, 54]]
+def bht_mensa():
+    b = Builder()
+    # lounge corner along the west wall: sofas, round tables, armchairs
+    for y in (1.7, 4.4, 7.1, 9.8):
+        b.add("modular_lounge_sofa", 0.55, y, rot=90, label="Sofa")
+        b.add("round_table_4", 2.1, y, label="Round table (sofa corner)", has_power=True,
+              modes=[mode("all_day", 0, 600, 2, ["eat", "socialize", "solo_study"])])
+        b.add("lounge_armchair", 3.6, y)
+    # 6-seat square tables (north half)
+    for y in (1.9, 5.3, 8.7):
+        for x in (7.7, 10.7, 13.7, 16.7, 19.6):
+            if y == 1.9 and x == 19.6:
+                continue  # keep door D V1/007 free
+            if y == 5.3 and x == 19.6:
+                continue  # trays at the stairs
+            b.add("square_table_6", x, y)
+    # round tables (middle band)
+    for y in (12.0, 14.6):
+        for x in (1.9, 4.3, 8.4, 10.6, 14.0, 16.3, 19.6):
+            b.add("round_table_4", x, y)
+    # normal tables with chairs (south band) - keep the side staircase door free
+    for y in (19.2, 21.9):
+        for x in (3.4, 5.9, 8.4, 10.9, 13.4, 15.9, 18.4):
+            b.add("standard_table", x, y, label="Table (normal chairs)")
+    for x in [1.0 + 1.5 * k for k in range(13)]:
+        b.add("two_seat_table", x, 24.6, has_power=True, daisy_chain=True, label="Two-seat table (wall sockets)")
+    # serving side: tables below the entrance stairs and beside the lanes
+    for x, y in [(22.3, 10.3), (25.0, 10.3), (22.3, 13.0), (25.0, 13.0), (22.3, 15.5)]:
+        b.add("round_table_4", x, y)
+    for x in (28.4, 31.9):
+        b.add("two_seat_table", x, 15.0)
+    b.add("lounge_armchair", 33.4, 15.0)
+    # south-east: 6-seat squares below the exit stairs
+    for x, y in [(22.4, 20.6), (25.6, 20.6), (22.4, 23.6), (25.6, 23.6), (29.0, 23.6), (32.2, 23.6)]:
+        b.add("square_table_6", x, y)
+    b.add("modular_lounge_sofa", 35.4, 23.4, rot=90, label="Sofa")
+    return {
+        "layout_id": "bht_mensa",
+        "name": "BHT Mensa (Mensa level, from floor plan)",
+        "description": "Hall, columns, staircases and lifts traced from the BHT floor plan (36 x 25.4 m). Serving: 6 food "
+                       "lines along the north wall (4 identical), 3 vertical cashier lanes with a salad / fruit / "
+                       "yoghurt / cake stop, tray carts at every lane start and at the entrance stairs, croissant & "
+                       "coffee counter, dish return next to the exit stairs. Seating mix: 6-seat squares, round "
+                       "tables, two-seat tables, sofas, normal tables. Counter and furniture positions are estimates.",
+        "demand_scale": 3.6,
+        "room": bht_room(),
+        "items": b.items,
+    }
+
+
+# TU hall: serving block (top middle), entrance lobby with stairs + lifts (top right), dining hall below
+TU_POLY = [[8.3, 0], [32.7, 0], [32.7, 4.0], [38.5, 4.0], [38.5, 11.8], [46.5, 11.8], [46.5, 29.8], [0, 29.8],
+           [0, 11.8], [8.3, 11.8]]
+TU_CIRCLES = [(10.8, 18.7, "up"), (21.5, 22.7, "down"), (32.0, 18.5, "up"), (41.0, 22.6, "down")]
 
 
 def tu_room():
-    """TU Mensa Hardenbergstrasse 34 - main canteen on the 1st floor.
-
-    Room size (~52 x 54 m) and shape are ESTIMATES, with the glass facade at the bottom and the kitchen block
-    (top right) left out. TU accessibility page: a staircase from the campus entrance leads up into the serving area,
-    another staircase leads from the seating hall back down. Counters (Aktionsstand, Pastatheke, Salatbar, main
-    dishes) and the dining hall with round wood-floor islands, curved green benches, wooden table rows and the
-    window wall come from the studierendenWERK photos. Cashier count and kitchen depth are estimates.
+    """TU Mensa - traced from the ground-floor plan (EG): free-flow serving block with island counters and a row of
+    cashiers, entrance lobby with stairs and lifts, dining hall with four round islands in a wave (tables inside,
+    curved bench on one side), long tables between them and a table row along the facade. Scale estimated from the
+    structural grid (~30 px/m on the plan); the hall's east end is cut off on the plan and estimated.
     """
     f = [
-        {"id": "W1", "type": "window_wall", "x1": 0, "y1": 54, "x2": 52, "y2": 54},
-        {"id": "W2", "type": "window_wall", "x1": 0, "y1": 22, "x2": 0, "y2": 54},
-        {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs up from campus entrance",
-         "x": 11.0, "y": 8.5, "width_m": 3.0, "depth_m": 5.0},
-        {"id": "ST_OUT", "type": "stairs", "role": "exit", "label": "Stairs down from dining hall",
-         "x": 4.0, "y": 44.0, "width_m": 3.0, "depth_m": 6.0},
-        {"id": "TR0", "type": "tray_station", "label": "Trays & cutlery", "x": 15.0, "y": 6.0},
-        {"id": "TR1", "type": "tray_station", "label": "Trays & cutlery", "x": 21.0, "y": 14.0},
-        {"id": "DR1", "type": "dish_return", "label": "Dish return conveyor", "x": 0.4, "y": 37.5,
-         "width_m": 3.0, "depth_m": 0.8, "noise_db": 66.0, "active_min": [180, 390], "service_s_per_person": 4},
-        {"id": "Z1", "type": "zone", "label": "Island (wood floor)", "x": 16.0, "y": 40.5, "radius_m": 6.5},
-        {"id": "Z2", "type": "zone", "label": "Island (wood floor)", "x": 33.0, "y": 44.0, "radius_m": 6.5},
-        {"id": "EL1", "type": "elevator", "label": "Elevator (behind rear entrance)", "x": 3.0, "y": 7.0,
-         "width_m": 2.0, "depth_m": 2.2},
-        {"id": "S1", "type": "station", "station_kind": "dessert", "label": "Desserts", "x": 0.4, "y": 13.0},
-        {"id": "S2", "type": "station", "station_kind": "cake", "label": "Cakes", "x": 0.4, "y": 15.0},
-        {"id": "S3", "type": "station", "station_kind": "soup", "label": "Soups / starters", "x": 0.4, "y": 17.0},
-        {"id": "S4", "type": "station", "station_kind": "fruit", "label": "Fruit", "x": 27.0, "y": 17.5,
-         "rotation_deg": 0, "width_m": 1.4},
-        {"id": "S5", "type": "station", "station_kind": "yoghurt", "label": "Yoghurt", "x": 39.5, "y": 17.5,
-         "rotation_deg": 0, "width_m": 1.4},
-        {"id": "S6", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 51.6, "y": 16.0},
-        {"id": "S7", "type": "station", "station_kind": "water", "label": "Water refill", "x": 51.6, "y": 30.0},
-        # pendant lamps over the islands and table rows (photos)
-        *[{"id": f"LI{k + 1}", "type": "light", "label": "Pendant lamp", "x": x, "y": y, "lux_at_1m": 500.0}
-          for k, (x, y) in enumerate([(16, 40.5), (33, 44), (14, 31), (28, 31), (42, 31)])],
+        {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs (entrance lobby)",
+         "x": 35.0, "y": 7.4, "width_m": 3.3, "depth_m": 3.3},
+        {"id": "ST_OUT", "type": "stairs", "role": "exit", "label": "Stairs down (exit)",
+         "x": 35.8, "y": 13.6, "width_m": 4.4, "depth_m": 1.4},
+        {"id": "EL1", "type": "elevator", "label": "Lifts", "x": 37.6, "y": 5.4, "width_m": 1.6, "depth_m": 2.2},
+        {"id": "D1", "type": "entry_door", "label": "West lobby", "x": 6.3, "y": 11.8, "width_m": 3.0},
+        {"id": "TR0", "type": "tray_station", "label": "Trays & cutlery", "x": 31.6, "y": 9.5},
+        {"id": "DR1", "type": "dish_return", "label": "Dish return conveyor", "x": 42.5, "y": 12.2,
+         "width_m": 4.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 3},
+        {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 32.3, "y": 1.2},
+        {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee bar", "x": 30.6, "y": 0.4},
+        {"id": "S3", "type": "station", "station_kind": "dessert", "label": "Desserts", "x": 8.7, "y": 1.5},
+        {"id": "S4", "type": "station", "station_kind": "soup", "label": "Soups", "x": 8.7, "y": 3.5},
+        {"id": "S5", "type": "station", "station_kind": "yoghurt", "label": "Yoghurt & fruit", "x": 8.7, "y": 5.5},
+        {"id": "S6", "type": "station", "station_kind": "cake", "label": "Cake", "x": 32.3, "y": 3.0},
+        {"id": "S7", "type": "station", "station_kind": "water", "label": "Water refill", "x": 46.1, "y": 18.0},
+        {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 14.8, "y": 12.8,
+         "rotation_deg": 0, "width_m": 1.4, "depth_m": 0.6},
+        {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 21.8, "y": 12.8,
+         "rotation_deg": 0, "width_m": 1.4, "depth_m": 0.6},
+        {"id": "TR1", "type": "tray_station", "label": "Trays", "x": 31.6, "y": 6.0},
     ]
-    lines = [("L1", "Essen 1", "main", 25.5, 4.0), ("L2", "Essen 2", "main", 30.0, 4.0),
-             ("L3", "Aktionsstand", "special", 35.5, 5.0), ("L4", "Pastatheke", "pasta", 41.5, 5.0)]
-    for fid, lab, off, x, w in lines:
-        f.append({"id": fid, "type": "food_line", "label": lab, "offering": off, "x": x, "y": 12.5,
-                  "width_m": w, "depth_m": 1.0, "noise_db": 62.0 if off == "special" else 60.0,
-                  "service_s_per_person": 24 if off in ("special", "pasta") else 20, "queue_capacity": 8,
+    # island counters (vertical); queues form on the west side (rotation 90) or east side (rotation -90)
+    lines = [("L1", "Essen 1", "main", 12.0, 90), ("L2", "Essen 2", "main", 15.6, 90),
+             ("L3", "Essen 3", "main", 17.6, -90), ("L4", "Aktionsstand", "special", 21.7, 90),
+             ("L5", "Pastatheke", "pasta", 25.8, 90), ("L6", "Salatbar", "veg", 28.8, 90)]
+    for fid, lab, off, x, rot in lines:
+        f.append({"id": fid, "type": "food_line", "label": lab, "offering": off, "x": x, "y": 3.0,
+                  "rotation_deg": rot, "width_m": 4.4, "depth_m": 1.0, "noise_db": 60.0,
+                  "service_s_per_person": 24 if off in ("special", "pasta") else 20, "queue_capacity": 7,
                   "active_min": [180, 390]})
-    f.append({"id": "L5", "type": "food_line", "label": "Salatbar (island)", "offering": "veg", "x": 33.0, "y": 17.5,
-              "rotation_deg": 0, "width_m": 5.0, "depth_m": 1.4, "noise_db": 56.0,
-              "service_s_per_person": 25, "queue_capacity": 8, "active_min": [180, 390]})
-    for i, x in enumerate([24.0, 29.0, 34.0, 39.0]):
-        f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Kasse {i + 1}", "x": x, "y": 24.5,
-                  "width_m": 1.2, "length_m": 4.5, "rotation_deg": 0, "side_station": True,
-                  "service_s_per_person": 18, "queue_capacity": 6})
-    for j, (x, y) in enumerate([(0, 36), (0, 50), (10, 54), (25, 54), (40, 54), (52, 40)]):
+    for i, x in enumerate([11.2, 13.6, 16.0, 18.4, 20.8, 23.6]):
+        f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Kasse {i + 1}", "x": x, "y": 9.4,
+                  "width_m": 1.2, "length_m": 3.6, "rotation_deg": 0, "side_station": False,
+                  "service_s_per_person": 18, "queue_capacity": 5})
+    for k, (cx, cy, _) in enumerate(TU_CIRCLES):
+        f.append({"id": f"Z{k + 1}", "type": "zone", "label": "Round island", "x": cx, "y": cy, "radius_m": 5.0})
+    for j, (x, y) in enumerate([(0, 16), (0, 24), (10, 29.8), (22, 29.8), (34, 29.8), (46.5, 26)]):
         f.append({"id": f"P{j + 1}", "type": "power_outlet", "x": x, "y": y})
-    for j, (x, y) in enumerate([(24.5, 33.9), (41.0, 33.9), (8.0, 28.0)]):
-        f.append({"id": f"C{j + 1}", "type": "column", "x": x, "y": y, "radius_m": 0.35})
     return {
         "shape": "custom_polygon",
         "vertices_m": TU_POLY,
         "ceiling_height_m": 5.0, "ambient_db": 45.0, "absorption_gamma": 1.5, "ceiling_baffles": False,
-        "base_lux": 250.0, "north_deg": 0.0,  # set the real orientation in the editor (Light & sun)
         "features": f,
+    }
+
+
+ISLAND_BENCH = {"label": "Curved island bench",
+                "dimensions_m": {"width": 1.75, "depth": 0.6, "height": 0.8},
+                "properties": props(), "modes": [mode("all_day", 0, 600, 3, ["eat", "socialize", "solo_study"])]}
+TU_TABLE_4 = {"label": "Island table (4 seats)",
+              "dimensions_m": {"width": 1.4, "depth": 0.8, "height": 0.75},
+              "properties": props(), "modes": [mode("all_day", 0, 600, 4, ALL_TASKS)]}
+TU_LONG_8 = {"label": "Long table (8 seats)",
+             "dimensions_m": {"width": 3.2, "depth": 0.9, "height": 0.75},
+             "properties": props(), "modes": [mode("all_day", 0, 600, 8, ALL_TASKS)]}
+
+
+def _tu_island(b, cx, cy, side):
+    import math
+    s = 1 if side == "up" else -1  # "up": tables in the upper part, bench along the lower edge
+    rows = [(-3.3, (-1.1, 1.1)), (-1.3, (-3.3, -1.1, 1.1, 3.3)), (0.8, (-3.3, -1.1, 1.1, 3.3))]
+    for dy, xs in rows:
+        for dx in xs:
+            b.add(TU_TABLE_4, cx + dx, round(cy + s * dy, 2))
+    for deg in (38, 64, 90, 116, 142):
+        t = math.radians(deg)
+        b.add(ISLAND_BENCH, round(cx + 4.4 * math.cos(t), 2), round(cy + s * 4.4 * math.sin(t), 2),
+              rot=round(s * deg + 90, 1))
+
+
+def tu_mensa():
+    b = Builder()
+    for cx, cy, side in TU_CIRCLES:
+        _tu_island(b, cx, cy, side)
+    for x in (19.3, 23.6):  # long tables between islands 1 and 3
+        b.add(TU_LONG_8, x, 15.6)
+    for x, y in [(1.8, 16.4), (4.4, 17.2), (38.3, 15.8), (28.6, 25.0), (32.0, 25.2), (35.4, 25.0)]:
+        b.add("round_table_4", x, y)
+    for x in (1.0, 2.4, 3.8):
+        b.add("two_seat_table", x, 13.2, rot=90, has_power=True, daisy_chain=True)
+    b.add("square_table_6", 2.4, 22.6)
+    b.add("two_seat_table", 2.4, 25.4)
+    # facade row: 4-seat tables set perpendicular to the window wall
+    for x in [1.3, 3.5, 5.7, 7.9, 10.1, 16.9, 19.1, 21.3, 23.5, 25.7, 27.9, 30.1, 32.3, 34.5, 36.7, 38.9, 41.1, 43.3, 45.5]:
+        b.add("standard_table", x, 28.6, rot=90, label="Facade table", has_power=True, daisy_chain=True)
+    b.add(TU_LONG_8, 13.5, 28.8, label="Long table (8 seats)")
+    return {
+        "layout_id": "tu_mensa",
+        "name": "TU Mensa (from floor plan, EG)",
+        "description": "Traced from the TU Mensa ground-floor plan: island counters (Essen 1-3, Aktionsstand, Pastatheke, "
+                       "Salatbar) and a row of six cashiers in the serving block, entrance stairs and lifts in the east "
+                       "lobby, dining hall with four round islands in a wave (4-seat tables inside, curved bench on one "
+                       "side), long tables between the islands, a table row along the facade, exit stairs and dish "
+                       "return. Scale and the hall's east end are estimates.",
+        "demand_scale": 4.2,
+        "room": tu_room(),
+        "items": b.items,
     }
 
 
 TEMPLATES = [
     {"template_id": "conservatory_30x10", "label": "Conservatory Hall 30 x 10 m (glass north wall)", "room": conservatory_room()},
     {"template_id": "l_shape_20x15", "label": "L-Shape Hall 20 x 15 m", "room": l_shape_room()},
-    {"template_id": "bht_mensa_real", "label": "BHT Mensa, Mensa level ~36 x 29 m (estimated)",
+    {"template_id": "bht_mensa_real", "label": "BHT Mensa, Mensa level 36 x 25.4 m (from floor plan)",
      "room": bht_room()},
-    {"template_id": "tu_mensa_real", "label": "TU Mensa Hardenbergstr., 1st floor ~52 x 54 m (estimated)",
+    {"template_id": "tu_mensa_real", "label": "TU Mensa, ground floor ~46.5 x 29.8 m (from floor plan)",
      "room": tu_room()},
 ]
 
@@ -348,103 +439,6 @@ def zoned_hub():
         "description": "Quiet study zone + phone pods (west), divider-shielded co-creation islands (centre), "
                        "dining & social zone by the counter (east). Flip-top tables switch to dining at 11:00.",
         "room": conservatory_room(),
-        "items": b.items,
-    }
-
-
-def bht_mensa():
-    b = Builder()
-    # --- left seating block next to the left window wall (seating on the left side, per student description) ---
-    for y in (14.2, 15.8, 17.4, 19.0):
-        b.add("two_seat_table", 1.2, y, rot=90)
-    b.add("modular_lounge_sofa", 5.0, 14.4)
-    b.add("round_table_4", 5.0, 16.6)
-    b.add("modular_lounge_sofa", 5.0, 18.8)
-    for y in (14.6, 18.4):
-        b.add("round_table_4", 8.6, y)
-    # --- bottom seating band along the main-entrance facade (door corridor x 11.3-13.7 kept free) ---
-    xs = [1.5, 4.5, 7.5, 10.2, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0]
-    for x in xs:
-        b.add("square_table_6", x, 22.5)
-    for x in xs:
-        b.add("round_table_4", x, 25.2)
-    for x in [0.9, 2.4, 3.9, 5.4, 6.9, 8.4, 9.9, 15.0, 16.5, 18.0, 19.5, 21.0, 22.5, 24.0, 25.5, 27.0, 28.5, 30.0]:
-        b.add("two_seat_table", x, 27.7)
-    # --- right block between cashier 3 and the dish return / exit stairs ---
-    for x, y in [(29.5, 12.5), (32.8, 12.5), (29.5, 15.5), (32.8, 15.5)]:
-        b.add("square_table_6", x, y)
-    # --- normal tables & chairs at the end of the serving area ---
-    for x, y in [(30.8, 6.8), (33.6, 6.8), (30.8, 9.3), (33.6, 9.3)]:
-        b.add("standard_table", x, y, rot=90)
-    return {
-        "layout_id": "bht_mensa",
-        "name": "BHT Mensa (Mensa level, approximation)",
-        "description": "Arrangement from a student's description and studierendenWERK photos; room size estimated. Free-flow "
-                       "serving (4 identical back-wall lines + 2 island lines), cashier lanes with dessert/salad side "
-                       "stations, tray carts, entrance stairs left, exit stairs + dish return right from photos and "
-                       "student description. Upper gallery seating is not modelled. Furniture counts are estimates.",
-        "demand_scale": 1.0,
-        "persona_demand": {"P_MASTER_LUNCH_1130": 2.5, "P_PHD_LUNCH_1230": 2.5, "P_EARLY_STUDIER": 1.5,
-                           "P_PROJECT_TEAM": 1.0, "P_CALL_SEEKER": 1.0, "P_COFFEE_SOCIAL": 1.2},
-        "room": bht_room(),
-        "items": b.items,
-    }
-
-
-ISLAND_BENCH = {"label": "Curved island bench (green)",
-                "dimensions_m": {"width": 2.2, "depth": 0.6, "height": 0.8},
-                "properties": props(), "modes": [mode("all_day", 0, 600, 3, ["eat", "socialize", "solo_study"])]}
-WOOD_TABLE_6 = {"label": "Wooden table (6 seats, green chairs)",
-                "dimensions_m": {"width": 2.4, "depth": 0.8, "height": 0.75},
-                "properties": props(), "modes": [mode("all_day", 0, 600, 6, ALL_TASKS)]}
-
-
-def _island(b, cx, cy, r):
-    import math
-    for deg in (25, 52, 79, 106, 133, 160):  # curved bench along the lower half of the island
-        t = math.radians(deg)
-        b.add(ISLAND_BENCH, round(cx + (r - 0.5) * math.cos(t), 2), round(cy + (r - 0.5) * math.sin(t), 2),
-              rot=round(deg + 90, 1))
-    for dx in (-2.0, 2.0):
-        for dy in (-3.2, -0.6, 2.0):
-            b.add("standard_table", cx + dx, cy + dy, label="Island table")
-
-
-def tu_mensa():
-    b = Builder()
-    xs = [10.0, 13.5, 17.0, 20.5, 24.0, 27.5, 31.0, 34.5, 38.0, 41.5, 45.0]
-    for y in (29.6, 32.2):
-        for x in xs:
-            if y == 32.2 and abs(x - 24.0) < 1.5 or y == 32.2 and abs(x - 41.5) < 1.5:
-                continue  # columns
-            b.add(WOOD_TABLE_6, x, y)
-    for x in [24.0, 27.5, 31.0, 34.5, 38.0, 41.5, 45.0]:
-        b.add(WOOD_TABLE_6, x, 35.6)
-    _island(b, 16.0, 40.5, 6.5)
-    _island(b, 33.0, 44.0, 6.5)
-    for y in (39.0, 42.5, 46.0, 49.5):
-        for x in (42.5, 45.5):
-            b.add("standard_table", x, y, rot=90)
-    for x in [9.0 + 2.8 * k for k in range(11)]:
-        b.add("standard_table", x, 52.6, label="Window table")
-    for x in (10.0, 13.0, 16.0, 19.0, 22.0):
-        b.add("round_table_4", x, 49.2)
-    for y in (35.5, 50.5):
-        b.add("round_table_4", 4.0, y)
-    for x in (10.5, 13.5, 16.5):
-        b.add("round_table_4", x, 23.5)
-    return {
-        "layout_id": "tu_mensa",
-        "name": "TU Mensa Hardenbergstraße (1st floor, approximation)",
-        "description": "Estimated 1st-floor hall based on photos and the TU accessibility page; entry stairs from the campus side into "
-                       "the free-flow serving area (Essen 1/2, Aktionsstand, Pastatheke, Salatbar island), 4 cashiers "
-                       "(estimated), dining hall with two round wood-floor islands with curved benches, wooden table "
-                       "rows, window tables along the Hardenbergstrasse glass facade, exit stairs + dish return. "
-                       "Gallery rooms (82 + 56 seats per TU room database) are not modelled.",
-        "demand_scale": 1.0,
-        "persona_demand": {"P_MASTER_LUNCH_1130": 3.0, "P_PHD_LUNCH_1230": 3.0, "P_EARLY_STUDIER": 2.0,
-                           "P_PROJECT_TEAM": 1.5, "P_CALL_SEEKER": 1.5, "P_COFFEE_SOCIAL": 1.5},
-        "room": tu_room(),
         "items": b.items,
     }
 

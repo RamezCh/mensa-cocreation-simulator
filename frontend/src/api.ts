@@ -35,9 +35,7 @@ export interface SimParams {
   end_minute: number;
   telemetry: "none" | "first_seed" | "all";
   demand_scale?: number | null;
-  weather?: "sunny" | "partly_cloudy" | "overcast" | "rainy";
-  month?: number;
-  weather_affects_demand?: boolean;
+  playback?: boolean;
 }
 
 export const api = {

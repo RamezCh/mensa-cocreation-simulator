@@ -102,7 +102,7 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         <h3>{f.id} · {f.type.replace("_", " ")}</h3>
         <button className="danger small-btn" onClick={remove}>Delete</button>
       </div>
-      {["food_line", "cashier_lane", "dish_return", "stairs", "tray_station", "zone", "station", "elevator", "light"].includes(f.type) && (
+      {["food_line", "cashier_lane", "dish_return", "stairs", "tray_station", "zone", "station", "elevator"].includes(f.type) && (
         <label>Label<input value={f.label ?? ""} onChange={(e) => update({ ...f, label: e.target.value })} /></label>
       )}
       <div className="grid2">
@@ -121,8 +121,6 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         {f.type === "station" && [n("width_m", "width (m)", 0.2), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation ° (blank = wall)", 90),
           n("service_s_per_person", "s/person", 1), n("queue_capacity", "queue area (people)", 1)]}
         {f.type === "elevator" && [n("width_m", "width (m)", 0.1), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation °", 90)]}
-        {f.type === "light" && [n("lux_at_1m", "lux at 1 m", 50)]}
-        {f.type === "window_wall" && [n("transmittance", "glass light transmittance (0–1)", 0.05)]}
         {f.type === "zone" && [n("radius_m", "radius (m, 0 = rect)", 0.5), n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5)]}
       </div>
       {f.type === "food_line" && (
@@ -190,11 +188,10 @@ function RoomInspector({ layout, templates, onChange, validation }: {
       : type === "power_outlet" ? { id, type, x: cx, y: y0 }
       : type === "food_line" ? { id, type, label: `Line ${id.slice(1)}`, offering: "main", x: cx, y: y0 + 0.6, width_m: 4, depth_m: 1, service_s_per_person: 21, queue_capacity: 6, noise_db: 60, active_min: [180, 390] }
       : type === "cashier_lane" ? { id, type, label: `Cashier ${id.slice(1)}`, x: cx, y: (y0 + Math.max(...ys)) / 2, width_m: 1.2, length_m: 8, rotation_deg: 0, side_station: true, service_s_per_person: 20, queue_capacity: 8 }
-      : type === "tray_station" ? { id, type, label: "Trays & cutlery", x: cx, y: (y0 + Math.max(...ys)) / 2 }
+      : type === "tray_station" ? { id, type, label: "Tray cart", x: cx, y: (y0 + Math.max(...ys)) / 2 }
       : type === "dish_return" ? { id, type, label: "Dish return", x: Math.max(...xs) - 0.4, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 0.8, service_s_per_person: 6, noise_db: 66 }
       : type === "station" ? { id, type, station_kind: kind ?? "dessert", label: STATION_LABEL[kind ?? "dessert"], x: cx, y: y0 + 0.4, service_s_per_person: kind === "water" ? 15 : 12, queue_capacity: 4 }
       : type === "elevator" ? { id, type, label: "Elevator", x: Math.min(...xs) + 2, y: y0 + 2, width_m: 2, depth_m: 2.2 }
-      : type === "light" ? { id, type, label: "Ceiling light", x: cx, y: (y0 + Math.max(...ys)) / 2, lux_at_1m: 400 }
       : type === "zone" ? { id, type, label: "Floor zone", x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 5 }
       : type === "stairs" ? { id, type, label: "Stairs", role: "entrance", x: Math.min(...xs) + 2, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 4, rotation_deg: 0 }
       : { id, type, x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 0.4 };
@@ -268,17 +265,11 @@ function RoomInspector({ layout, templates, onChange, validation }: {
       <div className="chips">
         {STATION_KINDS.map((k) => <button key={k} className="small-btn" onClick={() => addFeature("station", k)}>+ {STATION_LABEL[k]}</button>)}
       </div>
-      <h4>Light & sun</h4>
-      <div className="grid2">
-        <Num label="general lighting (lux)" value={room.base_lux ?? 300} step={50} min={0} onChange={(v) => setRoom({ base_lux: v })} />
-        <Num label="plan 'up' faces (° from N)" value={room.north_deg ?? 0} step={5} onChange={(v) => setRoom({ north_deg: ((v % 360) + 360) % 360 })} />
-      </div>
       <div className="chips">
         <button className="small-btn" onClick={() => addFeature("window_wall")}>+ Window wall</button>
-        <button className="small-btn" onClick={() => addFeature("light")}>+ Light</button>
       </div>
-      <p className="muted small">Daylight from windows depends on the month, time and weather chosen in the simulation panel; windows facing the sun cause glare for nearby seats.</p>
-      <p className="muted small">With at least one cashier lane, diners queue at a food line, pass the cashier lane, then look for a seat and return trays at the dish return.</p>
+      <p className="muted small">With at least one cashier lane, visitors follow the full journey: tray cart → food line → cashier → cutlery & napkins →
+        seat → eat / study / talk → dish return → exit. Before 11:00 the croissant counter replaces the food lines.</p>
       {validation?.egress && (
         <p className="muted small">Egress: {validation.egress.egress_coverage_pct}% of free floor lies on the ≥ {validation.egress.width_m} m aisle network.</p>
       )}

@@ -35,19 +35,14 @@ UTILITY_WEIGHTS = {
     "power": 1.5,     # +/- if power needed
     "write": 1.5,     # +/- if writable surface needed
     "pod": 3.0,       # call pod bonus for call seekers
-    "window": 0.4,    # natural-light bonus
     "noise": 0.15,    # per dB of expected excess over noise_limit_db
     "share": 0.6,     # penalty for sharing a table with strangers
     "jitter": 0.05,   # random tie-breaker
-    "light": 0.4,     # per 100 lux below the persona's min_lux
-    "glare": 1.2,     # direct-sun glare on the seat (glare-sensitive personas)
 }
 MAX_EXPECTED_EXCESS_DB = 8.0  # seats louder than limit+8 dB are not even considered
 LOMBARD_THRESHOLD_DB = 65.0
 LOMBARD_SLOPE = 0.5
 LOMBARD_CAP_DB = 10.0
-WINDOW_ADJ_M = 3.0
-WINDOW_BLOCK_M = 2.0
 MIN_DWELL = 5
 
 PERIODS = [("morning", 0, 180), ("lunch", 180, 390), ("extended", 390, 600)]
@@ -75,19 +70,14 @@ class PreparedLayout:
     has_power: np.ndarray
     has_write: np.ndarray
     is_pod: np.ndarray
-    window_ok: np.ndarray
     field: AcousticField
     static_E: np.ndarray  # (m, T)
     item_ids: List[str]
     servers: List[dict]
     flow_enabled: bool
-    lux: np.ndarray = None  # (n, T) illuminance at each item
-    glare: np.ndarray = None  # (n, T) bool: direct sun through a nearby window
-    weather: str = "partly_cloudy"
-    month: int = 11
 
 
-def prepare(layout: Layout, gamma: float, end_minute: int, weather: str = "partly_cloudy", month: int = 11) -> PreparedLayout:
+def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     items = layout.items
     n, T = len(items), end_minute
     cap = np.zeros((n, T), dtype=int)
@@ -106,105 +96,11 @@ def prepare(layout: Layout, gamma: float, end_minute: int, weather: str = "partl
     has_write = np.array([it.properties.has_writable_surface for it in items], dtype=bool)
     is_pod = np.array([it.properties.is_call_pod for it in items], dtype=bool)
 
-    # window adjacency (penalised if a tall object sits between table and window)
-    windows = [f for f in layout.room.features if f.type == "window_wall"]
-    polys = [G.item_polygon(it) for it in items]
-    tall = [k for k, it in enumerate(items) if it.dimensions_m.height > 1.4]
-    window_ok = np.zeros(n, dtype=bool)
-    for i, it in enumerate(items):
-        best, bp = math.inf, None
-        for w in windows:
-            p = G.closest_point_on_segment(it.x_m, it.y_m, w.x1, w.y1, w.x2, w.y2)
-            dd = math.hypot(p[0] - it.x_m, p[1] - it.y_m)
-            if dd < best:
-                best, bp = dd, p
-        if bp is None or best > WINDOW_ADJ_M:
-            continue
-        blocked = False
-        A = np.array([[it.x_m, it.y_m]])
-        B = np.array([bp])
-        for k in tall:
-            if k == i:
-                continue
-            if G.segments_hit_polygon(A, B, polys[k])[0] and G.polygon_polygon_distance(polys[i], polys[k]) <= WINDOW_BLOCK_M:
-                blocked = True
-                break
-        window_ok[i] = not blocked
-
     servers = _server_specs(layout)
     fld = AcousticField(layout, gamma, dynamic_points=[s["pos"] for s in servers])
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
-    lux, glare = lighting(layout, T, weather, month)
-    return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, window_ok, fld, static_E,
-                          [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
-                          lux, glare, weather, month)
-
-
-# --------------------------------------------------------------------------
-# Lighting: artificial base + luminaires + daylight (sun position, month, weather) + glare
-# --------------------------------------------------------------------------
-BERLIN_LAT, BERLIN_LON = 52.52, 13.40
-SKY_LUX = {"sunny": 25000.0, "partly_cloudy": 18000.0, "overcast": 10000.0, "rainy": 5000.0}  # diffuse, at sun elev 90
-SUN_GLARE = {"sunny": 1.0, "partly_cloudy": 0.5, "overcast": 0.0, "rainy": 0.0}
-DAYLIGHT_FACTOR_AT_WINDOW = 0.08  # 8 % of outdoor diffuse light right at the glazing
-DAYLIGHT_DEPTH_M = 2.5  # e-folding depth of daylight into the room
-GLARE_DEPTH_M = 3.5  # seats closer than this to a sunlit window get glare
-GLARE_HALF_ANGLE = 75.0  # sun must be within this angle of the window's outward normal
-
-
-def sun_position(month: int, clock_min_since_8: float):
-    """Approximate solar elevation/azimuth (deg) for Berlin, mid-month, local clock time."""
-    doy = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349][month - 1]
-    dst = 1.0 if 4 <= month <= 10 else 0.0
-    solar_h = 8.0 + clock_min_since_8 / 60.0 - 1.0 - dst + (BERLIN_LON - 15.0) / 15.0
-    decl = math.radians(23.44) * math.sin(math.radians(360.0 / 365.0 * (284 + doy)))
-    lat = math.radians(BERLIN_LAT)
-    H = math.radians(15.0 * (solar_h - 12.0))
-    sin_el = math.sin(lat) * math.sin(decl) + math.cos(lat) * math.cos(decl) * math.cos(H)
-    el = math.asin(max(-1.0, min(1.0, sin_el)))
-    az = math.degrees(math.atan2(math.sin(H), math.cos(H) * math.sin(lat) - math.tan(decl) * math.cos(lat))) + 180.0
-    return math.degrees(el), az % 360.0
-
-
-def lighting(layout: Layout, T: int, weather: str = "partly_cloudy", month: int = 11):
-    items = layout.items
-    n = len(items)
-    room = layout.room
-    poly = np.array(room.vertices_m, dtype=float)
-    pos = np.array([[it.x_m, it.y_m] for it in items], dtype=float).reshape(-1, 2)
-    lux = np.full((n, T), float(room.base_lux))
-    glare = np.zeros((n, T), dtype=bool)
-    # luminaires (inverse-square, capped at 1 m)
-    for f in room.features:
-        if f.type == "light" and n:
-            d = np.maximum(1.0, np.hypot(pos[:, 0] - f.x, pos[:, 1] - f.y))
-            lux += ((f.lux_at_1m or 400.0) / d ** 2)[:, None]
-    windows = [f for f in room.features if f.type == "window_wall"]
-    if not windows or n == 0:
-        return lux, glare
-    sun = [sun_position(month, t) for t in range(T)]
-    sky = SKY_LUX.get(weather, 15000.0)
-    cx, cy = poly.mean(axis=0)
-    for w in windows:
-        a, b = np.array([w.x1, w.y1], float), np.array([w.x2, w.y2], float)
-        d = G.point_segment_distance(pos[:, 0], pos[:, 1], *a, *b)
-        e = b - a
-        nrm = np.array([e[1], -e[0]]) / (np.hypot(*e) or 1.0)
-        mid = (a + b) / 2
-        if np.dot(nrm, np.array([cx, cy]) - mid) > 0:
-            nrm = -nrm  # make it point outwards
-        bearing = (math.degrees(math.atan2(nrm[0], -nrm[1])) + room.north_deg) % 360.0
-        tau = (w.transmittance if w.transmittance is not None else 0.7) / 0.7
-        df = DAYLIGHT_FACTOR_AT_WINDOW * tau * np.exp(-d / DAYLIGHT_DEPTH_M)
-        for t, (el, az) in enumerate(sun):
-            if el <= 0:
-                continue
-            lux[:, t] += df * sky * math.sin(math.radians(el))
-            if SUN_GLARE.get(weather, 0) > 0 and el > 3:
-                diff = abs((az - bearing + 180.0) % 360.0 - 180.0)
-                if diff < GLARE_HALF_ANGLE:
-                    glare[:, t] |= d < GLARE_DEPTH_M * (0.6 if SUN_GLARE[weather] < 1 else 1.0)
-    return lux, glare
+    return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
+                          [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers))
 
 
 # --------------------------------------------------------------------------
@@ -212,15 +108,23 @@ def lighting(layout: Layout, T: int, weather: str = "partly_cloudy", month: int 
 # --------------------------------------------------------------------------
 SERVER_DEFAULTS = {
     # kind: (service seconds / person, queue capacity in people, active window)
-    "food": (21.0, 6, (180, 390)),
+    "food": (21.0, 6, (180, 390)),  # hot food from 11:00
     "cashier": (20.0, 8, (0, 600)),
     "return": (6.0, 6, (0, 600)),
     "station": (12.0, 4, (180, 390)),
+    "tray": (4.0, 4, (0, 600)),  # take a tray before queueing for food
 }
-ALL_DAY_STATIONS = {"coffee", "water", "cake"}
-SNACK_STATIONS = {"coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
+# station kinds with their own default opening hours (minutes since 08:00)
+STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "cake": (0, 600), "cutlery": (0, 600)}
+STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0}
+SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
 SIDE_STATION_MIN_PER_PERSON = 0.5
-KIND_OF = {"food_line": "food", "cashier_lane": "cashier", "dish_return": "return", "station": "station"}
+QUEUE_SPACING_M = 0.6  # metres of queue per person (live view)
+QUEUE_ROW_PEOPLE = 8  # live view: a queue longer than this folds into a snake
+BREAKFAST_DWELL_FACTOR = 0.6  # croissant & coffee is quicker than a hot meal
+KIND_OF = {"food_line": "food", "cashier_lane": "cashier", "dish_return": "return", "station": "station",
+           "tray_station": "tray"}
+TRAY_PURCHASES = {"meal", "breakfast"}  # full tray: tray -> food/bakery -> cashier -> cutlery & napkins
 
 
 def _server_specs(layout: Layout) -> List[dict]:
@@ -231,18 +135,33 @@ def _server_specs(layout: Layout) -> List[dict]:
         if not kind:
             continue
         svc_s, qcap, act = SERVER_DEFAULTS[kind]
+        side_pos = exit_pos = None
         if kind == "cashier":
+            t = math.radians(f.rotation_deg or 0.0)
             pos = (f.x, f.y)  # queue chatter located mid-lane
-        else:  # people queue in front of a wall counter
-            idx, _ = G.nearest_edge(room, f.x, f.y)
-            nrm = G.inward_normal(room, idx)
-            off = (f.depth_m or 1.0) / 2 + 0.9
+            front = G.lane_point(f, 0.93)  # first person in the queue stands at the cashier
+            qdir = (math.sin(t), -math.cos(t))  # queue grows back towards the lane entry
+            ex = G.lane_point(f, 1.0)
+            exit_pos = (ex[0] - qdir[0] * 1.0, ex[1] - qdir[1] * 1.0)
+            sp = G.lane_point(f, 0.3)
+            off = (f.width_m or 1.2) / 2 + 0.5
+            side_pos = (sp[0] + math.cos(t) * off, sp[1] + math.sin(t) * off)
+        else:
+            if f.rotation_deg is not None:  # free-standing island counter: queue on its +normal side
+                t = math.radians(f.rotation_deg)
+                nrm = (-math.sin(t), math.cos(t))
+            else:  # people queue in front of a wall counter
+                idx, _ = G.nearest_edge(room, f.x, f.y)
+                nrm = tuple(G.inward_normal(room, idx))
+            dep = f.depth_m or (0.6 if kind == "tray" else 1.0)
+            off = dep / 2 + 0.9
             pos = (f.x + nrm[0] * off, f.y + nrm[1] * off)
-        if kind == "station" and (f.station_kind or "dessert") in ALL_DAY_STATIONS:
-            act = (0, 600)
-        if kind in ("food", "station") and f.active_min:
-            act = tuple(f.active_min)
-        if kind == "cashier" and f.active_min:
+            front = (f.x + nrm[0] * (dep / 2 + 0.4), f.y + nrm[1] * (dep / 2 + 0.4))
+            qdir = nrm
+        if kind == "station":
+            act = STATION_HOURS.get(f.station_kind or "dessert", act)
+            svc_s = STATION_SERVICE_S.get(f.station_kind or "dessert", svc_s)
+        if f.active_min and kind != "return":
             act = tuple(f.active_min)
         out.append({
             "fid": f.id, "kind": kind, "pos": pos, "offering": (f.offering or "main") if kind == "food" else None,
@@ -252,8 +171,26 @@ def _server_specs(layout: Layout) -> List[dict]:
             "side": bool(f.side_station) if kind == "cashier" else False,
             "label": f.label or f.id,
             "station_kind": (f.station_kind or "dessert") if kind == "station" else None,
+            "front": (float(front[0]), float(front[1])), "qdir": (float(qdir[0]), float(qdir[1])),
+            "side_pos": side_pos, "exit_pos": exit_pos,
         })
     return out
+
+
+def access_points(layout: Layout):
+    """Entrance and exit points (live view): stairs by role, otherwise doors."""
+    ent, ext = [], []
+    for f in layout.room.features:
+        if f.type == "stairs":
+            role = f.role or "both"
+            if role in ("entrance", "both"):
+                ent.append((f.x, f.y))
+            if role in ("exit", "both"):
+                ext.append((f.x, f.y))
+    doors = [(f.x, f.y) for f in layout.room.features if f.type == "entry_door"]
+    ent = ent or doors or [tuple(layout.room.vertices_m[0])]
+    ext = ext or doors or ent
+    return ent, ext
 
 
 @dataclass(eq=False)
@@ -306,8 +243,14 @@ class Group:
     plan: list = field(default_factory=list)  # station kinds to visit before the cashier
     post: list = field(default_factory=list)  # station kinds after paying (water refill)
     paid: bool = False
+    next_server: Optional["Server"] = None  # food line / bakery to go to after taking a tray
     final_state: str = "COMPLETED"
     last_item: int = -1
+    # live view
+    pos: tuple = (0.0, 0.0)
+    seat0: int = 0
+    ent: int = 0
+    ext: int = 0
 
 
 DEFAULT_PURCHASE = {"eat": "meal", "socialize": "snack"}
@@ -356,15 +299,8 @@ def generate_groups(personas: List[Persona], rng: np.random.Generator, T: int, d
 # --------------------------------------------------------------------------
 # One Monte Carlo replication
 # --------------------------------------------------------------------------
-WEATHER_DEMAND = {  # people stay in on rainy days, some eat outside when it is sunny
-    "rainy": {"P_COFFEE_SOCIAL": 1.2, "P_EARLY_STUDIER": 1.1, "P_PROJECT_TEAM": 1.1, "P_MASTER_LUNCH_1130": 1.05,
-              "P_PHD_LUNCH_1230": 1.05},
-    "sunny": {"P_COFFEE_SOCIAL": 0.85, "P_MASTER_LUNCH_1130": 0.95, "P_PHD_LUNCH_1230": 0.95},
-}
-
-
 def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_telemetry: bool = False,
-             demand_scale: float = 1.0, weather_demand: bool = False) -> Dict:
+             demand_scale: float = 1.0, record_playback: bool = False) -> Dict:
     rng = np.random.default_rng(seed)
     T, n = prep.T, prep.n
     fld = prep.field
@@ -376,11 +312,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     chatter_E = 10.0 ** (QUEUE_CHATTER_DB / 10.0)
     W = UTILITY_WEIGHTS
 
-    pd = dict(prep.layout.persona_demand)
-    if weather_demand:
-        for pid, mult in WEATHER_DEMAND.get(prep.weather, {}).items():
-            pd[pid] = pd.get(pid, 1.0) * mult
-    groups = generate_groups(personas, rng, T, demand_scale, pd)
+    groups = generate_groups(personas, rng, T, demand_scale, dict(prep.layout.persona_demand))
     arrivals = defaultdict(list)
     for g in groups:
         arrivals[g.arrival].append(g)
@@ -389,6 +321,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     foods = [s for s in servers if s.spec["kind"] == "food"]
     lanes = [s for s in servers if s.spec["kind"] == "cashier"]
     returns = [s for s in servers if s.spec["kind"] == "return"]
+    trays = [s for s in servers if s.spec["kind"] == "tray"]
     stations_by_kind: Dict[str, List[Server]] = defaultdict(list)
     for sv in servers:
         if sv.spec["kind"] == "station":
@@ -432,8 +365,6 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     p_pmin = np.zeros(nP)
     p_wait_num = np.zeros(nP)
     p_wait_den = np.zeros(nP)
-    p_dark = np.zeros(nP)  # person-minutes seated below min_lux
-    p_glare = np.zeros(nP)  # person-minutes in glare (glare-sensitive personas)
     s_qlen = np.zeros((S, T))
     s_busy = np.zeros((S, T))
     s_served = np.zeros(S)
@@ -442,7 +373,20 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     waits_all: List[tuple] = []
     meals_sold = 0
     snacks_sold = 0
+    breakfasts_sold = 0
     tel = defaultdict(list) if record_telemetry else None
+    entrances, exits = access_points(prep.layout)
+    pb = None
+    if record_playback:
+        pb = {"groups": [], "frames": [], "item_db": [], "entrances": entrances, "exits": exits,
+              "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"]}
+                          for sv in prep.servers]}
+        for gi, g in enumerate(groups):
+            g.ent = int(rng.integers(len(entrances)))
+            g.ext = int(rng.integers(len(exits)))
+            g.pos = entrances[g.ent]
+            g.pb = gi
+            pb["groups"].append([g.pidx, g.size, g.ent, g.ext])
 
     def log(t, g, state, item, db, excess, util):
         if tel is None:
@@ -468,11 +412,6 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             u += W["write"] * np.where(prep.has_write, 1.0, -1.0)
         if p.needs_call_pod:
             u += W["pod"] * prep.is_pod
-        u += W["window"] * prep.window_ok
-        if prep.lux is not None:
-            u -= W["light"] * np.maximum(0.0, p.min_lux - prep.lux[:, t]) / 100.0
-            if p.glare_sensitive:
-                u -= W["glare"] * prep.glare[:, t]
         u -= W["noise"] * np.maximum(0.0, field_prev - p.noise_limit_db)
         u -= W["share"] * (occ > 0)
         u += W["jitter"] * rng.random(n)
@@ -501,12 +440,21 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         else:
             enqueue(lane, g, "QUEUE_CASHIER")
 
-    def build_plan(g: Group, kind: str):
+    def build_plan(g: Group, kind: str, t: int = 0):
         g.plan, g.post, g.paid = [], [], False
+        if kind == "breakfast":
+            g.plan.append("bakery")  # croissant / pastry is the point of the visit
+        if "cutlery" in stations_by_kind and (kind in TRAY_PURCHASES or rng.random() < 0.3):
+            g.post.append("cutlery")  # cutlery & napkins right after the cashier
         for k, ss in stations_by_kind.items():
-            if kind == "snack" and k not in SNACK_STATIONS:
+            if k == "cutlery" or (k == "bakery" and kind == "breakfast"):
                 continue
-            if rng.random() < g.persona.station_probs.get(k, 0.0):
+            if kind in ("snack", "breakfast") and k not in SNACK_STATIONS:
+                continue
+            prob = g.persona.station_probs.get(k, 0.0)
+            if kind == "breakfast" and k == "coffee":
+                prob = min(0.85, 2.0 * prob + 0.2)
+            if rng.random() < prob:
                 (g.post if k == "water" else g.plan).append(k)
 
     def visit_next(g: Group, t: int, kinds: list) -> bool:
@@ -517,6 +465,18 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 enqueue(min(open_s, key=lambda q: (q.work(), rng.random())), g, "AT_STATION")
                 return True
         return False
+
+    def take_tray_then(g: Group, t: int, target: Optional[Server]) -> bool:
+        """Full-tray purchases first pick up a tray (nearest open cart to where they are heading)."""
+        open_t = [sv for sv in trays if sv.is_open(t)]
+        if not open_t or g.purchase not in TRAY_PURCHASES:
+            return False
+        tx, ty = target.spec["front"] if target is not None else g.pos
+        tr = min(open_t, key=lambda q: (q.work() + 0.15 * math.hypot(q.spec["front"][0] - tx, q.spec["front"][1] - ty),
+                                        rng.random()))
+        g.next_server = target
+        enqueue(tr, g, "AT_STATION")
+        return True
 
     def next_step(g: Group, t: int):  # after the food line / a station, before paying
         if not visit_next(g, t, g.plan):
@@ -546,15 +506,22 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     return "balk"
                 g.purchase, g.queue_start = "meal", t
                 build_plan(g, "meal")
-                enqueue(s, g, "QUEUE_FOOD")
+                if not take_tray_then(g, t, s):
+                    enqueue(s, g, "QUEUE_FOOD")
                 return "queued"
-            kind = "snack"  # food lines closed -> buy a snack / coffee at the cashier only
+            # hot food not served yet (before 11:00) -> croissants & pastries if the bakery is open
+            bakery_open = any(sv.is_open(t) for sv in stations_by_kind.get("bakery", []))
+            kind = "breakfast" if bakery_open else "snack"
         if lane_wait > patience:
             best = min(open_l, key=lambda q: q.work())
             s_qbalk[best.idx] += g.size
             return "balk"
         g.purchase, g.queue_start = kind, t
-        build_plan(g, kind)
+        build_plan(g, kind, t)
+        if kind == "breakfast":
+            bak = [sv for sv in stations_by_kind.get("bakery", []) if sv.is_open(t)]
+            if take_tray_then(g, t, min(bak, key=lambda q: q.work()) if bak else None):
+                return "queued"
         next_step(g, t)
         return "queued"
 
@@ -573,7 +540,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             g.state = final
 
     def finish_purchase(g: Group, t: int):
-        nonlocal meals_sold, snacks_sold
+        nonlocal meals_sold, snacks_sold, breakfasts_sold
         wait = t + 1 - (g.queue_start if g.queue_start is not None else t)
         waits_all.append((wait, g.size))
         p_wait_num[g.pidx] += wait * g.size
@@ -581,8 +548,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         if g.purchase == "meal":
             waits_meal.append((wait, g.size))
             meals_sold += g.size
+        elif g.purchase == "breakfast":
+            breakfasts_sold += g.size
         else:
             snacks_sold += g.size
+        if g.server is not None and g.server.spec.get("exit_pos"):
+            g.pos = g.server.spec["exit_pos"]
         g.has_tray = True
         g.paid = True
         g.queue_start = None
@@ -596,6 +567,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         if g in in_flow:
             in_flow.remove(g)
         task, dwell, _ = g.steps[g.step]
+        if g.purchase == "breakfast":
+            dwell = max(MIN_DWELL, int(round(dwell * BREAKFAST_DWELL_FACTOR)))
+            g.steps[g.step] = (task, dwell, g.steps[g.step][2])
         if g.holding_seat and g.item >= 0:
             g.holding_seat = False
             g.state = TASK_TO_STATE[TASKS[task]]
@@ -624,6 +598,45 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             else:
                 door_balks += g.size
         log(t, g, "BALKED", -1, room_db[t - 1] if t else amb_db, 0.0, None)
+
+    item_xy = prep.field.item_pos
+
+    room_xy = np.array(prep.layout.room.vertices_m, dtype=float)
+    bx0, by0 = room_xy.min(axis=0) + 0.2
+    bx1, by1 = room_xy.max(axis=0) - 0.2
+
+    def qpos(sv: Server, k: float):
+        """Queue spot k (0 = being served). Long queues fold sideways into a snake."""
+        fx, fy = sv.spec["front"]
+        dx, dy = sv.spec["qdir"]
+        per_row = QUEUE_ROW_PEOPLE
+        row, col = divmod(k, per_row)
+        if int(row) % 2:
+            col = per_row - 1 - col
+        x = fx + dx * QUEUE_SPACING_M * col - dy * QUEUE_SPACING_M * int(row)
+        y = fy + dy * QUEUE_SPACING_M * col + dx * QUEUE_SPACING_M * int(row)
+        return (min(max(x, bx0), bx1), min(max(y, by0), by1))
+
+    def record_frame(t: int, field_db: np.ndarray):
+        for sv in servers:
+            cum = 0
+            for g in sv.queue:
+                g.pos = qpos(sv, cum + (g.size - 1) / 2.0)
+                cum += g.size
+            for g in sv.side:
+                g.pos = sv.spec["side_pos"] or sv.spec["front"]
+        fr = []
+        for g in seated:
+            g.pos = (float(item_xy[g.item][0]), float(item_xy[g.item][1]))
+            fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, g.seat0]
+        for g in searching:
+            if g.search_start <= t:
+                fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1, 0]
+        for g in in_flow:  # last field = server index + 1 (which counter / cart / lane)
+            fr += [g.pb, STATE_IDX[g.state], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1,
+                   (g.server.idx + 1) if g.server is not None else 0]
+        pb["frames"].append(fr)
+        pb["item_db"].append([int(round(v)) for v in field_db])
 
     for t in range(T):
         per = period_of(t)
@@ -660,7 +673,16 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 for g in done:
                     s_served[s.idx] += g.size
                     kind = s.spec["kind"]
-                    if kind == "food":
+                    if kind == "tray":
+                        nxt_s, g.next_server = g.next_server, None
+                        if nxt_s is not None and nxt_s.spec["kind"] == "food":
+                            enqueue(nxt_s, g, "QUEUE_FOOD")
+                        elif nxt_s is not None and nxt_s.spec["station_kind"] in g.plan:
+                            g.plan.remove(nxt_s.spec["station_kind"])
+                            enqueue(nxt_s, g, "AT_STATION")
+                        else:
+                            next_step(g, t)
+                    elif kind == "food":
                         next_step(g, t)
                     elif kind == "station":
                         if g.paid:
@@ -698,6 +720,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     g.remaining = g.steps[g.step][1]
                     g.last_db = float(field_prev[j])
                     g.seated_ever = True
+                    g.seat0 = int(occ[j])
                     occ[j] += g.size
                     item_groups[j] += 1
                     if g.state == "EATING":
@@ -756,11 +779,6 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             p_pmin[g.pidx] += g.size
             if L > 60.0:
                 over60[j] += 1
-            if prep.lux is not None:
-                if prep.lux[j, t] < g.persona.min_lux:
-                    p_dark[g.pidx] += g.size
-                if g.persona.glare_sensitive and prep.glare[j, t]:
-                    p_glare[g.pidx] += g.size
             if excess > 0:
                 g.stress += 1
             elif g.persona.stress_recovery_per_min > 0:
@@ -823,6 +841,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             persona_people[g.pidx, t] += g.size
             log(t, g, g.state, g.item, room_db[t], 0.0, None)
         field_prev = field_db
+        if pb is not None:
+            record_frame(t, field_db)
 
     for g in groups:
         if g.seated_ever:
@@ -881,9 +901,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "wait_meal_p90": w90,
         "wait_all_mean": wa,
         "meals_sold": meals_sold,
-        "p_dark": p_dark,
-        "p_glare": p_glare,
         "p_pmin": p_pmin,
         "snacks_sold": snacks_sold,
+        "breakfasts_sold": breakfasts_sold,
+        "playback": pb,
         "telemetry": dict(tel) if tel is not None else None,
     }

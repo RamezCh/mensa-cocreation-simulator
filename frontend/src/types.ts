@@ -5,7 +5,7 @@ export interface Feature {
   type:
     | "window_wall" | "entry_door" | "food_counter" | "power_outlet" | "column"
     | "food_line" | "cashier_lane" | "tray_station" | "dish_return" | "stairs" | "zone"
-    | "station" | "elevator" | "light";
+    | "station" | "elevator";
   x?: number;
   y?: number;
   x1?: number;
@@ -26,8 +26,6 @@ export interface Feature {
   side_station?: boolean;
   role?: "entrance" | "exit" | "both";
   station_kind?: string;
-  lux_at_1m?: number;
-  transmittance?: number;
 }
 
 export interface Room {
@@ -37,8 +35,6 @@ export interface Room {
   ambient_db: number;
   absorption_gamma: number;
   ceiling_baffles: boolean;
-  base_lux?: number;
-  north_deg?: number;
   features: Feature[];
 }
 
@@ -140,7 +136,7 @@ export interface PersonaKpi {
 }
 
 export interface ServerMetrics {
-  kind: "food" | "cashier" | "return";
+  kind: "food" | "cashier" | "return" | "station" | "tray";
   label: string;
   offering: string | null;
   queue_capacity: number;
@@ -176,7 +172,7 @@ export interface SimResult {
     queue_overflow?: number[];
   };
   servers?: Record<string, ServerMetrics>;
-  lighting?: { weather: string; month: number; sun: number[][] };
+  playback?: Playback | null;
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
   door_balks: number;
@@ -210,8 +206,7 @@ export interface Persona {
   side_station_prob?: number;
   queue_patience_min?: number;
   station_probs?: Record<string, number>;
-  min_lux?: number;
-  glare_sensitive?: boolean;
+  category?: string;
   stress_recovery_per_min?: number;
   activity_variants?: { weight: number; sequence: ActivityStep[] }[];
   noise_limit_db: number;
@@ -225,5 +220,17 @@ export interface Persona {
 
 export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | null;
 
-export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "balking" | "queues" | "lighting";
+export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "balking" | "queues";
+
+/** One simulated day (first seed), minute by minute, for the live view. */
+export interface Playback {
+  seed: number;
+  states: string[];
+  groups: [number, number, number, number][]; // persona index, size, entrance index, exit index
+  frames: number[][]; // per minute: [group, state, x*10, y*10, item (-1 = not seated), seat0 | server+1] * n
+  item_db: number[][]; // per minute: sound level at every item
+  entrances: [number, number][];
+  exits: [number, number][];
+  servers: { fid: string; kind: string; station_kind: string | null; label: string }[];
+}
 export type Period = "morning" | "lunch" | "extended";

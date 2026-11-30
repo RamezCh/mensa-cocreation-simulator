@@ -2,7 +2,7 @@
 
 How the simulator is built and how the model works. For a plain-language guide, see [USER_GUIDE.md](USER_GUIDE.md).
 
-**Contents:** 1 Architecture · 2 Simulation model · 3 Service flow · 4 Self-service stations · 5 Elevators & accessibility · 6 Lighting, sun & weather · 7 Personas & persistence · 8 Data schemas & API · 9 Sample layouts & sources · 10 Assumptions & limitations
+**Contents:** 1 Architecture · 2 Simulation model · 3 Service flow · 4 Self-service stations · 5 Elevators & accessibility · 6 Live view (playback) · 7 Personas & persistence · 8 Data schemas & API · 9 Sample layouts & sources · 10 Assumptions & limitations
 
 ## 1. Architecture
 
@@ -17,16 +17,17 @@ backend/
     engine.py        one Monte Carlo replication (agents, seat choice, Lombard, stress)
     runner.py        multi-seed loop, KPIs, heatmap aggregation, telemetry export
     data/
-      personas.json            6 seed personas (editable through the UI and API)
+      personas.json            10 seed personas (editable through the UI and API)
       furniture_presets.json   palette presets
-      room_templates.json      30×10 conservatory hall, 20×15 L-shape
-      layouts/                 baseline_grid.json, zoned_hub.json
+      room_templates.json      30×10 conservatory hall, 20×15 L-shape, BHT and TU halls
+      layouts/                 baseline_grid, zoned_hub, bht_mensa, tu_mensa
   scripts/build_samples.py     regenerates presets, templates and sample layouts
   storage/                     created at runtime: saved layouts, personas, runs + telemetry
   tests/test_core.py
 frontend/
-  src/App.tsx                  shell: Design / Results / Compare / Personas
-  src/components/Floorplan.tsx SVG editor + heatmap overlays
+  src/App.tsx                  shell: Design layout / Live view / Results / Compare layouts / Personas
+  src/components/Floorplan.tsx SVG editor + heatmap overlays + live people layer
+  src/components/LiveView.tsx  animated playback of one simulated day
   src/components/…             Palette, Inspector, ModesEditor, TimeSeriesChart, Scorecard, PersonaEditor
 start.ps1 / start.sh           one-command setup + run
 ```
@@ -64,7 +65,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 ### 2.4 Arrivals, seat choice, balking
 - Per persona and seed: number of groups ~ Poisson(`daily_group_count_mean`). Each group gets an arrival minute drawn uniformly within a weighted window, a size from `group_size_probs`, and an activity sequence. Dwell times ~ Normal(mean, std), at least 5 min. Steps can be optional (`probability`), and `activity_variants` gives alternative sequences.
 - **Candidates:** items whose active mode allows the task and has enough free seats for the whole group. Strangers may share a table. Seats louder than the persona's limit + 8 dB are not considered.
-- **Utility** = 1.0·group_fit ± 1.5·power (if needed) ± 1.5·writable surface (if needed) + 3.0·call pod (call seekers) + 0.4·window (adjacent within 3 m and not blocked by a > 1.4 m object within 2 m) − 0.15·max(0, L_local − limit) − 0.6·sharing + small random tie-break. The weights are in `engine.UTILITY_WEIGHTS`.
+- **Utility** = 1.0·group_fit ± 1.5·power (if needed) ± 1.5·writable surface (if needed) + 3.0·call pod (call seekers) − 0.15·max(0, L_local − limit) − 0.6·sharing + small random tie-break. The weights are in `engine.UTILITY_WEIGHTS`.
 - No acceptable seat within `balk_patience_min` means `BALKED`. The balk is attributed on the map to the seat the group would have preferred if it had been free.
 - **Mode switches:** occupants keep their seat when a mode changes (for example at 11:00), but new arrivals only see the remaining capacity of the new mode. A group whose next activity isn't allowed at its table searches again. If that search fails, it leaves (counted as COMPLETED, not BALKED).
 
@@ -76,60 +77,64 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 | Co-creation & study hours | person-minutes in WORKING + CO_CREATING ÷ 60 (calls are reported separately) |
 | Peak lunch throughput | most diners seated within any 60-min window between 11:00 and 14:30 |
 | Circularity score | % of furniture items with `circular_repo_item: true` |
-| also | lunch covers, call hours, mean/peak room dB, mean experienced dB, morning/lunch seat utilisation, per-persona balk/exit/served % |
+| also | lunch covers, call hours, mean/peak room dB, mean experienced dB, morning/lunch seat utilisation, per-persona balk/exit/served %, meals / croissant breakfasts / snacks sold |
 
 ### 2.6 Telemetry (Schema 3)
 Per run, either the first seed (default), all seeds or none is written to `backend/storage/runs/<run_id>/sim_telemetry.parquet` (or `.csv.gz` without pyarrow). Columns: `layout_id, seed, minute, group_id, persona_id, group_size, state, item_id, local_db, db_excess, utility_score`. There is one row per group per minute while it is searching or seated, plus one row for each terminal event (BALKED, LEFT_EARLY_NOISE).
 
 ---
 
-## 3. Service flow (food lines → stations → cashier lanes → seat → dish return)
+## 3. Service flow (tray → food → cashier → cutlery → seat → dish return)
 
-The flow switches on automatically as soon as a layout has at least one `cashier_lane`. Layouts without one (both TU samples) behave exactly as before.
+The flow switches on automatically as soon as a layout has at least one `cashier_lane`. Layouts without one (the two concept layouts) skip the purchase and go straight to the seat search.
 
-1. **Purchase:** before an `eat` step a group buys a **meal**. Before a `socialize` step it buys a **snack** (cashier only). Override this per step with `purchase: meal | snack | none`. If no food line is open (they default to 11:00–14:30), a meal becomes a snack.
-2. **Food line:** the group picks an offering by the persona's `menu_weights` (default main 0.7 / veg 0.2 / special 0.1), then the shortest queue among lines with that offering. Lines with the same offering are interchangeable.
-3. **Queue patience:** if the expected wait on arrival (queued service work at the chosen line plus the shortest cashier queue) exceeds `queue_patience_min`, the group leaves (`BALKED`, counted in *queue balking*).
-4. **Cashier lane:** the group takes the shortest lane. With probability `side_station_prob` it first spends about 0.5 min per person at the side station, then joins the cashier queue. Groups that are already seated (for example a studier going to lunch) keep their table while they fetch food.
-5. **Servers** are FIFO queues processing 1 minute of service work per tick. Each person needs ~Normal(service_s, 25 %): food line 21 s, cashier 20 s, dish return 6 s by default, all editable per feature. A queue longer than the feature's `queue_capacity` counts as **overflow** (people standing in walkways).
-6. **Seat search** happens only after paying. Afterwards the tray goes to the nearest dish return, then the group leaves via the exit.
-7. **Noise:** food lines (60 dB) and the dish return (66 dB) are static sources while active. Queueing groups of 2+ talk at 60 dB at their queue position.
+The journey of a group that buys a meal:
 
-New states: `QUEUE_FOOD`, `QUEUE_CASHIER`, `RETURNING_DISHES`. New KPIs: mean and P90 meal wait, queue balking %, peak queue overflow, overflow person-minutes, food-line and cashier utilisation, meals and snacks sold. Per service point you get peak and mean queue, utilisation and people served (**Queues** overlay, "Service points" table and **Queues** chart).
+1. **Tray** (`tray_station`, 4 s per person): the open cart with the smallest queue, weighted by distance to the food line the group is heading for.
+2. **Food line** (`food_line`, from 11:00): the group picks an offering by the persona's `menu_weights`, then the shortest queue among lines with that offering. Lines with the same offering are interchangeable.
+3. **Extras** (optional): self-service stations rolled from `station_probs` (salad, soup, dessert, yoghurt, fruit, cake, coffee), and/or the side station inside the cashier lane (`side_station_prob`, ~0.5 min per person).
+4. **Cashier**: the shortest open lane.
+5. **Cutlery & napkins** (`station_kind: cutlery`, 5 s per person): always after paying for a tray, 30 % for snacks. **Water refill** comes after that.
+6. **Seat search**, then the activity steps (eat / study / talk / call).
+7. **Dish return** (3 s per person by default) on the way out, then the exit.
 
-New features in the editor (Room panel → *Service flow*): food line, cashier lane, tray station, dish return, stairs. Stairs count as egress targets. New furniture: square 6-seat table, round 4-seat table (`shape: "circle"`), two-seat table, lounge armchair.
+**Before 11:00 (breakfast):** food lines are closed by default (`active_min` 11:00–14:30). A meal purchase becomes a **breakfast** if a `bakery` station (croissants & pastries, open 08:00–11:00) is open: tray → bakery → (coffee, more likely than usual) → cashier → cutlery & napkins → seat. Breakfast stays last 60 % of the persona's eating time. Without a bakery, a meal before 11:00 becomes a snack.
 
-**Demand:** a layout's `demand_scale` multiplies every persona. `persona_demand` (for example `{"P_MASTER_LUNCH_1130": 2.5}`) scales individual personas for a bigger venue. The simulation panel's *demand ×* overrides the global factor for a single run.
+**Snacks:** before a `socialize` step a group buys a snack (no tray: extras such as coffee, cake or croissants, then the cashier). Override per step with `purchase: meal | snack | none`.
+
+- **Queue patience:** if the expected wait on arrival (queued work at the chosen food line plus the shortest cashier queue) exceeds `queue_patience_min`, the group leaves (`BALKED`, counted as *queue balking*).
+- **Servers** are FIFO queues processing 1 minute of service work per tick. Each person needs ~Normal(service_s, 25 %): food line 21 s, cashier 20 s, station 12 s by default, all editable per feature. A queue longer than the feature's `queue_capacity` counts as **overflow** (people standing in walkways).
+- Groups that are already seated (for example a studier going to lunch) keep their table while they fetch food.
+- **Noise:** food lines (60 dB) and the dish return (66 dB) are static sources while active. Queueing groups of 2+ talk at 60 dB at their queue position.
+
+States: `QUEUE_FOOD`, `AT_STATION` (tray carts, cutlery and self-service stations), `QUEUE_CASHIER`, `RETURNING_DISHES`. KPIs: mean and P90 meal wait, queue balking %, peak queue overflow, overflow person-minutes, food-line and cashier utilisation, meals, breakfasts and snacks sold. Per service point you get peak and mean queue, utilisation and people served (**Queues** overlay, "Service points" table and **Queues** chart).
+
+**Demand:** a layout's `demand_scale` multiplies every persona; `persona_demand` (for example `{"P_PHD": 1.5}`) scales individual personas. The simulation panel's *How busy?* overrides the global factor for a single run.
 
 ## 4. Self-service stations
 
-Feature type `station` with `station_kind` ∈ `yoghurt, cake, dessert, coffee, fruit, salad, soup, water`. Each station is its own FIFO queue, like a food line: by default 12 s per person and a queue area for 4 people. It is drawn along the nearest wall unless `rotation_deg` is set, which makes it a freestanding island.
+Feature type `station` with `station_kind` ∈ `bakery, cutlery, yoghurt, cake, dessert, coffee, fruit, salad, soup, water`. Each station is its own FIFO queue, like a food line: by default 12 s per person (cutlery 5 s, water 10 s) and a queue area for 4 people. It is drawn along the nearest wall unless `rotation_deg` is set, which makes it a freestanding island.
 
-- When a group starts a purchase, it rolls once per station kind present in the room against the persona's `station_probs`. A **snack** purchase only considers coffee, cake, dessert, yoghurt, fruit and water.
-- Stations are visited **after the food line and before the cashier**. The one exception is **water refill**, which is visited **after paying** and before looking for a seat.
-- If several stations share a kind, the group picks the one with the shortest queue. Coffee, water and cake stations are open all day; the others follow the lunch window unless they have their own `active_min`.
+- When a group starts a purchase, it rolls once per station kind present in the room against the persona's `station_probs`. Snacks and breakfasts only consider bakery, coffee, cake, dessert, yoghurt, fruit and water.
+- Stations are visited **after the food line and before the cashier**. **Cutlery & napkins** and **water refill** come **after paying**, before the seat search.
+- If several stations share a kind, the group picks the one with the shortest queue. Opening hours by default: bakery 08:00–11:00; coffee, water, cake and cutlery all day; the others 11:00–14:30. A station's own `active_min` overrides this.
 - Queueing groups of 2+ add chatter noise at the station, and stations appear in the **Queues** overlay and the service-point table.
 - The built-in side station inside a cashier lane (`side_station: true`) still exists, for lanes where salad, pasta and desserts are part of the lane itself.
 
 ## 5. Elevators & accessibility
 
-Feature type `elevator` (default 2.0 × 2.2 m) is a solid obstacle for collisions and egress. It is **not** used as a fire-egress route. The validator raises `NO_STEP_FREE_ACCESS` when a floor is reachable only by stairs, meaning it has neither an elevator nor a level `entry_door`. The TU sample has its elevator behind the rear entrance, as described on the TU accessibility page.
+Feature type `elevator` (default 2.0 × 2.2 m) is a solid obstacle for collisions and egress. It is **not** used as a fire-egress route. The validator raises `NO_STEP_FREE_ACCESS` when a floor is reachable only by stairs, meaning it has neither an elevator nor a level `entry_door`. Both real-canteen samples have their lifts where the floor plans show them.
 
-## 6. Lighting, sun & weather
+## 6. Live view (playback)
 
-Every furniture item gets an illuminance value (lux) for every simulated minute:
+With `params.playback` (on by default) the first seed is recorded minute by minute and returned as `result.playback`:
 
-`lux = base_lux + Σ lamps + Σ windows daylight`
+- `groups`: `[persona index, size, entrance index, exit index]` per group.
+- `frames[t]`: a flat list of 6 integers per group present at minute *t*: `group, state, x·10, y·10, item, extra`. Seated groups have `item ≥ 0` and `extra` = their first seat index at the table. Groups in the flow have `item = −1`, their position in decimetres, and `extra` = server index + 1 (which cart, counter, station or lane).
+- `item_db[t]`: the sound level at every item at minute *t*.
+- `entrances`, `exits` (stairs by role, otherwise doors) and `servers` (id, kind, station kind, label).
 
-- **`room.base_lux`**: general artificial lighting (default 300 lux; 250 in the TU hall).
-- **`light` features**: `lux_at_1m / max(1, d)²`, for example pendant lamps over tables.
-- **Daylight per `window_wall`**: `DF · E_sky(weather) · sin(sun elevation)`, where `DF = 8 % · (transmittance/0.7) · exp(−d / 2.5 m)` and `d` is the seat's distance to the glazing. Diffuse sky illuminance at the zenith is sunny 25,000, partly cloudy 18,000, overcast 10,000 and rainy 5,000 lux.
-- **Sun position**: an astronomical approximation for Berlin (52.52° N), mid-month, local clock time with summer time. It uses the chosen **month** in the simulation panel.
-- **Orientation**: `room.north_deg` is the compass bearing of the plan's "up" direction (default 0° = north is up; set it in *Light & sun*). A window's outward normal is converted to a compass bearing, which decides when the sun shines in.
-- **Glare**: when the weather is sunny (or partly cloudy, with a reduced depth), the sun is more than 3° above the horizon and within ±75° of a window's outward bearing, seats closer than 3.5 m to that window get direct-sun glare.
-- **Behaviour**: seat utility loses 0.4 per 100 lux below the persona's `min_lux`, and 1.2 if the seat has glare and the persona is `glare_sensitive`. Seed values: studiers need 500 lux and avoid glare; project teams and call students need 300; diners need 200; coffee groups need 150.
-- **KPIs**: `seated_time_below_min_lux_pct` and `glare_person_minutes`. Per item you get `lux_<period>` and `glare_pct_<period>`, shown in the **Light & glare** overlay.
-- **Weather and demand** (`weather_affects_demand`, on by default): rain makes coffee groups ×1.2, studiers and project teams ×1.1 and lunch waves ×1.05; sunshine makes coffee groups ×0.85 and lunch waves ×0.95.
+Queue positions start at the counter front and run along the queue direction (inward wall normal, the island's +normal side, or back up a cashier lane) at 0.6 m per person, folding into a snake after 8 people and clamped to the room. The frontend draws one dot per person, places seated people on an ellipse around their table, interpolates positions between minutes (arriving groups walk in from their entrance, departing groups walk out to their exit) and colours tables by the current `item_db` level. A recording is roughly 0.4–0.5 MB of JSON for a busy day.
 
 ## 7. Personas & persistence
 
@@ -143,19 +148,36 @@ Every furniture item gets an illuminance value (lux) for every simulated minute:
 
 Everything in `backend/storage/` is plain JSON. Back up or version that folder to keep your work. The Personas tab can add, duplicate, delete, import and export personas, and save or load named sets. Every persona field is editable either in the form or in the advanced JSON view.
 
-New persona fields: `menu_weights` (main / veg / special / pasta), `station_probs`, `side_station_prob`, `queue_patience_min`, `min_lux`, `glare_sensitive`, `stress_recovery_per_min`, plus per-step `purchase`.
+Persona fields beyond the spec: `category` (Bachelor student, Master student, PhD, Staff, Professor, External, …), `menu_weights` (main / veg / special / pasta), `station_probs`, `side_station_prob`, `queue_patience_min`, `stress_recovery_per_min`, `color`, plus per-step `purchase`.
+
+### Seed personas
+
+| id | category | groups/day × layout demand | arrives | does | noise limit |
+|---|---|---|---|---|---|
+| `P_BACHELOR_LUNCH` | Bachelor student | 30 | lecture breaks 11:30 / 12:15 / 13:15 | eat 25 min, 40 % chat 15 min | 75 dB |
+| `P_BACHELOR_BREAKFAST` | Bachelor student | 12 | 08:30–10:30 | croissant 20 min (×0.6), 30 % study | 70 dB |
+| `P_BACHELOR_TEAM` | Bachelor student | 6 | 09:00–10:30, 13:20–14:10 | group work (power + writable), sometimes lunch first | 70 dB |
+| `P_MASTER_LUNCH` | Master student | 20 | 11:15–12:45 | eat 30 min, 30 % study 40 min | 73 dB |
+| `P_MASTER_STUDY` | Master student | 12 | 08:00–10:00 | study ~110 min with power, optional breakfast and call | 62 dB |
+| `P_PHD` | PhD | 14 | 12:00–13:00 | eat 35 min, 35 % coffee & talk | 72 dB |
+| `P_STAFF` | Staff | 12 | 11:30–13:00 | eat 30 min, queue patience 10 min | 71 dB |
+| `P_PROFESSOR` | Professor | 4 | 12:00–13:30 | eat 40 min, patience 8 min | 70 dB |
+| `P_EXTERNAL` | External | 6 | 11:30–13:30 | eat 30 min, more specials and desserts | 73 dB |
+| `P_COFFEE_BREAK` | Mixed | 14 | 09:15–10:45, 13:30–14:25 | coffee / cake / croissant, talk 20 min | 72 dB |
+
+The values are plausible starting points, not survey data: replace them once you have counts or a survey. If `backend/storage/personas.json` was saved with an older version, press **Reset to seed** in the Personas tab to load this set.
 
 ## 8. Data schemas & API
 
 - **Schema 1, `layout_config.json`:** exactly as in the spec, plus optional `name`, `description`, feature `depth_m` (counter) and item property `daisy_chain`. See `backend/app/data/layouts/*.json`.
-- **Schema 2, `personas.json`:** as in the spec, plus optional `activity_variants`, step `probability`, `stress_patience_min`, `stress_recovery_per_min`, `emission_db` and `color`. Unknown keys are preserved, so survey pipelines can add metadata.
+- **Schema 2, `personas.json`:** as in the spec, plus optional `category`, `activity_variants`, step `probability` and `purchase`, `stress_patience_min`, `stress_recovery_per_min`, `emission_db` and `color`. Unknown keys are preserved, so survey pipelines can add metadata.
 - **Schema 3:** see 2.6.
 
 Pydantic validates everything at the API boundary (`backend/app/schemas.py`).
 
 ### API
 
-Persona sets: `GET /api/persona-sets`, `GET|PUT|DELETE /api/persona-sets/{name}`. Persona snapshot of a run: `GET /api/runs/{id}/personas`. Simulation params also take `weather` (`sunny|partly_cloudy|overcast|rainy`), `month` (1–12), `weather_affects_demand`.
+Persona sets: `GET /api/persona-sets`, `GET|PUT|DELETE /api/persona-sets/{name}`. Persona snapshot of a run: `GET /api/runs/{id}/personas`. Older layouts that still contain `light` features load fine; those features are dropped.
 
 
 | Method | Path | |
@@ -165,7 +187,7 @@ Persona sets: `GET /api/persona-sets`, `GET|PUT|DELETE /api/persona-sets/{name}`
 | PUT · DELETE | `/api/layouts/{id}` | save / delete a user-saved layout |
 | POST | `/api/validate` | guardrails + egress raster |
 | GET · PUT | `/api/personas` · POST `/api/personas/reset` | persona store |
-| POST | `/api/simulate` | `{layout, params:{n_seeds, base_seed, absorption_gamma, ceiling_baffles, end_minute, telemetry}, personas?}` |
+| POST | `/api/simulate` | `{layout, params:{n_seeds, base_seed, absorption_gamma, ceiling_baffles, end_minute, demand_scale, telemetry, playback}, personas?}` |
 | GET · DELETE | `/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/layout`, `/api/runs/{id}/telemetry` | saved runs |
 
 ---
@@ -181,39 +203,40 @@ Default settings, 20 seeds, base seed 42:
 
 | KPI | Baseline grid | Zoned hub |
 |---|---|---|
-| Balking rate | 1.3 % | 12.6 % |
-| Noise early-exit rate | 30.8 % | 17.7 % |
-| Co-creation & study hours | 37.9 h | 74.3 h |
-| Peak lunch throughput | 108 /h | 91 /h |
-| Call-seeker noise exits | 93 % | 0 % |
+| Seats | 124 | 102 |
+| Balking rate | 1.3 % | 7.9 % |
+| Noise early-exit rate | 7.5 % | 6.3 % |
+| Master students studying: left because of noise | 85 % | 36 % |
+| Mean lunch room level | 63.5 dB | 58.6 dB |
 | Circularity | 0 % | 93 % |
 
-The hub roughly doubles productive hours and removes call failures, but has fewer lunch seats, so 20 % of the 11:30 Master's wave balks. The **By persona** chart shows the 08:30 studiers being driven out at 11:30–12:00 in both layouts. Their 54 dB limit combined with cumulative stress is hard to meet in a γ = 1.5 hall. The baffles toggle and the zoning together cut exits further (hub + baffles: about 12 % overall). These are good levers to explore: more dining seats in the hub, more pods, longer flip-top dining modes, baffles.
+The hub's dividers and quiet zone keep most of the morning studiers in when lunch starts and make the hall about 5 dB quieter, at the cost of fewer lunch seats (more balking).
 
-- **BHT Mensa (Mensa level, approximation)** (`bht_mensa`) and **TU Mensa Hardenbergstraße (1st floor, approximation)** (`tu_mensa`) are approximations of the two real canteens, based on a student's description, the studierendenWERK photos and the TU accessibility page. Room dimensions are estimates. See 9.1 for exactly what comes from which source.
+- **BHT Mensa (Mensa level, from floor plan)** (`bht_mensa`) and **TU Mensa (from floor plan, EG)** (`tu_mensa`) are traced from floor plans of the two canteens. See 9.1 for what is traced and what is estimated.
 
-  Default settings (partly cloudy, November), 20 seeds:
+  Default settings, 20 seeds:
 
-  | KPI | BHT (real) | TU (real) |
+  | KPI | BHT | TU |
   |---|---|---|
-  | Visitors / day (demand profile per venue) | ~620 | ~740 |
-  | Mean meal wait incl. stations (P90) | 5.3 min (8.6) | 5.4 min (8.8) |
-  | Peak queue overflow outside lanes | ~26 people | ~24 people |
-  | Balking (no seat / queue too long) | 9.4 % | 0.2 % |
-  | Peak lunch throughput | ~230 /h | ~317 /h |
-  | Seated time too dark (Nov, partly cloudy) | 16 % | 12 % |
+  | Seats | 304 | 358 |
+  | Visitors / day | ~1,100 | ~1,290 |
+  | Croissant breakfasts / hot meals | ~100 / ~810 | ~120 / ~950 |
+  | Mean meal wait (P90) | 6.1 min (10.7) | 3.3 min (5.5) |
+  | Longest queues | the 3 cashiers, ~27 people each | the main-dish lines, ~13 people |
+  | Peak queue overflow outside lanes | ~50 people | ~13 people |
+  | Balking (no seat / queue too long) | 3.4 % | 6.2 % |
+  | Noise early-exit rate | 15 % | 17 % |
+  | Mean lunch room level | 66.9 dB | 67.2 dB |
 
-  At BHT, seats are the bottleneck: ~200 seats on the Mensa level, so about 18 % of the 11:30 wave finds no table within 2 minutes. At TU, the two main-dish lines are the bottleneck (peak ~18 people each), while the hall has spare seats.
+  At BHT the three cashiers are the bottleneck when the 12:15 lecture break arrives. At TU the six cashiers keep up, but the hall fills up and the four round islands get loud. In both canteens the professors and the master students who study in the morning are the groups most often driven out by noise.
 
-### 9.1 Sources for the BHT & TU approximations (and what is estimated)
+### 9.1 Sources for the BHT & TU layouts (and what is estimated)
 
-| | BHT Mensa (Luxemburger Str. 9, Haus Bauwesen) | TU Mensa (Hardenbergstr. 34) |
+| | BHT Mensa (Haus Bauwesen, Mensa level) | TU Mensa (ground floor, EG) |
 |---|---|---|
-| Room size & shape | **Estimated**: ~36 × 29 m rectangle, kitchen strip behind the counters left out | **Estimated**: ~52 × 54 m, kitchen block (top right) left out, glass façade at the bottom |
-| Doors / stairs | Student's description: entrance stairs (with trays) on the left, exit stairs on the right; a level door added on the front | TU accessibility page: a staircase from the campus entrance leads up into the serving area, a second staircase leads from the seating hall back down; elevator behind the rear entrance |
-| Serving | studierendenWERK photos: back-wall counters + free-standing island counters, salad bar, soup, cashier area, open staircases to a gallery. Student: 6 lines (4 identical), 3 vertical cashier lanes with salad/pasta/fruit/yoghurt/cake station and tray carts, dish return by the exit | studierendenWERK photos/captions: Aktionsstand (front cooking), Pastatheke, Salatbar, main-dish counters, starters/desserts |
-| Seating | Student: 6-seat squares, round tables, 2-seat tables, sofas, normal chairs | Photos: round wood-floor islands edged by curved green benches with tables inside, rows of wooden tables with green chairs, window tables, round tables |
-| **Estimated** | Room dimensions, kitchen depth, exact counter positions, furniture counts (202 seats), service times, columns; upper gallery seats not modelled | Room dimensions, kitchen block, number of cashiers (4), furniture counts (362 seats), service times; gallery rooms (82 + 56 seats per the TU room database) not modelled |
+| Traced from the floor plan | Hall 36.0 × 25.4 m (rooms D M/101 + D M/102), 6 m column grid, two internal staircases (19 steps, 30 cm treads; used for the scale), two lifts on the east wall, door D V1/007 (north), side staircase D V1/006 (west), service doors (east) | Serving block with island counters and a row of cashier booths, entrance lobby with stairs and lifts (east), dining hall with four round islands in a wave (tables inside, curved bench on one side), long tables between the islands, round tables, table row along the façade, stairs down in the hall |
+| From a student's description | 6 food lines (4 identical), 3 vertical cashier lanes with a salad / pasta / fruit / yoghurt / cake stop, tray carts at each lane start and by the entrance stairs, entrance and exit stairs, dish return by the exit stairs, furniture mix (6-seat squares, round, two-seat, sofas, normal chairs) | – |
+| **Estimated** | Which staircase is entrance and which exit, counter and lane positions, croissant / coffee / cake / water / cutlery stations, furniture positions and counts, service times | Scale (~30 px/m from the structural grid), the hall's east end (cut off on the plan), which counter serves what, number of cashiers (6), stations, service times |
 
 Both layouts are ordinary layout files: correct anything you know better in the editor and save.
 
@@ -222,12 +245,10 @@ Both layouts are ordinary layout files: correct anything you know better in the 
 ## 10. Assumptions & limitations
 
 - Each group occupies one furniture item and queues as one unit: its service time is the sum over its members. Groups don't join adjacent tables or split up.
-- Walking time between service points isn't modelled, and neither are queues physically blocking aisles. Overflow is reported as a count, not as an obstacle.
+- Walking time between service points isn't modelled, and neither are queues physically blocking aisles. Overflow is reported as a count, not as an obstacle. In the live view people "walk" by interpolating between minute positions; paths may cross furniture.
 - Sound sources sit at item centres. The barrier test uses 2D footprints only, with no diffraction over the top and no reflections beyond what γ absorbs.
 - The Lombard effect uses the previous minute's level, which avoids an implicit fixed-point solve.
 - Egress is a raster approximation (0.1 m cells): an aisle of exactly 1.2 m may register as 1.1–1.2 m.
-- The seed personas and emission levels follow the specification. They are not yet calibrated. Replace them through the Personas tab once survey data exists.
-
-- Lighting is a simple daylight-factor model, not a ray-traced simulation. Blinds, neighbouring buildings and reflections are not modelled. Glare is a yes/no flag per seat.
-- Weather is one setting per run, not a weather time series.
+- The seed personas and emission levels are plausible estimates, not calibrated. Replace them through the Personas tab once survey or count data exists.
+- Daylight, weather and lighting are not modelled.
 - Stations, food lines and cashiers serve whole groups; walking between them takes no time.

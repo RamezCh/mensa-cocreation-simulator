@@ -17,9 +17,9 @@ function useWidth<T extends HTMLElement>() {
 }
 
 const ANNOTATIONS = [
-  { m: 180, label: "11:00 lunch opens" },
-  { m: 210, label: "11:30 Master wave" },
-  { m: 270, label: "12:30 PhD wave" },
+  { m: 180, label: "11:00 hot food opens" },
+  { m: 255, label: "12:15 lecture break" },
+  { m: 315, label: "13:15 lecture break" },
 ];
 
 export default function TimeSeriesChart({ result, personas }: { result: SimResult; personas: Persona[] }) {
@@ -38,12 +38,12 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
 
   const series = useMemo(() => {
     if (view === "task")
-      return ["WORKING", "CO_CREATING", "CALL", "EATING", "SOCIALIZING", "QUEUE_FOOD", "QUEUE_CASHIER", "RETURNING_DISHES", "SEARCHING"]
+      return ["WORKING", "CO_CREATING", "CALL", "EATING", "SOCIALIZING", "QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES", "SEARCHING"]
         .filter((s) => ts.states[s])
         .map((s) => ({ key: s, label: STATE_LABEL[s], color: STATE_COLORS[s], values: ts.states[s] }));
     if (view === "queues") {
       const q = ts.queue_people_by_kind ?? {};
-      const lab: Record<string, [string, string]> = { food: ["Food-line queues", "#C9A227"], cashier: ["Cashier lanes", "#8C6D1F"], return: ["Dish return", "#6B6B6B"] };
+      const lab: Record<string, [string, string]> = { tray: ["Tray carts", "#8d99ae"], food: ["Food-line queues", "#e9a400"], station: ["Self-service stations", "#c38d2c"], cashier: ["Cashier lanes", "#b5651d"], return: ["Dish return", "#566573"] };
       const out = Object.keys(q).map((k) => ({ key: k, label: lab[k]?.[0] ?? k, color: lab[k]?.[1] ?? "#888", values: q[k] }));
       if (ts.queue_overflow) out.push({ key: "overflow", label: "Overflow outside marked queue areas", color: "#C62828", values: ts.queue_overflow });
       return out;

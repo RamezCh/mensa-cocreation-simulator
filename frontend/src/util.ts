@@ -10,16 +10,16 @@ export const TASK_LABEL: Record<string, string> = {
 };
 
 export const STATE_COLORS: Record<string, string> = {
-  WORKING: "#4C78A8",
-  CO_CREATING: "#B279A2",
-  CALL: "#E45756",
-  EATING: "#F58518",
-  SOCIALIZING: "#72B7B2",
-  SEARCHING: "#9D9D9D",
-  QUEUE_FOOD: "#C9A227",
-  AT_STATION: "#A88A3A",
-  QUEUE_CASHIER: "#8C6D1F",
-  RETURNING_DISHES: "#6B6B6B",
+  WORKING: "#2e86de",
+  CO_CREATING: "#85c1e9",
+  CALL: "#76d7c4",
+  EATING: "#2b2d42",
+  SOCIALIZING: "#17a589",
+  SEARCHING: "#9b59b6",
+  QUEUE_FOOD: "#e9a400",
+  AT_STATION: "#c38d2c",
+  QUEUE_CASHIER: "#b5651d",
+  RETURNING_DISHES: "#566573",
 };
 export const STATE_LABEL: Record<string, string> = {
   WORKING: "Studying",
@@ -29,7 +29,7 @@ export const STATE_LABEL: Record<string, string> = {
   SOCIALIZING: "Socializing",
   SEARCHING: "Searching seat",
   QUEUE_FOOD: "Food-line queue",
-  AT_STATION: "At a self-service station",
+  AT_STATION: "Tray / cutlery / self-service",
   QUEUE_CASHIER: "Cashier lane",
   RETURNING_DISHES: "Dish return",
 };
@@ -147,20 +147,61 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "peak_queue_overflow_people", label: "Peak queue overflow (outside lanes)", unit: "people", better: "low", digits: 0 },
   { key: "queue_balk_rate_pct", label: "Left because queue too long", unit: "%", better: "low", digits: 1 },
   { key: "call_hours", label: "Call hours", unit: "h", better: "high", digits: 1 },
-  { key: "seated_time_below_min_lux_pct", label: "Seated time too dark", unit: "%", better: "low", digits: 1 },
-  { key: "glare_person_minutes", label: "Glare exposure", unit: "person-min", better: "low", digits: 0 },
+  { key: "breakfasts_sold", label: "Croissant breakfasts (before 11:00)", unit: "", better: "high", digits: 0 },
+  { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
   { key: "lunch_covers", label: "Lunch covers served", unit: "", better: "high", digits: 0 },
   { key: "mean_lunch_room_db", label: "Mean lunch room level", unit: "dB", better: "low", digits: 1 },
   { key: "peak_room_db", label: "Peak room level", unit: "dB", better: "low", digits: 1 },
 ];
 
-export const STATION_KINDS = ["yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"] as const;
+export const STATION_KINDS = ["bakery", "cutlery", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"] as const;
 export const STATION_LABEL: Record<string, string> = {
-  yoghurt: "Yoghurt", cake: "Cake", dessert: "Dessert", coffee: "Coffee", fruit: "Fruit",
+  bakery: "Croissants & pastries (until 11:00)", cutlery: "Cutlery & napkins", yoghurt: "Yoghurt", cake: "Cake", dessert: "Dessert", coffee: "Coffee", fruit: "Fruit",
   salad: "Salad", soup: "Soup", water: "Water refill",
 };
 export const STATION_COLOR: Record<string, string> = {
-  yoghurt: "#f4f1fb", cake: "#f6d3b5", dessert: "#f3c6d8", coffee: "#c9a27a", fruit: "#ffd76a",
+  bakery: "#e9b872", cutlery: "#d9dde3", yoghurt: "#f4f1fb", cake: "#f6d3b5", dessert: "#f3c6d8", coffee: "#c9a27a", fruit: "#ffd76a",
   salad: "#bfe3a5", soup: "#f2b66d", water: "#a9d8f5",
 };
-export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The visitor journey, in order. Used by the live view and the legends. */
+export const JOURNEY = [
+  { key: "tray", label: "Take a tray", color: "#8d99ae" },
+  { key: "food", label: "Food queue", color: "#e9a400" },
+  { key: "extras", label: "Extras: salad, dessert, coffee, croissants", color: "#c38d2c" },
+  { key: "cashier", label: "Cashier", color: "#b5651d" },
+  { key: "cutlery", label: "Cutlery & napkins", color: "#7f8c8d" },
+  { key: "seat", label: "Finding a seat", color: "#9b59b6" },
+  { key: "eat", label: "Eating", color: "#2b2d42" },
+  { key: "study", label: "Studying / working", color: "#2e86de" },
+  { key: "talk", label: "Talking / calls", color: "#17a589" },
+  { key: "return", label: "Returning tray", color: "#566573" },
+] as const;
+export type JourneyKey = (typeof JOURNEY)[number]["key"];
+export const JOURNEY_COLOR: Record<string, string> = Object.fromEntries(JOURNEY.map((j) => [j.key, j.color]));
+
+export function journeyStep(state: string, server?: { kind: string; station_kind: string | null }): JourneyKey {
+  switch (state) {
+    case "QUEUE_FOOD": return "food";
+    case "QUEUE_CASHIER": return "cashier";
+    case "RETURNING_DISHES": return "return";
+    case "SEARCHING": return "seat";
+    case "EATING": return "eat";
+    case "WORKING": case "CO_CREATING": return "study";
+    case "SOCIALIZING": case "CALL": return "talk";
+    case "AT_STATION":
+      if (server?.kind === "tray") return "tray";
+      if (server?.station_kind === "cutlery" || server?.station_kind === "water") return "cutlery";
+      return "extras";
+    default: return "seat";
+  }
+}
+
+/** Soft quiet -> loud scale for the live view (pale green -> yellow -> soft red), keeps people dots readable. */
+export function loudness(t: number): string {
+  const x = Math.max(0, Math.min(1, t));
+  const a = [220, 240, 222], b = [255, 236, 170], c = [240, 120, 110];
+  const [p, q, f] = x < 0.5 ? [a, b, x / 0.5] : [b, c, (x - 0.5) / 0.5];
+  const col = p.map((v, k) => Math.round(v + (q[k] - v) * f));
+  return `rgb(${col[0]},${col[1]},${col[2]})`;
+}

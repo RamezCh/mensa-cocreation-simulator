@@ -1,190 +1,175 @@
 {
   "layout_id": "bht_mensa",
-  "name": "BHT Mensa (Mensa level, approximation)",
-  "description": "Arrangement from a student's description and studierendenWERK photos; room size estimated. Free-flow serving (4 identical back-wall lines + 2 island lines), cashier lanes with dessert/salad side stations, tray carts, entrance stairs left, exit stairs + dish return right from photos and student description. Upper gallery seating is not modelled. Furniture counts are estimates.",
-  "demand_scale": 1.0,
-  "persona_demand": {
-    "P_MASTER_LUNCH_1130": 2.5,
-    "P_PHD_LUNCH_1230": 2.5,
-    "P_EARLY_STUDIER": 1.5,
-    "P_PROJECT_TEAM": 1.0,
-    "P_CALL_SEEKER": 1.0,
-    "P_COFFEE_SOCIAL": 1.2
-  },
+  "name": "BHT Mensa (Mensa level, from floor plan)",
+  "description": "Hall, columns, staircases and lifts traced from the BHT floor plan (36 x 25.4 m). Serving: 6 food lines along the north wall (4 identical), 3 vertical cashier lanes with a salad / fruit / yoghurt / cake stop, tray carts at every lane start and at the entrance stairs, croissant & coffee counter, dish return next to the exit stairs. Seating mix: 6-seat squares, round tables, two-seat tables, sofas, normal tables. Counter and furniture positions are estimates.",
+  "demand_scale": 3.6,
   "room": {
-    "shape": "custom_polygon",
+    "shape": "rectangle",
     "vertices_m": [
       [
         0,
-        4.0
+        0
       ],
       [
         36,
-        4.0
+        0
       ],
       [
         36,
-        29
+        25.4
       ],
       [
         0,
-        29
+        25.4
       ]
     ],
     "ceiling_height_m": 3.6,
     "ambient_db": 45.0,
     "absorption_gamma": 1.5,
     "ceiling_baffles": false,
-    "base_lux": 300.0,
-    "north_deg": 0.0,
     "features": [
-      {
-        "id": "W1",
-        "type": "window_wall",
-        "x1": 0,
-        "y1": 29,
-        "x2": 36,
-        "y2": 29
-      },
-      {
-        "id": "W2",
-        "type": "window_wall",
-        "x1": 0,
-        "y1": 4,
-        "x2": 0,
-        "y2": 29
-      },
-      {
-        "id": "D1",
-        "type": "entry_door",
-        "x": 12.5,
-        "y": 29,
-        "width_m": 2.0
-      },
       {
         "id": "ST_IN",
         "type": "stairs",
         "role": "entrance",
-        "label": "Entrance stairs",
-        "x": 2.0,
-        "y": 9.6,
-        "width_m": 3.0,
-        "depth_m": 4.5
+        "label": "Stairs up (entrance)",
+        "x": 24.2,
+        "y": 6.8,
+        "width_m": 5.6,
+        "depth_m": 2.6
       },
       {
         "id": "ST_OUT",
         "type": "stairs",
         "role": "exit",
-        "label": "Exit stairs",
-        "x": 33.6,
-        "y": 24.5,
-        "width_m": 3.0,
-        "depth_m": 4.5
+        "label": "Stairs down (exit)",
+        "x": 24.2,
+        "y": 17.75,
+        "width_m": 5.6,
+        "depth_m": 1.6
+      },
+      {
+        "id": "EL1",
+        "type": "elevator",
+        "label": "Lifts",
+        "x": 35.2,
+        "y": 16.2,
+        "width_m": 1.4,
+        "depth_m": 2.3
+      },
+      {
+        "id": "D1",
+        "type": "entry_door",
+        "label": "Door D V1/007",
+        "x": 19.5,
+        "y": 0,
+        "width_m": 2.0
+      },
+      {
+        "id": "D2",
+        "type": "entry_door",
+        "label": "Staircase D V1/006",
+        "x": 0,
+        "y": 17.6,
+        "width_m": 1.2
+      },
+      {
+        "id": "D3",
+        "type": "entry_door",
+        "label": "Service door",
+        "x": 36,
+        "y": 14.1,
+        "width_m": 1.0
+      },
+      {
+        "id": "D4",
+        "type": "entry_door",
+        "label": "Side door",
+        "x": 36,
+        "y": 21.0,
+        "width_m": 1.0
       },
       {
         "id": "TR0",
         "type": "tray_station",
         "label": "Trays & cutlery",
-        "x": 2.0,
-        "y": 6.6
-      },
-      {
-        "id": "BS",
-        "type": "food_counter",
-        "label": "Backshop / Coffeebar",
-        "x": 4.25,
-        "y": 5.6,
-        "width_m": 6.0,
-        "depth_m": 0.8,
-        "noise_db": 58.0,
-        "active_min": [
-          120,
-          450
-        ]
+        "x": 20.7,
+        "y": 6.8
       },
       {
         "id": "DR1",
         "type": "dish_return",
-        "label": "Dish return",
-        "x": 35.6,
-        "y": 18.5,
-        "width_m": 3.0,
+        "label": "Dish & tray return",
+        "x": 32.5,
+        "y": 18.9,
+        "rotation_deg": 0,
+        "width_m": 4.0,
         "depth_m": 0.8,
         "noise_db": 66.0,
-        "active_min": [
-          180,
-          390
-        ]
-      },
-      {
-        "id": "EL1",
-        "type": "elevator",
-        "label": "Elevator",
-        "x": 6.0,
-        "y": 8.0,
-        "width_m": 2.0,
-        "depth_m": 2.2
+        "service_s_per_person": 3
       },
       {
         "id": "S1",
         "type": "station",
-        "station_kind": "coffee",
-        "label": "Coffee",
-        "x": 29.4,
-        "y": 4.4
+        "station_kind": "bakery",
+        "label": "Croissants & pastries",
+        "x": 35.6,
+        "y": 2.6
       },
       {
         "id": "S2",
         "type": "station",
-        "station_kind": "cake",
-        "label": "Cake",
-        "x": 31.2,
-        "y": 4.4
+        "station_kind": "coffee",
+        "label": "Coffee",
+        "x": 35.6,
+        "y": 4.8
       },
       {
         "id": "S3",
         "type": "station",
-        "station_kind": "dessert",
-        "label": "Dessert",
-        "x": 33.0,
-        "y": 4.4
+        "station_kind": "cake",
+        "label": "Cake",
+        "x": 35.6,
+        "y": 7.0
       },
       {
         "id": "S4",
         "type": "station",
-        "station_kind": "fruit",
-        "label": "Fruit",
-        "x": 18.2,
-        "y": 8.3,
-        "rotation_deg": 0,
-        "width_m": 1.2
-      },
-      {
-        "id": "S5",
-        "type": "station",
-        "station_kind": "yoghurt",
-        "label": "Yoghurt",
-        "x": 19.8,
-        "y": 8.3,
-        "rotation_deg": 0,
-        "width_m": 1.2
-      },
-      {
-        "id": "S6",
-        "type": "station",
         "station_kind": "water",
         "label": "Water refill",
         "x": 35.6,
-        "y": 10.5
+        "y": 11.2
+      },
+      {
+        "id": "CU1",
+        "type": "station",
+        "station_kind": "cutlery",
+        "label": "Cutlery & napkins",
+        "x": 29.9,
+        "y": 13.4,
+        "rotation_deg": 0,
+        "width_m": 1.2,
+        "depth_m": 0.6
+      },
+      {
+        "id": "CU2",
+        "type": "station",
+        "station_kind": "cutlery",
+        "label": "Cutlery & napkins",
+        "x": 32.5,
+        "y": 13.4,
+        "rotation_deg": 0,
+        "width_m": 1.2,
+        "depth_m": 0.6
       },
       {
         "id": "L1",
         "type": "food_line",
         "label": "Line 1",
         "offering": "main",
-        "x": 12.0,
-        "y": 4.5,
-        "width_m": 4.0,
+        "x": 21.9,
+        "y": 0.5,
+        "width_m": 2.2,
         "depth_m": 1.0,
         "noise_db": 60.0,
         "service_s_per_person": 21,
@@ -199,9 +184,9 @@
         "type": "food_line",
         "label": "Line 2",
         "offering": "main",
-        "x": 16.5,
-        "y": 4.5,
-        "width_m": 4.0,
+        "x": 24.2,
+        "y": 0.5,
+        "width_m": 2.2,
         "depth_m": 1.0,
         "noise_db": 60.0,
         "service_s_per_person": 21,
@@ -216,9 +201,9 @@
         "type": "food_line",
         "label": "Line 3",
         "offering": "main",
-        "x": 21.0,
-        "y": 4.5,
-        "width_m": 4.0,
+        "x": 26.5,
+        "y": 0.5,
+        "width_m": 2.2,
         "depth_m": 1.0,
         "noise_db": 60.0,
         "service_s_per_person": 21,
@@ -233,9 +218,9 @@
         "type": "food_line",
         "label": "Line 4",
         "offering": "main",
-        "x": 25.5,
-        "y": 4.5,
-        "width_m": 4.0,
+        "x": 28.8,
+        "y": 0.5,
+        "width_m": 2.2,
         "depth_m": 1.0,
         "noise_db": 60.0,
         "service_s_per_person": 21,
@@ -248,14 +233,13 @@
       {
         "id": "L5",
         "type": "food_line",
-        "label": "Line 5 (island)",
+        "label": "Line 5 (vegan)",
         "offering": "veg",
-        "x": 14.5,
-        "y": 8.3,
-        "rotation_deg": 0,
-        "width_m": 3.6,
-        "depth_m": 1.2,
-        "noise_db": 58.0,
+        "x": 31.1,
+        "y": 0.5,
+        "width_m": 2.2,
+        "depth_m": 1.0,
+        "noise_db": 60.0,
         "service_s_per_person": 21,
         "queue_capacity": 6,
         "active_min": [
@@ -266,14 +250,13 @@
       {
         "id": "L6",
         "type": "food_line",
-        "label": "Line 6 (island)",
+        "label": "Line 6 (special)",
         "offering": "special",
-        "x": 23.5,
-        "y": 8.3,
-        "rotation_deg": 0,
-        "width_m": 3.6,
-        "depth_m": 1.2,
-        "noise_db": 58.0,
+        "x": 33.4,
+        "y": 0.5,
+        "width_m": 2.2,
+        "depth_m": 1.0,
+        "noise_db": 60.0,
         "service_s_per_person": 21,
         "queue_capacity": 6,
         "active_min": [
@@ -285,10 +268,10 @@
         "id": "K1",
         "type": "cashier_lane",
         "label": "Cashier 1",
-        "x": 14.0,
-        "y": 14.75,
+        "x": 28.6,
+        "y": 9.0,
         "width_m": 1.2,
-        "length_m": 6.5,
+        "length_m": 7.0,
         "rotation_deg": 0,
         "side_station": true,
         "service_s_per_person": 20,
@@ -297,18 +280,20 @@
       {
         "id": "TR1",
         "type": "tray_station",
-        "label": "Trays",
-        "x": 12.7,
-        "y": 11.9
+        "label": "Tray cart",
+        "x": 27.6,
+        "y": 5.5,
+        "width_m": 0.5,
+        "depth_m": 0.5
       },
       {
         "id": "K2",
         "type": "cashier_lane",
         "label": "Cashier 2",
-        "x": 20.0,
-        "y": 14.75,
+        "x": 31.2,
+        "y": 9.0,
         "width_m": 1.2,
-        "length_m": 6.5,
+        "length_m": 7.0,
         "rotation_deg": 0,
         "side_station": true,
         "service_s_per_person": 20,
@@ -317,18 +302,20 @@
       {
         "id": "TR2",
         "type": "tray_station",
-        "label": "Trays",
-        "x": 18.7,
-        "y": 11.9
+        "label": "Tray cart",
+        "x": 30.2,
+        "y": 5.5,
+        "width_m": 0.5,
+        "depth_m": 0.5
       },
       {
         "id": "K3",
         "type": "cashier_lane",
         "label": "Cashier 3",
-        "x": 26.0,
-        "y": 14.75,
+        "x": 33.8,
+        "y": 9.0,
         "width_m": 1.2,
-        "length_m": 6.5,
+        "length_m": 7.0,
         "rotation_deg": 0,
         "side_station": true,
         "service_s_per_person": 20,
@@ -337,237 +324,152 @@
       {
         "id": "TR3",
         "type": "tray_station",
-        "label": "Trays",
-        "x": 24.7,
-        "y": 11.9
+        "label": "Tray cart",
+        "x": 32.8,
+        "y": 5.5,
+        "width_m": 0.5,
+        "depth_m": 0.5
       },
       {
         "id": "P1",
         "type": "power_outlet",
         "x": 0,
-        "y": 16
+        "y": 3
       },
       {
         "id": "P2",
         "type": "power_outlet",
         "x": 0,
-        "y": 24
+        "y": 9
       },
       {
         "id": "P3",
         "type": "power_outlet",
-        "x": 8,
-        "y": 29
+        "x": 0,
+        "y": 13
       },
       {
         "id": "P4",
         "type": "power_outlet",
-        "x": 20,
-        "y": 29
+        "x": 0,
+        "y": 22
       },
       {
         "id": "P5",
         "type": "power_outlet",
-        "x": 28,
-        "y": 29
+        "x": 8,
+        "y": 25.4
       },
       {
         "id": "P6",
         "type": "power_outlet",
-        "x": 36,
-        "y": 12
+        "x": 16,
+        "y": 25.4
       },
       {
         "id": "P7",
         "type": "power_outlet",
-        "x": 36,
-        "y": 8
+        "x": 26,
+        "y": 25.4
+      },
+      {
+        "id": "P8",
+        "type": "power_outlet",
+        "x": 8,
+        "y": 0
+      },
+      {
+        "id": "P9",
+        "type": "power_outlet",
+        "x": 14,
+        "y": 0
       },
       {
         "id": "C1",
         "type": "column",
-        "x": 10.5,
-        "y": 20.8,
-        "radius_m": 0.35
+        "x": 6.24,
+        "y": 4.29,
+        "radius_m": 0.3
       },
       {
         "id": "C2",
         "type": "column",
-        "x": 17.25,
-        "y": 20.8,
-        "radius_m": 0.35
+        "x": 12.2,
+        "y": 4.29,
+        "radius_m": 0.3
       },
       {
         "id": "C3",
         "type": "column",
-        "x": 24.0,
-        "y": 20.8,
-        "radius_m": 0.35
+        "x": 18.2,
+        "y": 4.29,
+        "radius_m": 0.3
       },
       {
         "id": "C4",
         "type": "column",
-        "x": 30.75,
-        "y": 20.8,
-        "radius_m": 0.35
+        "x": 24.17,
+        "y": 4.29,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C5",
+        "type": "column",
+        "x": 30.17,
+        "y": 4.29,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C6",
+        "type": "column",
+        "x": 6.24,
+        "y": 12.27,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C7",
+        "type": "column",
+        "x": 6.24,
+        "y": 16.13,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C8",
+        "type": "column",
+        "x": 12.2,
+        "y": 16.13,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C9",
+        "type": "column",
+        "x": 18.2,
+        "y": 16.13,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C10",
+        "type": "column",
+        "x": 24.17,
+        "y": 16.13,
+        "radius_m": 0.3
+      },
+      {
+        "id": "C11",
+        "type": "column",
+        "x": 30.17,
+        "y": 16.13,
+        "radius_m": 0.3
       }
     ]
   },
   "items": [
     {
       "id": "item_01",
-      "label": "Two-Seat Table",
-      "x_m": 1.2,
-      "y_m": 14.2,
+      "label": "Sofa",
+      "x_m": 0.55,
+      "y_m": 1.7,
       "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_02",
-      "label": "Two-Seat Table",
-      "x_m": 1.2,
-      "y_m": 15.8,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_03",
-      "label": "Two-Seat Table",
-      "x_m": 1.2,
-      "y_m": 17.4,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_04",
-      "label": "Two-Seat Table",
-      "x_m": 1.2,
-      "y_m": 19.0,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_05",
-      "label": "Modular Lounge Sofa",
-      "x_m": 5.0,
-      "y_m": 14.4,
-      "rotation_deg": 0,
       "dimensions_m": {
         "width": 2.0,
         "depth": 0.9,
@@ -598,10 +500,10 @@
       ]
     },
     {
-      "id": "item_06",
-      "label": "Round Table (4 seats)",
-      "x_m": 5.0,
-      "y_m": 16.6,
+      "id": "item_02",
+      "label": "Round table (sofa corner)",
+      "x_m": 2.1,
+      "y_m": 1.7,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -610,7 +512,7 @@
       },
       "properties": {
         "is_moveable": true,
-        "has_power": false,
+        "has_power": true,
         "has_writable_surface": false,
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
@@ -625,23 +527,165 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
-            "solo_study",
-            "group_work",
             "eat",
-            "call",
-            "socialize"
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_03",
+      "label": "Lounge Armchair",
+      "x_m": 3.6,
+      "y_m": 1.7,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 0.85
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "socialize",
+            "solo_study",
+            "call"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_04",
+      "label": "Sofa",
+      "x_m": 0.55,
+      "y_m": 4.4,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 2.0,
+        "depth": 0.9,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": true,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "socialize",
+            "eat"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_05",
+      "label": "Round table (sofa corner)",
+      "x_m": 2.1,
+      "y_m": 4.4,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "eat",
+            "socialize",
+            "solo_study"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_06",
+      "label": "Lounge Armchair",
+      "x_m": 3.6,
+      "y_m": 4.4,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 0.85
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "socialize",
+            "solo_study",
+            "call"
           ]
         }
       ]
     },
     {
       "id": "item_07",
-      "label": "Modular Lounge Sofa",
-      "x_m": 5.0,
-      "y_m": 18.8,
-      "rotation_deg": 0,
+      "label": "Sofa",
+      "x_m": 0.55,
+      "y_m": 7.1,
+      "rotation_deg": 90,
       "dimensions_m": {
         "width": 2.0,
         "depth": 0.9,
@@ -673,9 +717,9 @@
     },
     {
       "id": "item_08",
-      "label": "Round Table (4 seats)",
-      "x_m": 8.6,
-      "y_m": 14.6,
+      "label": "Round table (sofa corner)",
+      "x_m": 2.1,
+      "y_m": 7.1,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -684,7 +728,7 @@
       },
       "properties": {
         "is_moveable": true,
-        "has_power": false,
+        "has_power": true,
         "has_writable_surface": false,
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
@@ -699,22 +743,91 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
-            "solo_study",
-            "group_work",
             "eat",
-            "call",
-            "socialize"
+            "socialize",
+            "solo_study"
           ]
         }
       ]
     },
     {
       "id": "item_09",
-      "label": "Round Table (4 seats)",
-      "x_m": 8.6,
-      "y_m": 18.4,
+      "label": "Lounge Armchair",
+      "x_m": 3.6,
+      "y_m": 7.1,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 0.85
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "socialize",
+            "solo_study",
+            "call"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_10",
+      "label": "Sofa",
+      "x_m": 0.55,
+      "y_m": 9.8,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 2.0,
+        "depth": 0.9,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": true,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "socialize",
+            "eat"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_11",
+      "label": "Round table (sofa corner)",
+      "x_m": 2.1,
+      "y_m": 9.8,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -723,7 +836,7 @@
       },
       "properties": {
         "is_moveable": true,
-        "has_power": false,
+        "has_power": true,
         "has_writable_surface": false,
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
@@ -738,103 +851,25 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
-            "solo_study",
-            "group_work",
             "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_10",
-      "label": "Square Table (6 seats)",
-      "x_m": 1.5,
-      "y_m": 22.5,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 6,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_11",
-      "label": "Square Table (6 seats)",
-      "x_m": 4.5,
-      "y_m": 22.5,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 6,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
+            "socialize",
+            "solo_study"
           ]
         }
       ]
     },
     {
       "id": "item_12",
-      "label": "Square Table (6 seats)",
-      "x_m": 7.5,
-      "y_m": 22.5,
+      "label": "Lounge Armchair",
+      "x_m": 3.6,
+      "y_m": 9.8,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
-        "height": 0.75
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 0.85
       },
       "properties": {
         "is_moveable": true,
@@ -852,13 +887,11 @@
             0,
             600
           ],
-          "seat_capacity": 6,
+          "seat_capacity": 1,
           "allowed_tasks": [
+            "socialize",
             "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
+            "call"
           ]
         }
       ]
@@ -866,8 +899,8 @@
     {
       "id": "item_13",
       "label": "Square Table (6 seats)",
-      "x_m": 10.2,
-      "y_m": 22.5,
+      "x_m": 7.7,
+      "y_m": 1.9,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -904,8 +937,8 @@
     {
       "id": "item_14",
       "label": "Square Table (6 seats)",
-      "x_m": 15.0,
-      "y_m": 22.5,
+      "x_m": 10.7,
+      "y_m": 1.9,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -942,8 +975,8 @@
     {
       "id": "item_15",
       "label": "Square Table (6 seats)",
-      "x_m": 18.0,
-      "y_m": 22.5,
+      "x_m": 13.7,
+      "y_m": 1.9,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -980,8 +1013,8 @@
     {
       "id": "item_16",
       "label": "Square Table (6 seats)",
-      "x_m": 21.0,
-      "y_m": 22.5,
+      "x_m": 16.7,
+      "y_m": 1.9,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -1018,8 +1051,8 @@
     {
       "id": "item_17",
       "label": "Square Table (6 seats)",
-      "x_m": 24.0,
-      "y_m": 22.5,
+      "x_m": 7.7,
+      "y_m": 5.3,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -1056,8 +1089,8 @@
     {
       "id": "item_18",
       "label": "Square Table (6 seats)",
-      "x_m": 27.0,
-      "y_m": 22.5,
+      "x_m": 10.7,
+      "y_m": 5.3,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -1094,8 +1127,8 @@
     {
       "id": "item_19",
       "label": "Square Table (6 seats)",
-      "x_m": 30.0,
-      "y_m": 22.5,
+      "x_m": 13.7,
+      "y_m": 5.3,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.5,
@@ -1131,13 +1164,13 @@
     },
     {
       "id": "item_20",
-      "label": "Round Table (4 seats)",
-      "x_m": 1.5,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 16.7,
+      "y_m": 5.3,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1149,7 +1182,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1157,7 +1189,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1170,13 +1202,13 @@
     },
     {
       "id": "item_21",
-      "label": "Round Table (4 seats)",
-      "x_m": 4.5,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 7.7,
+      "y_m": 8.7,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1188,7 +1220,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1196,7 +1227,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1209,13 +1240,13 @@
     },
     {
       "id": "item_22",
-      "label": "Round Table (4 seats)",
-      "x_m": 7.5,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 10.7,
+      "y_m": 8.7,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1227,7 +1258,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1235,7 +1265,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1248,13 +1278,13 @@
     },
     {
       "id": "item_23",
-      "label": "Round Table (4 seats)",
-      "x_m": 10.2,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 13.7,
+      "y_m": 8.7,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1266,7 +1296,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1274,7 +1303,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1287,13 +1316,13 @@
     },
     {
       "id": "item_24",
-      "label": "Round Table (4 seats)",
-      "x_m": 15.0,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 16.7,
+      "y_m": 8.7,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1305,7 +1334,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1313,7 +1341,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1326,13 +1354,13 @@
     },
     {
       "id": "item_25",
-      "label": "Round Table (4 seats)",
-      "x_m": 18.0,
-      "y_m": 25.2,
+      "label": "Square Table (6 seats)",
+      "x_m": 19.6,
+      "y_m": 8.7,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
+        "width": 1.5,
+        "depth": 1.5,
         "height": 0.75
       },
       "properties": {
@@ -1344,7 +1372,6 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
-      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1352,7 +1379,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1366,8 +1393,8 @@
     {
       "id": "item_26",
       "label": "Round Table (4 seats)",
-      "x_m": 21.0,
-      "y_m": 25.2,
+      "x_m": 1.9,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -1405,8 +1432,8 @@
     {
       "id": "item_27",
       "label": "Round Table (4 seats)",
-      "x_m": 24.0,
-      "y_m": 25.2,
+      "x_m": 4.3,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -1444,8 +1471,8 @@
     {
       "id": "item_28",
       "label": "Round Table (4 seats)",
-      "x_m": 27.0,
-      "y_m": 25.2,
+      "x_m": 8.4,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -1483,8 +1510,8 @@
     {
       "id": "item_29",
       "label": "Round Table (4 seats)",
-      "x_m": 30.0,
-      "y_m": 25.2,
+      "x_m": 10.6,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.2,
@@ -1521,13 +1548,13 @@
     },
     {
       "id": "item_30",
-      "label": "Two-Seat Table",
-      "x_m": 0.9,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 14.0,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1539,6 +1566,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1546,9 +1574,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1558,13 +1587,13 @@
     },
     {
       "id": "item_31",
-      "label": "Two-Seat Table",
-      "x_m": 2.4,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 16.3,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1576,6 +1605,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1583,9 +1613,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1595,13 +1626,13 @@
     },
     {
       "id": "item_32",
-      "label": "Two-Seat Table",
-      "x_m": 3.9,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 19.6,
+      "y_m": 12.0,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1613,6 +1644,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1620,9 +1652,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1632,13 +1665,13 @@
     },
     {
       "id": "item_33",
-      "label": "Two-Seat Table",
-      "x_m": 5.4,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 1.9,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1650,6 +1683,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1657,9 +1691,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1669,13 +1704,13 @@
     },
     {
       "id": "item_34",
-      "label": "Two-Seat Table",
-      "x_m": 6.9,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 4.3,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1687,6 +1722,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1694,9 +1730,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1706,13 +1743,13 @@
     },
     {
       "id": "item_35",
-      "label": "Two-Seat Table",
+      "label": "Round Table (4 seats)",
       "x_m": 8.4,
-      "y_m": 27.7,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1724,6 +1761,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1731,9 +1769,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1743,13 +1782,13 @@
     },
     {
       "id": "item_36",
-      "label": "Two-Seat Table",
-      "x_m": 9.9,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 10.6,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1761,6 +1800,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1768,9 +1808,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1780,13 +1821,13 @@
     },
     {
       "id": "item_37",
-      "label": "Two-Seat Table",
-      "x_m": 15.0,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 14.0,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1798,6 +1839,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1805,9 +1847,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1817,13 +1860,13 @@
     },
     {
       "id": "item_38",
-      "label": "Two-Seat Table",
-      "x_m": 16.5,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 16.3,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1835,6 +1878,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1842,9 +1886,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1854,13 +1899,13 @@
     },
     {
       "id": "item_39",
-      "label": "Two-Seat Table",
-      "x_m": 18.0,
-      "y_m": 27.7,
+      "label": "Round Table (4 seats)",
+      "x_m": 19.6,
+      "y_m": 14.6,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -1872,6 +1917,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -1879,9 +1925,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1891,13 +1938,13 @@
     },
     {
       "id": "item_40",
-      "label": "Two-Seat Table",
-      "x_m": 19.5,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 3.4,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -1916,9 +1963,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1928,13 +1976,13 @@
     },
     {
       "id": "item_41",
-      "label": "Two-Seat Table",
-      "x_m": 21.0,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 5.9,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -1953,9 +2001,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -1965,13 +2014,13 @@
     },
     {
       "id": "item_42",
-      "label": "Two-Seat Table",
-      "x_m": 22.5,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 8.4,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -1990,9 +2039,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2002,13 +2052,13 @@
     },
     {
       "id": "item_43",
-      "label": "Two-Seat Table",
-      "x_m": 24.0,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 10.9,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2027,9 +2077,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2039,13 +2090,13 @@
     },
     {
       "id": "item_44",
-      "label": "Two-Seat Table",
-      "x_m": 25.5,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 13.4,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2064,9 +2115,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2076,13 +2128,13 @@
     },
     {
       "id": "item_45",
-      "label": "Two-Seat Table",
-      "x_m": 27.0,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 15.9,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2101,9 +2153,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2113,13 +2166,13 @@
     },
     {
       "id": "item_46",
-      "label": "Two-Seat Table",
-      "x_m": 28.5,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 18.4,
+      "y_m": 19.2,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2138,9 +2191,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2150,13 +2204,13 @@
     },
     {
       "id": "item_47",
-      "label": "Two-Seat Table",
-      "x_m": 30.0,
-      "y_m": 27.7,
+      "label": "Table (normal chairs)",
+      "x_m": 3.4,
+      "y_m": 21.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2175,9 +2229,10 @@
             0,
             600
           ],
-          "seat_capacity": 2,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
+            "group_work",
             "eat",
             "call",
             "socialize"
@@ -2187,13 +2242,13 @@
     },
     {
       "id": "item_48",
-      "label": "Square Table (6 seats)",
-      "x_m": 29.5,
-      "y_m": 12.5,
+      "label": "Table (normal chairs)",
+      "x_m": 5.9,
+      "y_m": 21.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2212,7 +2267,7 @@
             0,
             600
           ],
-          "seat_capacity": 6,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -2225,13 +2280,13 @@
     },
     {
       "id": "item_49",
-      "label": "Square Table (6 seats)",
-      "x_m": 32.8,
-      "y_m": 12.5,
+      "label": "Table (normal chairs)",
+      "x_m": 8.4,
+      "y_m": 21.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2250,7 +2305,7 @@
             0,
             600
           ],
-          "seat_capacity": 6,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -2263,13 +2318,13 @@
     },
     {
       "id": "item_50",
-      "label": "Square Table (6 seats)",
-      "x_m": 29.5,
-      "y_m": 15.5,
+      "label": "Table (normal chairs)",
+      "x_m": 10.9,
+      "y_m": 21.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2288,7 +2343,7 @@
             0,
             600
           ],
-          "seat_capacity": 6,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -2301,13 +2356,13 @@
     },
     {
       "id": "item_51",
-      "label": "Square Table (6 seats)",
-      "x_m": 32.8,
-      "y_m": 15.5,
+      "label": "Table (normal chairs)",
+      "x_m": 13.4,
+      "y_m": 21.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
+        "width": 1.6,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -2326,7 +2381,7 @@
             0,
             600
           ],
-          "seat_capacity": 6,
+          "seat_capacity": 4,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -2339,10 +2394,10 @@
     },
     {
       "id": "item_52",
-      "label": "Standard Table",
-      "x_m": 30.8,
-      "y_m": 6.8,
-      "rotation_deg": 90,
+      "label": "Table (normal chairs)",
+      "x_m": 15.9,
+      "y_m": 21.9,
+      "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.6,
         "depth": 0.8,
@@ -2377,10 +2432,10 @@
     },
     {
       "id": "item_53",
-      "label": "Standard Table",
-      "x_m": 33.6,
-      "y_m": 6.8,
-      "rotation_deg": 90,
+      "label": "Table (normal chairs)",
+      "x_m": 18.4,
+      "y_m": 21.9,
+      "rotation_deg": 0,
       "dimensions_m": {
         "width": 1.6,
         "depth": 0.8,
@@ -2415,13 +2470,494 @@
     },
     {
       "id": "item_54",
-      "label": "Standard Table",
-      "x_m": 30.8,
-      "y_m": 9.3,
-      "rotation_deg": 90,
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 1.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_55",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 2.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_56",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 4.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_57",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 5.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_58",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 7.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_59",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 8.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_60",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 10.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_61",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 11.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_62",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 13.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_63",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 14.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_64",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 16.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_65",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 17.5,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_66",
+      "label": "Two-seat table (wall sockets)",
+      "x_m": 19.0,
+      "y_m": 24.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_67",
+      "label": "Round Table (4 seats)",
+      "x_m": 22.3,
+      "y_m": 10.3,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -2433,6 +2969,7 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -2452,14 +2989,170 @@
       ]
     },
     {
-      "id": "item_55",
-      "label": "Standard Table",
-      "x_m": 33.6,
-      "y_m": 9.3,
-      "rotation_deg": 90,
+      "id": "item_68",
+      "label": "Round Table (4 seats)",
+      "x_m": 25.0,
+      "y_m": 10.3,
+      "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_69",
+      "label": "Round Table (4 seats)",
+      "x_m": 22.3,
+      "y_m": 13.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_70",
+      "label": "Round Table (4 seats)",
+      "x_m": 25.0,
+      "y_m": 13.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_71",
+      "label": "Round Table (4 seats)",
+      "x_m": 22.3,
+      "y_m": 15.5,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.2,
+        "depth": 1.2,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_72",
+      "label": "Two-Seat Table",
+      "x_m": 28.4,
+      "y_m": 15.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
         "height": 0.75
       },
       "properties": {
@@ -2478,13 +3171,348 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_73",
+      "label": "Two-Seat Table",
+      "x_m": 31.9,
+      "y_m": 15.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.7,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 2,
+          "allowed_tasks": [
+            "solo_study",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_74",
+      "label": "Lounge Armchair",
+      "x_m": 33.4,
+      "y_m": 15.0,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.8,
+        "depth": 0.8,
+        "height": 0.85
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "socialize",
+            "solo_study",
+            "call"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_75",
+      "label": "Square Table (6 seats)",
+      "x_m": 22.4,
+      "y_m": 20.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
           "allowed_tasks": [
             "solo_study",
             "group_work",
             "eat",
             "call",
             "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_76",
+      "label": "Square Table (6 seats)",
+      "x_m": 25.6,
+      "y_m": 20.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_77",
+      "label": "Square Table (6 seats)",
+      "x_m": 22.4,
+      "y_m": 23.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_78",
+      "label": "Square Table (6 seats)",
+      "x_m": 25.6,
+      "y_m": 23.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_79",
+      "label": "Square Table (6 seats)",
+      "x_m": 29.0,
+      "y_m": 23.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_80",
+      "label": "Square Table (6 seats)",
+      "x_m": 32.2,
+      "y_m": 23.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 1.5,
+        "depth": 1.5,
+        "height": 0.75
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 6,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_81",
+      "label": "Sofa",
+      "x_m": 35.4,
+      "y_m": 23.4,
+      "rotation_deg": 90,
+      "dimensions_m": {
+        "width": 2.0,
+        "depth": 0.9,
+        "height": 0.8
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": true,
+        "daisy_chain": false
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 3,
+          "allowed_tasks": [
+            "socialize",
+            "eat"
           ]
         }
       ]

@@ -24,11 +24,10 @@ const NEW_PERSONA: Persona = {
   balk_patience_min: 3,
   stress_patience_min: 10,
   queue_patience_min: 12,
-  min_lux: 200,
-  glare_sensitive: false,
+  category: "Bachelor student",
   side_station_prob: 0.4,
   menu_weights: { main: 0.6, veg: 0.15, special: 0.1, pasta: 0.15 },
-  station_probs: { dessert: 0.25, yoghurt: 0.15, cake: 0.1, fruit: 0.15, coffee: 0.15, salad: 0.2, soup: 0.15, water: 0.3 },
+  station_probs: { bakery: 0.2, dessert: 0.25, yoghurt: 0.15, cake: 0.1, fruit: 0.15, coffee: 0.15, salad: 0.2, soup: 0.15, water: 0.3 },
 };
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
@@ -159,6 +158,12 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
           <h4>Identity</h4>
           <div className="pgrid">
             <Field label="Name"><input value={p.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+            <Field label="Who" hint="Group used in charts and the live view">
+              <input list="persona-categories" value={p.category ?? ""} placeholder="e.g. PhD" onChange={(e) => set({ category: e.target.value })} />
+              <datalist id="persona-categories">
+                {["Bachelor student", "Master student", "PhD", "Staff", "Professor", "External", "Mixed"].map((c) => <option key={c} value={c} />)}
+              </datalist>
+            </Field>
             <Field label="Id"><input value={p.persona_id} onChange={(e) => set({ persona_id: e.target.value.replace(/[^A-Za-z0-9_-]/g, "_") })} /></Field>
             <Field label="Colour"><input type="color" value={p.color ?? "#888888"} onChange={(e) => set({ color: e.target.value })} /></Field>
             <Field label="Groups per day" hint="Mean of a Poisson draw per simulated day"><input type="number" min={0} step={1} value={p.daily_group_count_mean} onChange={(e) => set({ daily_group_count_mean: +e.target.value })} /></Field>
@@ -220,11 +225,10 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
             <Field label="Leaves after (stressed min)"><input type="number" min={1} value={p.stress_patience_min ?? 10} onChange={(e) => set({ stress_patience_min: +e.target.value })} /></Field>
             <Field label="Seat search patience (min)"><input type="number" min={0} value={p.balk_patience_min} onChange={(e) => set({ balk_patience_min: +e.target.value })} /></Field>
             <Field label="Max queue wait (min)"><input type="number" min={1} value={p.queue_patience_min ?? 15} onChange={(e) => set({ queue_patience_min: +e.target.value })} /></Field>
-            <Field label="Needs light (lux)" hint="Reading/laptop ≈ 500, eating ≈ 200"><input type="number" min={0} step={50} value={p.min_lux ?? 200} onChange={(e) => set({ min_lux: +e.target.value })} /></Field>
             <Field label="Own voice level (dB, optional)"><input type="number" step={1} value={p.emission_db ?? ""} placeholder="by activity" onChange={(e) => set({ emission_db: e.target.value === "" ? undefined : +e.target.value })} /></Field>
           </div>
           <div className="checks">
-            {([["needs_power", "Needs a power socket"], ["needs_writable_surface", "Needs a whiteboard / writable table"], ["needs_call_pod", "Prefers a call pod"], ["glare_sensitive", "Avoids direct sun glare"]] as const).map(([k, t]) => (
+            {([["needs_power", "Needs a power socket"], ["needs_writable_surface", "Needs a whiteboard / writable table"], ["needs_call_pod", "Prefers a call pod"]] as const).map(([k, t]) => (
               <label key={k} className="check"><input type="checkbox" checked={!!p[k]} onChange={(e) => set({ [k]: e.target.checked } as any)} /> {t}</label>
             ))}
           </div>
@@ -237,9 +241,10 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
               </label>
             ))}
           </div>
-          <p className="muted small">Chance to also visit each self-service station:</p>
+          <p className="muted small">Chance to also visit each self-service station (cutlery & napkins are always picked up after paying for a tray;
+            croissants are only sold before 11:00):</p>
           <div className="row">
-            {STATION_KINDS.map((k) => (
+            {STATION_KINDS.filter((k) => k !== "cutlery").map((k) => (
               <label key={k} className="pfield tiny"><span>{STATION_LABEL[k]}</span>
                 <input type="number" step={0.05} min={0} max={1} value={p.station_probs?.[k] ?? 0} onChange={(e) => set({ station_probs: { ...(p.station_probs ?? {}), [k]: +e.target.value } })} />
               </label>

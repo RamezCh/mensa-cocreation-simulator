@@ -17,7 +17,7 @@ import numpy as np
 warnings.filterwarnings("ignore", message="Mean of empty slice")
 
 from .acoustics import effective_gamma
-from .engine import PERIODS, prepare, run_seed, sun_position
+from .engine import PERIODS, prepare, run_seed
 from .schemas import ACTIVE_STATES, ALL_STATES, FLOW_STATES, Layout, Persona, SimulationParams
 from .validation import validate_layout
 
@@ -75,8 +75,6 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "mean_experienced_db": float(np.nanmean(res["exp_db"])) if np.isfinite(res["exp_db"]).any() else float("nan"),
         "seat_utilization_morning_pct": 100.0 * occ_seat[0] / cap_seat[0] if cap_seat[0] else float("nan"),
         "seat_utilization_lunch_pct": 100.0 * occ_seat[1] / cap_seat[1] if cap_seat[1] else float("nan"),
-        "seated_time_below_min_lux_pct": 100.0 * res["p_dark"].sum() / res["p_pmin"].sum() if res["p_pmin"].sum() else 0.0,
-        "glare_person_minutes": float(res["p_glare"].sum()),
         **(_flow_kpis(res, arrived, lo, hi) if res["flow_enabled"] else {}),
     }
 
@@ -98,6 +96,7 @@ def _flow_kpis(res: Dict, arrived: float, lo: int, hi: int) -> Dict:
         "food_line_utilization_lunch_pct": 100.0 * float(busy[food][:, seg].mean()) if food else float("nan"),
         "meals_sold": float(res["meals_sold"]),
         "snacks_sold": float(res["snacks_sold"]),
+        "breakfasts_sold": float(res["breakfasts_sold"]),
     }
 
 
@@ -117,16 +116,20 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     demand = params.demand_scale if params.demand_scale is not None else layout.demand_scale
 
     validation = validate_layout(layout)
-    prep = prepare(layout, gamma, T, params.weather, params.month)
+    prep = prepare(layout, gamma, T)
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     seeds = [params.base_seed + k for k in range(params.n_seeds)]
     results = []
     tel_rows = []
+    playback = None
     for k, seed in enumerate(seeds):
         want_tel = params.telemetry == "all" or (params.telemetry == "first_seed" and k == 0)
         r = run_seed(prep, personas, seed, record_telemetry=want_tel, demand_scale=demand,
-                     weather_demand=params.weather_affects_demand)
+                     record_playback=params.playback and k == 0)
+        if r.get("playback"):
+            playback = {**r["playback"], "seed": seed, "states": ALL_STATES}
+        r["playback"] = None
         r["_kinds"] = [sv["kind"] for sv in prep.servers]
         if r["telemetry"]:
             tel_rows.append((seed, r["telemetry"]))
@@ -179,8 +182,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         for k in active_periods:
             name = PERIODS[k][0]
             lo_, hi_ = PERIODS[k][1], min(PERIODS[k][2], T)
-            m[f"lux_{name}"] = round(float(prep.lux[i, lo_:hi_].mean()), 0)
-            m[f"glare_pct_{name}"] = round(100.0 * float(prep.glare[i, lo_:hi_].mean()), 1)
             m[f"util_{name}"] = None if math.isnan(util[i, k]) else round(float(util[i, k]), 1)
             m[f"mean_db_{name}"] = round(float(db_mean[i, k]), 1)
         item_metrics[iid] = m
@@ -253,8 +254,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "layout_id": layout.layout_id,
         "layout_name": layout.name or layout.layout_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "lighting": {"weather": params.weather, "month": params.month,
-                     "sun": [[round(v, 1) for v in sun_position(params.month, t)] for t in range(0, T, 30)]},
         "params": {**params.model_dump(), "gamma_base": gamma_base, "ceiling_baffles": baffles, "gamma_effective": gamma,
                    "demand_scale": demand},
         "runtime_s": round(time.time() - t0, 2),
@@ -268,6 +267,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "grid": grid,
         "validation": {k: v for k, v in validation.items() if k != "egress"},
         "telemetry_file": telemetry_file,
+        "playback": playback,
     }
 
 
