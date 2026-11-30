@@ -229,22 +229,20 @@ export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: st
 
 export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffic" | "both" | "balking" | "queues";
 
-/** One simulated day (first seed), minute by minute, for the live view. */
 export interface Playback {
   seed: number;
   states: string[];
-  groups: [number, number, number, number][]; // persona index, size, entrance index, exit index
-  frames: number[][]; // per minute: [group, state, x*10, y*10, item (-1 = not seated), seat0 | server+1] * n
-  item_db: number[][]; // per minute: sound level at every item
+  groups: [number, number, number, number][];
+  frames: number[][];
+  item_db: number[][];
   entrances: [number, number][];
   exits: [number, number][];
   servers: { fid: string; kind: string; station_kind: string | null; label: string }[];
-  chair_moves?: [number, number, number][]; // minute, item index, +chairs carried in / -lent out
+  chair_moves?: [number, number, number][];
   staff?: Record<string, { name: string; friendliness: string; time_factor: number; color?: string }>;
   noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
 }
 
-/** A value grid drawn as a semi-transparent image over the plan. */
 export interface HeatLayer {
   x0: number;
   y0: number;
@@ -252,12 +250,11 @@ export interface HeatLayer {
   nx: number;
   ny: number;
   values: (number | null)[][];
-  color: (v: number) => [number, number, number] | [number, number, number, number]; // optional alpha 0..1
+  color: (v: number) => [number, number, number] | [number, number, number, number];
   opacity?: number;
 }
 export type Period = "morning" | "lunch" | "extended";
 
-/** A cashier profile: how fast they work and how they treat people. */
 export interface StaffProfile {
   staff_id: string;
   name: string;

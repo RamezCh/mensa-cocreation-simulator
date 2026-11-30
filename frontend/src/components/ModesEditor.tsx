@@ -6,7 +6,6 @@ interface Props {
   onChange: (m: Mode[]) => void;
 }
 
-/** Time-based multi-use modes: e.g. 2-seat laptop co-creation until 11:00, 4-seat dining afterwards. */
 export default function ModesEditor({ modes, onChange }: Props) {
   const set = (i: number, patch: Partial<Mode>) => onChange(modes.map((m, k) => (k === i ? { ...m, ...patch } : m)));
   return (

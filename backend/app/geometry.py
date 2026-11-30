@@ -1,4 +1,3 @@
-"""2D geometry helpers (rotated rectangles, polygons, vectorised segment tests)."""
 from __future__ import annotations
 
 import math
@@ -10,8 +9,6 @@ Point = Tuple[float, float]
 
 
 def rect_corners(x: float, y: float, w: float, d: float, rot_deg: float) -> np.ndarray:
-    """Corners (4,2) of a w x d rectangle centred on (x, y), rotated clockwise in
-    screen coordinates (y points down / south) by rot_deg."""
     t = math.radians(rot_deg)
     c, s = math.cos(t), math.sin(t)
     hw, hd = w / 2.0, d / 2.0
@@ -36,11 +33,7 @@ def polygon_edges(poly: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return poly, np.roll(poly, -1, axis=0)
 
 
-# --------------------------------------------------------------------------
-# Point-in-polygon
-# --------------------------------------------------------------------------
 def points_in_polygon(px: np.ndarray, py: np.ndarray, poly: np.ndarray) -> np.ndarray:
-    """Vectorised even-odd ray casting. px, py: arrays of any (equal) shape."""
     px = np.asarray(px, dtype=float)
     py = np.asarray(py, dtype=float)
     inside = np.zeros(px.shape, dtype=bool)
@@ -60,11 +53,7 @@ def point_in_polygon(x: float, y: float, poly: np.ndarray) -> bool:
     return bool(points_in_polygon(np.array([x]), np.array([y]), poly)[0])
 
 
-# --------------------------------------------------------------------------
-# Distances
-# --------------------------------------------------------------------------
 def point_segment_distance(px, py, x1, y1, x2, y2):
-    """Vectorised over px, py."""
     px = np.asarray(px, dtype=float)
     py = np.asarray(py, dtype=float)
     dx, dy = x2 - x1, y2 - y1
@@ -85,7 +74,6 @@ def closest_point_on_segment(px, py, x1, y1, x2, y2) -> Point:
 
 
 def point_polygon_distance(x: float, y: float, poly: np.ndarray) -> float:
-    """0 if inside, otherwise distance to the boundary."""
     if point_in_polygon(x, y, poly):
         return 0.0
     a, b = polygon_edges(poly)
@@ -104,12 +92,7 @@ def polygon_polygon_distance(p: np.ndarray, q: np.ndarray) -> float:
     return best
 
 
-# --------------------------------------------------------------------------
-# Overlap tests
-# --------------------------------------------------------------------------
 def convex_overlap(p: np.ndarray, q: np.ndarray, eps: float = 1e-6) -> bool:
-    """Separating-axis test for convex polygons. Touching edges (within eps)
-    do NOT count as overlap."""
     for poly in (p, q):
         a, b = polygon_edges(poly)
         for i in range(len(poly)):
@@ -133,8 +116,6 @@ def circle_polygon_overlap(cx: float, cy: float, r: float, poly: np.ndarray, eps
 
 
 def polygon_inside_polygon(inner: np.ndarray, outer: np.ndarray, tol: float = 1e-6) -> bool:
-    """True if all vertices of inner are inside (or on) outer and no edge of
-    inner properly crosses an edge of outer (handles concave rooms)."""
     for x, y in inner:
         if not point_in_polygon(x, y, outer) and point_polygon_distance(x, y, outer) > tol:
             return False
@@ -143,16 +124,11 @@ def polygon_inside_polygon(inner: np.ndarray, outer: np.ndarray, tol: float = 1e
     return not bool(hits.any())
 
 
-# --------------------------------------------------------------------------
-# Vectorised segment tests
-# --------------------------------------------------------------------------
 def _orient(ax, ay, bx, by, cx, cy):
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 
 
 def segments_cross_segment(A: np.ndarray, B: np.ndarray, c: Sequence[float], d: Sequence[float], strict: bool = False) -> np.ndarray:
-    """Segments A[i]-B[i] vs the single segment c-d. Returns bool (M,).
-    strict=True: only proper crossings (no touching / collinear)."""
     ax, ay = A[:, 0], A[:, 1]
     bx, by = B[:, 0], B[:, 1]
     cx, cy = c
@@ -176,7 +152,6 @@ def segments_cross_polygon_edges(A: np.ndarray, B: np.ndarray, poly: np.ndarray,
 
 
 def segments_hit_polygon(A: np.ndarray, B: np.ndarray, poly: np.ndarray) -> np.ndarray:
-    """Segment intersects polygon area (crosses an edge or lies inside)."""
     hit = segments_cross_polygon_edges(A, B, poly)
     mid = (A + B) / 2.0
     hit |= points_in_polygon(mid[:, 0], mid[:, 1], poly)
@@ -218,8 +193,6 @@ def wall_angle(room_poly: np.ndarray, x: float, y: float) -> float:
 
 
 def feature_footprint(feature, room_poly: np.ndarray):
-    """Floor footprint polygon of a feature, or None for line/point features
-    (windows, doors, outlets; columns are handled as circles)."""
     t = feature.type
     if t in WALL_ALIGNED:
         dw, dd = WALL_ALIGNED[t]
@@ -239,7 +212,6 @@ def feature_footprint(feature, room_poly: np.ndarray):
 
 
 def lane_point(feature, frac: float) -> Tuple[float, float]:
-    """Point along a cashier lane's axis: frac 0 = entry (north end at rotation 0), 1 = cashier end."""
     L = feature.length_m or 8.0
     t = math.radians(feature.rotation_deg or 0.0)
     dy = (frac - 0.5) * L

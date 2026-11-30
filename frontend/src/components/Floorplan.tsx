@@ -7,19 +7,19 @@ interface Props {
   selection: Selection;
   onSelect: (s: Selection) => void;
   onBeginEdit?: () => void;
-  onPreview?: (l: Layout) => void; // transient change during a drag
+  onPreview?: (l: Layout) => void;
   editable: boolean;
   overlay: OverlayMode;
   period: Period;
   validation: Validation | null;
   result: SimResult | null;
   minute: number;
-  /** live view: people dots (metres) and the current sound level at every item */
+
   liveDots?: { k: string; x: number; y: number; c: string; r?: number; tip?: string }[];
   liveDb?: number[] | null;
-  /** optional heat images (live noise / traffic), drawn bottom to top; otherwise derived from the result overlay */
+
   heatLayers?: HeatLayer[] | null;
-  /** live view: chairs carried in (+) / lent out (-) per item at this minute */
+
   chairExtra?: number[] | null;
 }
 
@@ -33,7 +33,6 @@ function insidePoly(poly: [number, number][], px: number, py: number) {
   return c;
 }
 
-/** Is (px, py) on another item's footprint (with a small margin)? */
 function onItem(it: Item, px: number, py: number, m = 0.12) {
   const dx = px - it.x_m, dy = py - it.y_m;
   if (it.shape === "circle") return Math.hypot(dx, dy) < it.dimensions_m.width / 2 + m;
@@ -187,13 +186,12 @@ export default function Floorplan(p: Props) {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [drag]);
 
   const metrics = p.result?.items ?? {};
   const showResults = p.result && ["occupancy", "acoustic", "traffic", "both", "balking", "queues"].includes(p.overlay);
 
-  // ---------------------------------------------------------------- render helpers
   const gridLines: JSX.Element[] = [];
   for (let x = Math.ceil(bb.x0); x <= bb.x1; x++)
     gridLines.push(<line key={`gx${x}`} x1={x} y1={bb.y0} x2={x} y2={bb.y1} className={x % 5 === 0 ? "grid5" : "grid1"} />);
@@ -218,7 +216,6 @@ export default function Floorplan(p: Props) {
     return layers.map(heatImage).filter((x): x is NonNullable<ReturnType<typeof heatImage>> => !!x);
   }, [p.heatLayers, p.result, p.overlay, p.period]);
 
-  // chairs / stools / benches around tables; chairs that would sit in a wall or another piece of furniture are not drawn
   const chairLayer = useMemo(() => {
     const items = p.layout.items;
     const out: JSX.Element[] = [];
@@ -237,7 +234,7 @@ export default function Floorplan(p: Props) {
         );
         const base = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
         if (n <= base) return;
-        // extra chairs pulled up to a bench table go to the ends
+
         const ends = chairSpots({ ...it, dimensions_m: { ...it.dimensions_m, width: horiz ? w : 0.01, depth: horiz ? 0.01 : d } }, 2);
         ends.slice(0, n - base).forEach(([x, y], k) => out.push(<rect key={`be${it.id}${k}`} x={x - 0.2} y={y - 0.2} width={0.4} height={0.4} rx={0.07} className="chair moved" />));
         return;
@@ -254,7 +251,7 @@ export default function Floorplan(p: Props) {
       });
     });
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [p.layout.items, p.chairExtra, Math.floor(p.minute / 5), room.vertices_m]);
 
   function renderFeature(f: Feature) {
@@ -402,7 +399,7 @@ export default function Floorplan(p: Props) {
         const steps: JSX.Element[] = [];
         for (let k = 1; k < Math.floor(d / 0.4); k++) steps.push(<line key={k} x1={-w / 2} x2={w / 2} y1={-d / 2 + k * 0.4} y2={-d / 2 + k * 0.4} className="stair-step" />);
         const role = f.role ?? "both";
-        // entrance: arrow points to where you step off; exit: from where you step on, down the stairs
+
         const arrow = (sign: number) => {
           if (f.landing_x == null && f.landing_y == null) return sign > 0 ? "↑" : "↓";
           const dx = sign * ((f.landing_x ?? f.x!) - f.x!), dy = sign * ((f.landing_y ?? f.y!) - f.y!);
@@ -500,7 +497,7 @@ export default function Floorplan(p: Props) {
     for (const f of room.features) {
       const m = p.result.servers[f.id];
       if (!m || f.x == null || f.y == null) continue;
-      // queue position: in front of wall counters, mid-lane for cashiers
+
       let qx = f.x,
         qy = f.y;
       if (f.type !== "cashier_lane") {
@@ -601,7 +598,6 @@ export default function Floorplan(p: Props) {
           ))}
         </g>
       )}
-      {/* scale bar */}
       <g transform={`translate(${bb.x0} ${bb.y1 + 0.75})`} className="scalebar">
         <line x1={0} y1={0} x2={5} y2={0} />
         <line x1={0} y1={-0.12} x2={0} y2={0.12} />

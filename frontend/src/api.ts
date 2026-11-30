@@ -11,9 +11,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
     try {
       const j = await res.json();
       msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j);
-    } catch {
-      /* ignore */
-    }
+    } catch {}
     throw new Error(msg);
   }
   return res.json() as Promise<T>;

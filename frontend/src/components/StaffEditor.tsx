@@ -8,7 +8,6 @@ interface Props {
   onReset: () => Promise<void>;
 }
 
-/** Cashier profiles: speed, manner and how often each works a till. */
 export default function StaffEditor({ staff, onSave, onReset }: Props) {
   const [draft, setDraft] = useState<StaffProfile[]>(clone(staff));
   const [msg, setMsg] = useState("");

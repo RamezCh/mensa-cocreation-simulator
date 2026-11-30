@@ -36,12 +36,11 @@ def table(iid, x, y, w=1.6, d=0.8, h=0.75, **props):
                                             "allowed_tasks": ["eat", "solo_study"]}]}
 
 
-# ------------------------------------------------------------------ geometry
 def test_rect_rotation_and_overlap():
     a = G.rect_corners(0, 0, 2, 1, 90)
     assert np.allclose(sorted(a[:, 0]), [-0.5, -0.5, 0.5, 0.5])
     assert G.convex_overlap(G.rect_corners(0, 0, 2, 2, 0), G.rect_corners(1, 1, 2, 2, 45))
-    assert not G.convex_overlap(G.rect_corners(0, 0, 2, 2, 0), G.rect_corners(2, 0, 2, 2, 0))  # touching
+    assert not G.convex_overlap(G.rect_corners(0, 0, 2, 2, 0), G.rect_corners(2, 0, 2, 2, 0))
 
 
 def test_l_shape_inside():
@@ -50,7 +49,6 @@ def test_l_shape_inside():
     assert not G.polygon_inside_polygon(G.rect_corners(15, 10, 2, 1, 0), room)
 
 
-# ------------------------------------------------------------------ validation
 def test_samples_validate_clean():
     for lid in ("baseline_grid", "zoned_hub"):
         v = validate_layout(load(lid))
@@ -70,7 +68,6 @@ def test_daisy_chain_powers_item():
 
 
 def test_egress_blocked_by_wall_of_tables():
-    # a full-height wall of tall dividers cuts the room in two -> far table unreachable
     items = [table(f"w{k}", 4, 0.5 + k, w=0.4, d=1.0, h=1.8) for k in range(6)]
     for it in items:
         it["modes"] = []
@@ -79,7 +76,6 @@ def test_egress_blocked_by_wall_of_tables():
     assert any(i["code"] == "EGRESS_UNREACHABLE" and i["item_ids"] == ["far"] for i in v["issues"])
 
 
-# ------------------------------------------------------------------ acoustics
 def test_distance_decay_and_barrier():
     items = [table("s", 2, 3), table("l", 8, 3)]
     base = AcousticField(tiny_layout(items), gamma=1.5)
@@ -90,13 +86,11 @@ def test_distance_decay_and_barrier():
                   "properties": {"acoustic_loss_db": 10.0}, "modes": []})
     shielded = AcousticField(tiny_layout(items), gamma=1.5)
     assert np.isclose(-10 * np.log10(shielded.coef[0, 1]), expect + 10.0)
-    # low table (0.75 m) gives no shielding
     items[-1]["dimensions_m"]["height"] = 0.75
     low = AcousticField(tiny_layout(items), gamma=1.5)
     assert np.isclose(-10 * np.log10(low.coef[0, 1]), expect)
 
 
-# ------------------------------------------------------------------ engine
 def test_engine_is_deterministic_and_conserves_people():
     prep = prepare(load("baseline_grid"), 1.5, 390)
     a = run_seed(prep, PERSONAS, 7)
@@ -113,7 +107,6 @@ def test_zoning_protects_quiet_studiers():
     assert hub["p_noise"][pid] < base["p_noise"][pid]
 
 
-# ------------------------------------------------------------------ API
 def test_api_roundtrip(tmp_path):
     c = TestClient(app)
     assert c.get("/api/health").json()["ok"]
@@ -130,16 +123,14 @@ def test_api_roundtrip(tmp_path):
     assert set(body["items"]) == {it["id"] for it in lay["items"]}
 
 
-# ------------------------------------------------------------------ service flow (BHT-style)
 def test_bht_layout_valid_and_flow_runs():
     lay = load("bht_mensa")
     assert validate_layout(lay)["n_errors"] == 0
     prep = prepare(lay, 1.5, 390)
-    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 8 + 6  # lines, cashiers, dish return, stations, tray carts + stacks
+    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 8 + 6
     r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
     assert r["meals_sold"] > 0 and r["s_served"].sum() > 0
     assert np.isfinite(r["wait_meal_mean"]) and r["wait_meal_mean"] >= 1
-    # everyone who bought a meal passed a food line and a cashier
     kinds = [s["kind"] for s in prep.servers]
     food = sum(r["s_served"][i] for i, k in enumerate(kinds) if k == "food")
     assert food == pytest.approx(r["meals_sold"], abs=1e-9) or food >= r["meals_sold"]
@@ -158,7 +149,7 @@ def test_more_cashiers_shorten_waits():
 def test_round_table_collision_uses_circle():
     a = table("a", 3, 3, w=1.2, d=1.2)
     a["shape"] = "circle"
-    b = table("b", 4.05, 3.95, w=0.6, d=0.6)  # in the bounding-box corner, outside the circle
+    b = table("b", 4.05, 3.95, w=0.6, d=0.6)
     codes = [i["code"] for i in validate_layout(tiny_layout([a, b]))["issues"]]
     assert "COLLISION" not in codes
 
@@ -171,7 +162,6 @@ def test_tu_real_layout_valid_and_runs():
     assert prep.flow_enabled
     r = run_seed(prep, PERSONAS, 2)
     assert r["meals_sold"] > 0
-    # decorative zones never collide or block
     assert any(f.type == "zone" for f in lay.room.features)
 
 
@@ -219,7 +209,6 @@ def test_playback_frames_are_consistent():
 
 
 def test_flow_order_tray_food_cashier_cutlery():
-    """Every hot meal: tray -> food line -> cashier -> cutlery & napkins (then seat, eat, dish return)."""
     lay = load("bht_mensa")
     prep = prepare(lay, 1.5, 390)
     r = run_seed(prep, PERSONAS, 6, demand_scale=lay.demand_scale)
@@ -239,8 +228,8 @@ def test_traffic_heatmap_and_live_noise_grid():
     prep = prepare(lay, 1.5, 390)
     a = run_seed(prep, PERSONAS, 2, demand_scale=lay.demand_scale, record_playback=True)
     b = run_seed(prep, PERSONAS, 2, demand_scale=lay.demand_scale, record_playback=False)
-    assert np.array_equal(a["state_people"], b["state_people"])  # recording never changes results
-    assert a["traffic"][1].sum() > a["traffic"][0].sum() > 0  # lunch busier than the morning
+    assert np.array_equal(a["state_people"], b["state_people"])
+    assert a["traffic"][1].sum() > a["traffic"][0].sum() > 0
     ng = a["playback"]["noise_grid"]
     assert len(ng["frames"]) == 390 // ng["every_min"]
     assert len(ng["frames"][0]) == sum(r.count("1") for r in ng["inside"])
@@ -254,7 +243,6 @@ def test_big_groups_pull_up_chairs_and_return_them():
     net = {}
     for t, item, d in r["playback"]["chair_moves"]:
         net[item] = net.get(item, 0) + d
-    # every move is a transfer: the room never gains or loses chairs
     assert sum(d for _, _, d in r["playback"]["chair_moves"]) == 0
 
 

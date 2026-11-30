@@ -74,12 +74,11 @@ export default function App() {
         notify(`Backend not reachable: ${e.message}. Start it with "uvicorn app.main:app --port 8000".`, "error");
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   useEffect(() => localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom)), [custom]);
 
-  // debounced live validation
   useEffect(() => {
     if (!layout) return;
     const h = setTimeout(() => api.validate(layout).then(setValidation).catch(() => setValidation(null)), 350);
@@ -127,7 +126,6 @@ export default function App() {
     setTab("design");
   };
 
-  // keyboard shortcuts in design mode
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (tab !== "design" || !layout) return;
@@ -201,7 +199,7 @@ export default function App() {
     try {
       const r = await api.run(id);
       let l: Layout | null = null;
-      try { l = await fetch(`/api/runs/${id}/layout`).then((x) => (x.ok ? x.json() : null)); } catch { /* ignore */ }
+      try { l = await fetch(`/api/runs/${id}/layout`).then((x) => (x.ok ? x.json() : null)); } catch {}
       setResult(r);
       setResultLayout(l ?? (layout && layout.layout_id === r.layout_id ? layout : null));
       setResultSel(null);

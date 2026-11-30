@@ -1,5 +1,3 @@
-# One-command setup + run for Windows PowerShell.
-#   powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Rebuild] [-Port 8000]
 param([switch]$Rebuild, [int]$Port = 8000)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

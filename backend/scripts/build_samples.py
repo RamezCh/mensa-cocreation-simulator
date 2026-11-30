@@ -1,9 +1,3 @@
-"""Generates the furniture presets, room templates and the two sample layouts.
-
-    python backend/scripts/build_samples.py
-
-Re-run after editing; the JSON files in backend/app/data/ are the source the app loads.
-"""
 import copy
 import json
 from pathlib import Path
@@ -23,7 +17,6 @@ def props(**kw):
     return base
 
 
-# --------------------------------------------------------------------------- presets
 PRESETS = [
     {"preset_id": "standard_table", "label": "Standard Table",
      "dimensions_m": {"width": 1.6, "depth": 0.8, "height": 0.75},
@@ -64,7 +57,6 @@ PRESETS += [
 ]
 P = {p["preset_id"]: p for p in PRESETS}
 
-# --------------------------------------------------------------------------- rooms
 def conservatory_room():
     return {
         "shape": "rectangle",
@@ -108,40 +100,22 @@ def l_shape_room():
 
 
 def bht_room():
-    """BHT Mensa (Haus Bauwesen) - Mensa level, traced from the CAD floor plan (rooms D M/101 + D M/102).
-
-    Hall 36.0 x 25.4 m, 6 m column grid, two internal staircases (19 steps, 30 cm treads).
-    Scale from the stair length and column spacing.
-    Serving arrangement from a student's description: no doors (entrance stairs in, exit stairs out); lifts on the
-    top wall in line with the entrance stairs; three tray stacks beside the top of the entrance stairs, where you arrive facing the food counters; a tray cart at the start
-    of each cashier lane on its upper side; the long tray return line with Restmuell right before the exit stairs; the three cashier lanes with their tray carts sit between the
-    two staircases; the food counters are in front of them on the right (east wall, kitchen side); yoghurt, cake,
-    creme and water refill stand before the bottom lane; two cutlery & napkin spots left of the cashiers; a tall
-    wooden table for ~20 people in the middle of the hall. Exact positions are ESTIMATES - correct them in the editor.
-    """
     f = [
-        # you arrive at the east end of the entrance stairs, facing the food counters; the exit stairs go down from their east end
         {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs up (entrance)",
          "x": 24.2, "y": 6.8, "width_m": 5.6, "depth_m": 2.6, "landing_x": 27.5, "landing_y": 6.8},
         {"id": "ST_OUT", "type": "stairs", "role": "exit", "label": "Stairs down (exit)",
          "x": 24.2, "y": 17.75, "width_m": 5.6, "depth_m": 1.6, "landing_x": 27.5, "landing_y": 17.75},
-        # lifts on the top (north) wall, in line with the entrance stairs
         {"id": "EL1", "type": "elevator", "label": "Lift 1", "x": 22.8, "y": 0.8, "width_m": 1.3, "depth_m": 1.5},
         {"id": "EL2", "type": "elevator", "label": "Lift 2", "x": 24.2, "y": 0.8, "width_m": 1.3, "depth_m": 1.5},
         {"id": "EL3", "type": "elevator", "label": "Lift 3", "x": 25.6, "y": 0.8, "width_m": 1.3, "depth_m": 1.5},
-        # no doors in this room: people come up the entrance stairs and leave down the exit stairs
-        # three tray stacks beside the top of the entrance stairs (where you arrive)
         *[{"id": f"TS{k + 1}", "type": "tray_station", "label": "Tray stack", "x": x, "y": 4.95, "width_m": 0.5, "depth_m": 0.5}
           for k, x in enumerate([25.9, 26.6, 27.3])],
-        # the long tray & dish return line (with general waste / Restmuell) right before the exit stairs
         {"id": "DR1", "type": "dish_return", "label": "Tray & dish return + Restmüll", "x": 24.2, "y": 19.5,
          "rotation_deg": 0, "width_m": 6.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 4},
-        # croissants & coffee right under (south of) the entrance stairs
         {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 22.5, "y": 8.45,
          "rotation_deg": 0, "width_m": 1.8, "depth_m": 0.5},
         {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 24.6, "y": 8.45,
          "rotation_deg": 0, "width_m": 1.6, "depth_m": 0.5},
-        # before the bottom cashier lane: yoghurt, cake, creme, water refill
         {"id": "S3", "type": "station", "station_kind": "yoghurt", "label": "Yoghurt", "x": 29.3, "y": 17.2,
          "rotation_deg": 0, "width_m": 1.2, "depth_m": 0.6},
         {"id": "S4", "type": "station", "station_kind": "cake", "label": "Cake", "x": 30.8, "y": 17.2,
@@ -150,25 +124,21 @@ def bht_room():
          "rotation_deg": 0, "width_m": 1.2, "depth_m": 0.6},
         {"id": "S6", "type": "station", "station_kind": "water", "label": "Water refill", "x": 33.75, "y": 17.2,
          "rotation_deg": 0, "width_m": 1.0, "depth_m": 0.5},
-        # after the cashiers (west of the lanes, middle of the hall): cutlery & napkins
         {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 11.2,
          "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
         {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 14.0,
          "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
     ]
-    # 6 food counters on the east (kitchen) wall, 4 identical
     offers = [("main", "Line 1"), ("main", "Line 2"), ("main", "Line 3"), ("main", "Line 4"),
               ("veg", "Line 5 (vegan)"), ("special", "Line 6 (special)")]
     for i, (off, lab) in enumerate(offers):
         f.append({"id": f"L{i + 1}", "type": "food_line", "label": lab, "offering": off,
                   "x": 35.5, "y": round(1.4 + 2.1 * i, 2), "width_m": 2.0, "depth_m": 1.0, "noise_db": 60.0,
                   "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
-    # 3 cashier lanes between the staircases: enter from the east (tray cart), cashier at the west end
     for i, y in enumerate([10.2, 12.7, 15.2]):
         f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": 24.6, "y": y,
                   "width_m": 1.2, "length_m": 6.4, "rotation_deg": 90, "side_station": i < 2,
                   "service_s_per_person": 20, "queue_capacity": 7})
-        # tray cart at the start of each lane, on its upper (north) side (lanes run east -> west)
         f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Tray cart", "x": 27.5, "y": round(y - 0.95, 2),
                   "width_m": 0.5, "depth_m": 0.5})
     for j, (x, y) in enumerate([(0, 3), (0, 9), (0, 13), (0, 22), (8, 25.4), (16, 25.4), (26, 25.4), (8, 0), (14, 0)]):
@@ -200,35 +170,28 @@ TALL_TABLE_20 = {"label": "Tall white table (~20 seats, white bar stools)", "sea
 
 def bht_mensa():
     b = Builder()
-    # lounge corner along the west wall: sofas, round tables, armchairs
     for y in (1.7, 4.4, 7.1, 9.8):
         b.add("modular_lounge_sofa", 0.55, y, rot=90, label="Chesterfield sofa", color=LEATHER)
         b.add("round_table_4", 2.1, y, label="Round table (sofa corner)", has_power=True, color=WOOD,
               modes=[mode("all_day", 0, 600, 2, ["eat", "socialize", "solo_study"])])
         b.add("lounge_armchair", 3.6, y)
-    # north half: 6-seat squares and wooden tables with benches (photos)
     for y in (1.9, 8.7):
         for x in (7.7, 10.7, 13.7, 16.7):
             b.add("square_table_6", x, y, color=WOOD)
     for x in (7.7, 10.7, 13.7, 16.7):
         b.add(BENCH_TABLE, x, 5.3)
-    # north-east, right of the lifts
     b.add("square_table_6", 28.4, 2.2, color=WOOD)
-    # middle band: round tables on the west side, the tall 20-seat table in the centre
     for y in (12.0, 14.6):
         for x in (1.9, 4.3, 8.0):
             b.add("round_table_4", x, y, color=WOOD)
     b.add(TALL_TABLE_20, 13.6, 13.3)
-    # normal tables with chairs (south band) - keep the side staircase door free
     for y in (19.2, 21.9):
         for x in (3.4, 5.9, 8.4, 10.9, 13.4, 15.9, 18.4):
             b.add("standard_table", x, y, label="Wooden table (chairs)", color=WOOD)
-    # banquette along the south wall with small tables and wooden chairs opposite (photos)
     b.add(BANQUETTE, 9.95, 24.95)
     for x in [1.0 + 1.5 * k for k in range(13)]:
         b.add("two_seat_table", x, 23.95, has_power=True, daisy_chain=True, label="Table at the banquette", color=WOOD,
               modes=[mode("all_day", 0, 600, 3, ["solo_study", "eat", "call", "socialize"])])
-    # south-east: 6-seat squares below the exit stairs
     for x, y in [(22.4, 23.6), (25.6, 23.6), (29.0, 23.6), (32.2, 23.6), (30.0, 20.4), (33.2, 20.4)]:
         b.add("square_table_6", x, y, color=WOOD)
     b.add("modular_lounge_sofa", 35.4, 23.4, rot=90, label="Chesterfield sofa", color=LEATHER)
@@ -248,18 +211,12 @@ def bht_mensa():
     }
 
 
-# TU hall: serving block (top middle), entrance lobby with stairs + lifts (top right), dining hall below
 TU_POLY = [[8.3, 0], [32.7, 0], [32.7, 4.0], [38.5, 4.0], [38.5, 11.8], [46.5, 11.8], [46.5, 29.8], [0, 29.8],
            [0, 11.8], [8.3, 11.8]]
 TU_CIRCLES = [(10.8, 18.7, "up"), (21.5, 22.7, "down"), (32.0, 18.5, "up"), (41.0, 22.6, "down")]
 
 
 def tu_room():
-    """TU Mensa - traced from the ground-floor plan (EG): free-flow serving block with island counters and a row of
-    cashiers, entrance lobby with stairs and lifts, dining hall with four round islands in a wave (tables inside,
-    curved bench on one side), long tables between them and a table row along the facade. Scale estimated from the
-    structural grid (~30 px/m on the plan); the hall's east end is cut off on the plan and estimated.
-    """
     f = [
         {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs (entrance lobby)",
          "x": 35.0, "y": 7.4, "width_m": 3.3, "depth_m": 3.3},
@@ -283,7 +240,6 @@ def tu_room():
          "rotation_deg": 0, "width_m": 1.4, "depth_m": 0.6},
         {"id": "TR1", "type": "tray_station", "label": "Trays", "x": 31.6, "y": 6.0},
     ]
-    # island counters (vertical); queues form on the west side (rotation 90) or east side (rotation -90)
     lines = [("L1", "Essen 1", "main", 12.0, 90), ("L2", "Essen 2", "main", 15.6, 90),
              ("L3", "Essen 3", "main", 17.6, -90), ("L4", "Aktionsstand", "special", 21.7, 90),
              ("L5", "Pastatheke", "pasta", 25.8, 90), ("L6", "Salatbar", "veg", 28.8, 90)]
@@ -321,7 +277,7 @@ TU_LONG_8 = {"label": "Long table (8 seats)",
 
 def _tu_island(b, cx, cy, side):
     import math
-    s = 1 if side == "up" else -1  # "up": tables in the upper part, bench along the lower edge
+    s = 1 if side == "up" else -1
     rows = [(-3.3, (-1.1, 1.1)), (-1.3, (-3.3, -1.1, 1.1, 3.3)), (0.8, (-3.3, -1.1, 1.1, 3.3))]
     for dy, xs in rows:
         for dx in xs:
@@ -336,7 +292,7 @@ def tu_mensa():
     b = Builder()
     for cx, cy, side in TU_CIRCLES:
         _tu_island(b, cx, cy, side)
-    for x in (19.3, 23.6):  # long tables between islands 1 and 3
+    for x in (19.3, 23.6):
         b.add(TU_LONG_8, x, 15.6)
     for x, y in [(1.8, 16.4), (4.4, 17.2), (38.3, 15.8), (28.6, 25.0), (32.0, 25.2), (35.4, 25.0)]:
         b.add("round_table_4", x, y)
@@ -344,7 +300,6 @@ def tu_mensa():
         b.add("two_seat_table", x, 13.2, rot=90, has_power=True, daisy_chain=True)
     b.add("square_table_6", 2.4, 22.6)
     b.add("two_seat_table", 2.4, 25.4)
-    # facade row: 4-seat tables set perpendicular to the window wall
     for x in [1.3, 3.5, 5.7, 7.9, 10.1, 16.9, 19.1, 21.3, 23.5, 25.7, 27.9, 30.1, 32.3, 34.5, 36.7, 38.9, 41.1, 43.3, 45.5]:
         b.add("standard_table", x, 28.6, rot=90, label="Facade table", has_power=True, daisy_chain=True)
     b.add(TU_LONG_8, 13.5, 28.8, label="Long table (8 seats)")
@@ -372,7 +327,6 @@ TEMPLATES = [
 ]
 
 
-# --------------------------------------------------------------------------- layout builder
 class Builder:
     def __init__(self):
         self.items = []
@@ -411,7 +365,7 @@ ISLAND = {"label": "Co-Creation Island (2 joined flip-tops)",
 
 def baseline():
     b = Builder()
-    for x in (3, 8, 13, 18, 23):  # window row, powered from the north outlets
+    for x in (3, 8, 13, 18, 23):
         b.add(LONG_TABLE, x, 1.0, has_power=True)
     for y in (3.5, 6.5):
         for x in (2.5, 5.0, 7.5, 12.5, 15.0, 17.5, 22.5, 25.0):
@@ -433,14 +387,12 @@ def zoned_hub():
     quiet_switch = [mode("quiet_study", 0, 180, 2, ["solo_study"]),
                     mode("lunch_dining", 180, 390, 4, ["eat", "solo_study"]),
                     mode("quiet_study_ext", 390, 600, 2, ["solo_study"])]
-    # --- West quiet zone (far from the food counter) ----------------------------
     for x in (2.5, 5.0, 7.5):
         b.add("standard_table", x, 1.0, label="Quiet Window Desk", modes=quiet_all_day,
               has_power=True, circular_repo_item=True)
     for x in (2.5, 5.0, 7.5):
         b.add("standard_table", x, 3.5, label="Quiet Desk", modes=quiet_all_day,
               has_power=True, daisy_chain=True, circular_repo_item=True)
-    # acoustic spine shielding the quiet desks from the main aisle / lunch tables
     for x in (2.5, 4.5, 6.5):
         b.add("rolling_acoustic_divider", x, 4.5)
     for x in (2.5, 5.0, 7.5):
@@ -450,10 +402,8 @@ def zoned_hub():
           circular_repo_item=True)
     for x in (1.0, 2.5, 4.0):
         b.add("acoustic_phone_pod", x, 9.0)
-    # acoustic dividers between quiet and co-creation zones (main aisle left open)
     for y in (1.0, 3.0, 7.0, 9.0):
         b.add("rolling_acoustic_divider", 9.0, y, rot=90)
-    # --- Central co-creation zone -------------------------------------------------
     b.add(ISLAND, 14.5, 1.0, daisy_chain=False)
     for y in (3.5, 6.5):
         for x in (12.5, 16.5):
@@ -461,7 +411,6 @@ def zoned_hub():
     b.add(ISLAND, 14.5, 9.0)
     for y in (1.0, 3.0, 7.0, 9.0):
         b.add("rolling_acoustic_divider", 19.0, y, rot=90)
-    # --- East dining zone next to the counter --------------------------------------
     for x in (21.5, 24.0, 26.5):
         b.add("modular_lounge_sofa", x, 1.0)
     dining = [mode("dining_social", 0, 600, 4, ["eat", "socialize"])]

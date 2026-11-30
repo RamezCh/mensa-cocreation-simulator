@@ -50,7 +50,7 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
     }
     const src = view === "persona" ? ts.by_persona : ts.noise_exits_cum_by_persona;
     return Object.keys(src).map((k, i) => ({ key: k, label: pName(k), color: pColor(k, i), values: src[k] }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [view, result, personas]);
 
   const stacked = view !== "exits" && view !== "queues";

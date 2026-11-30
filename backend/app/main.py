@@ -1,8 +1,3 @@
-"""FastAPI application: layouts, personas, validation, simulation runs.
-
-Run:  uvicorn app.main:app --reload --port 8000   (from the backend/ folder)
-If frontend/dist exists it is served at / as well, so one process is enough.
-"""
 from __future__ import annotations
 
 import json
@@ -54,7 +49,6 @@ def _write_json(p: Path, obj):
     p.write_text(json.dumps(obj, indent=2), encoding="utf-8")
 
 
-# ---------------------------------------------------------------- meta / presets
 @app.get("/api/health")
 def health():
     return {"ok": True}
@@ -68,7 +62,6 @@ def presets():
     }
 
 
-# ---------------------------------------------------------------- layouts
 def _layout_summary(lay: dict, source: str) -> dict:
     return {"layout_id": lay["layout_id"], "name": lay.get("name") or lay["layout_id"],
             "description": lay.get("description"), "source": source, "n_items": len(lay.get("items", []))}
@@ -82,7 +75,7 @@ def list_layouts():
         out[lay["layout_id"]] = _layout_summary(lay, "sample")
     for p in sorted(SAVED_DIR.glob("*.json")):
         lay = _read_json(p)
-        out[lay["layout_id"]] = _layout_summary(lay, "saved")  # saved copy overrides sample
+        out[lay["layout_id"]] = _layout_summary(lay, "saved")
     return list(out.values())
 
 
@@ -107,7 +100,6 @@ def save_layout(layout_id: str, layout: Layout):
 
 @app.delete("/api/layouts/{layout_id}")
 def delete_layout(layout_id: str):
-    """Deletes a user-saved layout (or the saved override of a sample)."""
     _safe_id(layout_id)
     p = SAVED_DIR / f"{layout_id}.json"
     if not p.exists():
@@ -116,7 +108,6 @@ def delete_layout(layout_id: str):
     return {"deleted": layout_id}
 
 
-# ---------------------------------------------------------------- personas
 def load_personas() -> List[dict]:
     p = PERSONAS_FILE if PERSONAS_FILE.exists() else DEFAULT_PERSONAS
     return _read_json(p)
@@ -138,7 +129,6 @@ def put_personas(personas: List[Persona]):
     return {"saved": len(personas)}
 
 
-# cashier staff profiles ---------------------------------------------------------------
 def load_staff() -> List[dict]:
     return _read_json(STAFF_FILE if STAFF_FILE.exists() else DEFAULT_STAFF)
 
@@ -166,14 +156,13 @@ def reset_staff():
     return load_staff()
 
 
-# named persona sets (e.g. "survey_ws2026", "exam_week") ------------------------------
 @app.get("/api/persona-sets")
 def list_persona_sets():
     out = []
     for p in sorted(PERSONA_SETS_DIR.glob("*.json")):
         try:
             out.append({"name": p.stem, "n_personas": len(_read_json(p))})
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
     return out
 
@@ -213,7 +202,6 @@ def reset_personas():
     return load_personas()
 
 
-# ---------------------------------------------------------------- validation & simulation
 @app.post("/api/validate")
 def validate(layout: Layout):
     res = validate_layout(layout)
@@ -231,7 +219,6 @@ def simulate(req: SimulationRequest):
     if req.save_run:
         run_dir = RUNS_DIR / result["run_id"]
         run_dir.mkdir(parents=True, exist_ok=True)
-        # the live recording is large: keep it in its own file so listing runs stays fast
         _write_json(run_dir / "result.json", {k: v for k, v in result.items() if k != "playback"})
         if result.get("playback"):
             (run_dir / "playback.json").write_text(json.dumps(result["playback"]), encoding="utf-8")
@@ -255,7 +242,7 @@ def list_runs():
     for p in sorted(RUNS_DIR.glob("*/result.json"), reverse=True):
         try:
             out.append(_run_summary(_read_json(p)))
-        except Exception:  # noqa: BLE001 - skip corrupt files
+        except Exception:
             continue
     return out
 
@@ -311,7 +298,6 @@ def get_telemetry(run_id: str):
     raise HTTPException(404, "no telemetry stored for this run")
 
 
-# ---------------------------------------------------------------- built frontend (optional)
 DIST = APP_DIR.parent.parent / "frontend" / "dist"
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")

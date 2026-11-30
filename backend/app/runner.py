@@ -1,4 +1,3 @@
-"""Multi-seed orchestration, KPI computation, heatmap aggregation, telemetry export."""
 from __future__ import annotations
 
 import gzip
@@ -147,7 +146,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     def mean_of(key):
         return np.nanmean(np.stack([r[key] for r in results]), axis=0)
 
-    # ------------------------------------------------------------ time series
     sp = mean_of("state_people")
     room = np.stack([r["room_db"] for r in results])
     minutes = list(range(T))
@@ -164,7 +162,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "experienced_db_mean": _r(np.nanmean(np.stack([r["exp_db"] for r in results]), axis=0), 2),
     }
 
-    # ------------------------------------------------------------ per-item heatmap data
     seat_min = mean_of("seat_min")
     cap_min = mean_of("cap_min")
     db_mean = mean_of("db_mean")
@@ -192,13 +189,11 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
             m[f"mean_db_{name}"] = round(float(db_mean[i, k]), 1)
         item_metrics[iid] = m
 
-    # ------------------------------------------------------------ continuous acoustic field (Leq)
     srcE = mean_of("src_E_mean")
     g = prep.field.grid
     grid = {"x0": g["x0"], "y0": g["y0"], "cell": g["cell"], "nx": g["nx"], "ny": g["ny"], "layers": {}}
     for k in active_periods:
         grid["layers"][PERIODS[k][0]] = prep.field.grid_db(srcE[:, k])
-    # traffic: people passing through each cell per hour (mean over seeds)
     trf = mean_of("traffic")
     inside = prep.field.grid["inside"]
     grid["traffic"] = {}
@@ -207,7 +202,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         lay = np.where(inside, trf[k] / hours, np.nan)
         grid["traffic"][PERIODS[k][0]] = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in lay]
 
-    # ------------------------------------------------------------ persona table
     def pmean(key):
         return mean_of(key)
 
@@ -229,7 +223,6 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     if runs_dir is not None and tel_rows:
         telemetry_file = write_telemetry(runs_dir / run_id, layout.layout_id, tel_rows)
 
-    # ------------------------------------------------------------ service points (queues)
     servers = {}
     if prep.servers:
         qlen = mean_of("s_qlen")

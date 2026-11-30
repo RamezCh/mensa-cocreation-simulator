@@ -92,7 +92,6 @@ export function nextFeatureId(layout: Layout, letter: string): string {
 
 export const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
 
-/** Sequential colour scale (cool -> hot) for t in [0,1]. */
 export function heat(t: number): string {
   const stops = [
     [0.0, [49, 54, 149]],
@@ -115,7 +114,6 @@ export function heat(t: number): string {
   return "rgb(165,0,38)";
 }
 
-/** Occupancy scale: white -> green -> dark green */
 export function greens(t: number): string {
   const x = Math.max(0, Math.min(1, t));
   const a = [240, 249, 232],
@@ -164,7 +162,6 @@ export const STATION_COLOR: Record<string, string> = {
   salad: "#bfe3a5", soup: "#f2b66d", water: "#a9d8f5",
 };
 
-/** The visitor journey, in order. Used by the live view and the legends. */
 export const JOURNEY = [
   { key: "tray", label: "Take a tray", color: "#8d99ae" },
   { key: "food", label: "Food queue", color: "#e9a400" },
@@ -197,7 +194,6 @@ export function journeyStep(state: string, server?: { kind: string; station_kind
   }
 }
 
-/** Soft quiet -> loud scale for the live view (pale green -> yellow -> soft red), keeps people dots readable. */
 export function loudness(t: number): string {
   const x = Math.max(0, Math.min(1, t));
   const a = [220, 240, 222], b = [255, 236, 170], c = [240, 120, 110];
@@ -206,12 +202,11 @@ export function loudness(t: number): string {
   return `rgb(${col[0]},${col[1]},${col[2]})`;
 }
 
-/** RGB versions of the colour scales, for heat images. */
 export function heatRgb(t: number): [number, number, number] {
   const m = heat(t).match(/\d+/g)!.map(Number);
   return [m[0], m[1], m[2]];
 }
-/** Traffic scale: pale yellow -> orange -> deep purple. */
+
 export function trafficRgb(t: number): [number, number, number] {
   const stops: [number, number[]][] = [[0, [255, 250, 205]], [0.35, [253, 174, 97]], [0.7, [215, 48, 39]], [1, [84, 39, 143]]];
   const x = Math.max(0, Math.min(1, t));
@@ -226,21 +221,17 @@ export function trafficRgb(t: number): [number, number, number] {
 }
 export const rgbCss = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
-/** Robust top of the traffic scale: 95th percentile of the non-zero cells (at least 1). */
 export function p95(values: (number | null)[][]): number {
   const v = values.flat().filter((x): x is number => x != null && x > 0).sort((a, b) => a - b);
   if (!v.length) return 1;
   return Math.max(1, v[Math.floor(0.95 * (v.length - 1))]);
 }
 
-/** Traffic drawn on top of the noise map ("both"): one purple hue, more opaque where busier. */
 export const trafficOverlayRgba = (t: number): [number, number, number, number] => [70, 20, 130, 0.15 + 0.8 * Math.max(0, Math.min(1, t))];
 
-// ---------------------------------------------------------------- chairs
 export type SeatingStyle = "chairs" | "benches" | "stools" | "none";
 const NO_CHAIR_WORDS = ["sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch"];
 
-/** How people sit at an item (mirrors engine.seating_style). */
 export function seatingStyle(it: Item): SeatingStyle {
   if (it.seating) return it.seating;
   const lab = (it.label || "").toLowerCase();
@@ -251,7 +242,6 @@ export function seatingStyle(it: Item): SeatingStyle {
   return "chairs";
 }
 
-/** Seat spots (world metres) for n people around a table: along the long sides first, then the ends. */
 export function chairSpots(it: Item, n: number): [number, number][] {
   if (n <= 0) return [];
   const { width: w, depth: d } = it.dimensions_m;
@@ -287,7 +277,6 @@ export function chairSpots(it: Item, n: number): [number, number][] {
   return local.map(([x, y]) => [it.x_m + x * c - y * s, it.y_m + x * s + y * c]);
 }
 
-/** Seats at an item right now: the active mode's capacity plus chairs carried in / lent out. */
 export function seatsNow(it: Item, minute: number, extra = 0): number {
   const m = activeMode(it, minute);
   return Math.max(0, (m?.seat_capacity ?? 0) + extra);

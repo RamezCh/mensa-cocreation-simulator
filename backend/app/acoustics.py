@@ -1,12 +1,3 @@
-"""2D spatial acoustic propagation.
-
-L_{i->j} = L_src,i - 10*gamma*log10(max(1, d_ij)) - sum(barrier losses) - wall losses
-L_total,j = 10*log10(10^(L_amb/10) + sum_{i != j} 10^(L_{i->j}/10))
-
-Furniture does not move during a run, so every source->listener attenuation
-is precomputed once per layout as a linear energy coefficient matrix. Each
-simulated minute then costs a single matrix-vector product.
-"""
 from __future__ import annotations
 
 from typing import Dict, List, Optional
@@ -17,12 +8,11 @@ from . import geometry as G
 from .schemas import Layout
 
 BARRIER_MIN_HEIGHT_M = 1.4
-WALL_LOSS_DB = 10.0  # diffraction loss when the direct path leaves the room (L-shape corners)
+WALL_LOSS_DB = 10.0
 BAFFLE_GAMMA_BONUS = 0.5
-STATIC_SOURCE_DEFAULT_DB = {"food_counter": 70.0, "food_line": 62.0, "dish_return": 66.0}  # stations: queue chatter only
-QUEUE_CHATTER_DB = 60.0  # a group of 2+ talking while queueing (solo queuers are silent)
+STATIC_SOURCE_DEFAULT_DB = {"food_counter": 70.0, "food_line": 62.0, "dish_return": 66.0}
+QUEUE_CHATTER_DB = 60.0
 
-# Spec emission table (dB) -------------------------------------------------
 EMISSION_DB = {
     "WORKING": 40.0,
     "EATING_SOLO": 45.0,
@@ -30,7 +20,7 @@ EMISSION_DB = {
     "CO_CREATING": 68.0,
     "CALL": 65.0,
     "SOCIALIZING": 70.0,
-    "SOCIALIZING_LARGE": 72.0,  # size 5+
+    "SOCIALIZING_LARGE": 72.0,
 }
 
 
@@ -51,12 +41,6 @@ def effective_gamma(gamma: float, baffles: bool) -> float:
 
 
 class AcousticField:
-    """Precomputed propagation for one layout.
-
-    Sources are indexed 0..n-1 (one per furniture item; all groups seated at an
-    item emit from its centre) followed by static room sources (food counters).
-    Listeners are the n items (and, separately, a 1 m grid for the heatmap).
-    """
 
     def __init__(self, layout: Layout, gamma: float, grid_cell: float = 1.0, dynamic_points=None):
         self.layout = layout
@@ -76,13 +60,11 @@ class AcousticField:
                 self.static.append({"id": f.id, "pos": (f.x, f.y), "db": db, "active": (int(lo), int(hi))})
         self.m = len(self.static)
         static_pos = np.array([s["pos"] for s in self.static], dtype=float).reshape(-1, 2)
-        # dynamic point sources (queue chatter at food lines / cashier lanes / dish return)
         dyn = np.array(dynamic_points or [], dtype=float).reshape(-1, 2)
         self.k = len(dyn)
         self.src_pos = np.vstack([self.item_pos, static_pos, dyn])
         self.ns = self.n + self.m + self.k
 
-        # barriers: tall items with acoustic loss
         self.barriers = [
             (k, self.item_polys[k], float(it.properties.acoustic_loss_db))
             for k, it in enumerate(items)
@@ -95,10 +77,9 @@ class AcousticField:
         att = self._attenuation(self.src_pos, src_idx, self.item_pos, np.arange(self.n))
         coef = 10.0 ** (-att / 10.0)
         if self.n:
-            coef[np.arange(self.n), np.arange(self.n)] = 0.0  # i != j
-        self.coef = coef  # (ns, n)
+            coef[np.arange(self.n), np.arange(self.n)] = 0.0
+        self.coef = coef
 
-        # heatmap grid
         x0, y0, x1, y1 = G.polygon_bbox(self.room_poly)
         xs = np.arange(x0 + grid_cell / 2, x1, grid_cell)
         ys = np.arange(y0 + grid_cell / 2, y1, grid_cell)
@@ -108,11 +89,10 @@ class AcousticField:
         pts = np.stack([X[inside], Y[inside]], axis=1)
         if len(pts):
             gatt = self._attenuation(self.src_pos, src_idx, pts, -np.ones(len(pts), dtype=int))
-            self.grid_coef = 10.0 ** (-gatt / 10.0)  # (ns, G)
+            self.grid_coef = 10.0 ** (-gatt / 10.0)
         else:
             self.grid_coef = np.zeros((self.ns, 0))
 
-    # ------------------------------------------------------------------
     def _attenuation(self, S, s_idx, L, l_idx) -> np.ndarray:
         ns, nl = len(S), len(L)
         if ns == 0 or nl == 0:

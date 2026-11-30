@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# One-command setup + run for macOS / Linux:  ./start.sh [--rebuild] [port]
 set -euo pipefail
 cd "$(dirname "$0")"
 REBUILD=0; PORT=8000

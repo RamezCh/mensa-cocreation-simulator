@@ -54,7 +54,6 @@ label.num input, label.num select { width: 100%; }
 kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 11px; background: #fff; }
 code { background: #eef1f5; padding: 0 3px; border-radius: 3px; }
 
-/* ---------- shell */
 .app { display: flex; flex-direction: column; height: 100vh; }
 header {
   display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line);
@@ -87,7 +86,6 @@ section.center { display: flex; flex-direction: column; min-width: 0; overflow: 
 .plan-wrap { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; overflow: hidden; flex-shrink: 0; }
 .loading, .empty { display: flex; align-items: center; justify-content: center; padding: 60px; color: var(--muted); font-size: 14px; }
 
-/* ---------- floorplan */
 svg.floorplan { width: 100%; height: auto; max-height: 60vh; display: block; margin: 0 auto; touch-action: none; user-select: none; }
 .room-floor { fill: #fbfaf7; }
 .room-wall { fill: none; stroke: #2c3440; stroke-width: 0.14; stroke-linejoin: round; pointer-events: none; }
@@ -132,7 +130,6 @@ svg.floorplan { width: 100%; height: auto; max-height: 60vh; display: block; mar
 .issue.error { background: #fdecec; border-color: #f5c2c2; color: #8e1b1b; }
 .issue.warning { background: #fff5e5; border-color: #f3d9a8; color: #7a4a00; }
 
-/* ---------- palette / inspector */
 .palette h3:first-child, .inspector h3:first-child { margin-top: 2px; }
 .preset { display: flex; align-items: stretch; margin-bottom: 5px; }
 .preset-main { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; }
@@ -154,7 +151,6 @@ table.kv { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.kv td { border-bottom: 1px solid #eef0f3; padding: 3px 2px; }
 table.kv td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* ---------- results */
 main.results { display: flex; flex-direction: column; overflow: hidden; }
 .results-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .results-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 380px; }
@@ -179,7 +175,6 @@ main.results { display: flex; flex-direction: column; overflow: hidden; }
 .line-swatch { background: #7a1f1f !important; height: 3px !important; width: 16px !important; vertical-align: 3px !important; }
 .tooltip-box { font-size: 11.5px; margin-top: 4px; padding: 5px 8px; background: #f3f5f8; border-radius: 6px; }
 
-/* ---------- scorecard */
 .table-wrap { overflow-x: auto; }
 table.score { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12.5px; margin-bottom: 14px; }
 table.score th, table.score td { padding: 7px 10px; border-bottom: 1px solid #eef0f3; text-align: left; vertical-align: top; }
@@ -203,7 +198,6 @@ textarea.code { width: 100%; font-family: ui-monospace, Consolas, monospace; fon
   .results-grid { grid-template-columns: 1fr 320px; }
 }
 
-/* ---------- service-flow features (BHT-style) */
 .foodline { fill: #f6c26b; stroke: #8a5a00; stroke-width: 0.04; }
 .foodline.off-veg { fill: #a8d58a; stroke: #3b6d11; }
 .foodline.off-special { fill: #d7b8ef; stroke: #534ab7; }
@@ -229,7 +223,7 @@ textarea.code { width: 100%; font-family: ui-monospace, Consolas, monospace; fon
 .station { stroke: #6b5a2a; stroke-width: 0.04; }
 .elevator { fill: #cfd8e3; stroke: #3b4652; stroke-width: 0.06; }
 .elevator-door { stroke: #3b4652; stroke-width: 0.05; }
-/* persona editor */
+
 .persona-toolbar { margin: 6px 0 10px; }
 .persona-toolbar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .persona-grid { display: grid; grid-template-columns: 260px 1fr; gap: 14px; margin-bottom: 12px; }
@@ -242,7 +236,6 @@ textarea.code { width: 100%; font-family: ui-monospace, Consolas, monospace; fon
 .pfield.tiny input { width: 72px; }
 .step-row select { max-width: 140px; }
 
-/* ---------------------------------------------------------------- live view */
 .live-wrap { display: flex; flex-direction: column; gap: 8px; }
 .live { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .live-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

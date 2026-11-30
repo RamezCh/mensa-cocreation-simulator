@@ -10,7 +10,7 @@ interface Props {
 }
 
 type Entry = { state: number; x: number; y: number; item: number; extra: number };
-// simulated minutes per real second
+
 const SPEEDS = [
   { v: 1 / 60, label: "Real time", hint: "1 simulated second per second" },
   { v: 1 / 6, label: "10×", hint: "10 simulated seconds per second" },
@@ -27,13 +27,11 @@ const JUMPS = [
   { m: 330, label: "13:30" },
 ];
 
-/** Seat k at a table that currently has `n` seats (matches the chairs drawn on the plan). */
 function seatPos(it: Item, k: number, n: number): [number, number] {
   const spots = chairSpots(it, Math.max(1, n));
   return spots[k % spots.length];
 }
 
-/** Small cluster offsets for a walking / queueing group. */
 function clusterOffset(k: number, size: number): [number, number] {
   if (size <= 1) return [0, 0];
   const a = (2 * Math.PI * k) / size;
@@ -55,7 +53,6 @@ export default function LiveView({ result, layout, personas }: Props) {
   const tRef = useRef(t);
   tRef.current = t;
 
-  // decode frames once: per minute, group -> entry
   const frames = useMemo(() => {
     if (!pb) return [] as Map<number, Entry>[];
     return pb.frames.map((fr) => {
@@ -70,7 +67,6 @@ export default function LiveView({ result, layout, personas }: Props) {
     [result, personas],
   );
 
-  // animation loop (~25 fps state updates)
   useEffect(() => {
     if (!playing || !T) return;
     let raf = 0;
@@ -97,7 +93,7 @@ export default function LiveView({ result, layout, personas }: Props) {
   }, [playing, speed, T]);
 
   const mNow = Math.min(Math.max(0, T - 1), Math.floor(t));
-  // chairs carried between tables up to this minute
+
   const chairExtra = useMemo(() => {
     const ex = new Array<number>(layout.items.length).fill(0);
     for (const [m, item, d] of pb?.chair_moves ?? []) {
@@ -138,7 +134,7 @@ export default function LiveView({ result, layout, personas }: Props) {
     const values = acc.map((row) => row.map((v) => (v > (both ? 0.15 : 0.1) * top ? v : null)));
     const tr = (v: number) => Math.sqrt(Math.min(1, v / top));
     return { x0, y0, cell, nx, ny, values, opacity: 0.7, color: (v: number) => (both ? trafficOverlayRgba(tr(v)) : trafficRgb(tr(v))) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [pb, frames, mNow, heatMode, layout]);
   const noiseLayer = useMemo<HeatLayer | null>(() => {
     const ng = pb?.noise_grid;
@@ -185,8 +181,8 @@ export default function LiveView({ result, layout, personas }: Props) {
     const entP = pb.entrances[ent] ?? pb.entrances[0];
     const extP = pb.exits[ext] ?? pb.exits[0];
     for (let k = 0; k < size; k++) {
-      const p0 = where(gi, a, k, size, entP); // not there yet -> walks in from the entrance
-      const p1 = where(gi, b, k, size, extP); // gone next minute -> walks to the exit
+      const p0 = where(gi, a, k, size, entP);
+      const p1 = where(gi, b, k, size, extP);
       if (!a && f < 0.05) continue;
       dots.push({ k: `${gi}_${k}`, x: p0[0] + (p1[0] - p0[0]) * f, y: p0[1] + (p1[1] - p0[1]) * f, c: color });
     }
