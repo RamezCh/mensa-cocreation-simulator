@@ -236,6 +236,8 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
               <input type="number" step={0.05} min={0.3} max={3} value={p.scoop_speed ?? 1} onChange={(e) => set({ scoop_speed: +e.target.value })} /></Field>
             <Field label="Walking speed (m/s)" hint="Live view movement. 1.3 = normal, 1.0 = strolling / unfamiliar">
               <input type="number" step={0.05} min={0.4} max={2.5} value={p.walk_speed_mps ?? 1.3} onChange={(e) => set({ walk_speed_mps: +e.target.value })} /></Field>
+            <Field label="Brings own lunch (0–1)" hint="Eats food from home: no counter, no cashier, nothing to return on the way out">
+              <input type="number" step={0.01} min={0} max={1} value={p.own_food_prob ?? 0.05} onChange={(e) => set({ own_food_prob: +e.target.value })} /></Field>
             <Field label="Typical card balance (€)" hint="Average money on the Mensa card. Below the price of their food they must top up first">
               <input type="number" step={0.5} min={0} value={p.balance_mean_eur ?? 10} onChange={(e) => set({ balance_mean_eur: +e.target.value })} /></Field>
             <Field label="Has banknotes (0–1)" hint="Top-up machines take notes only, no coins or bank cards. Alone and without notes = leaves">

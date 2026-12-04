@@ -174,7 +174,8 @@ STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0, "topup": 30.0}
 SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
 SIDE_STATION_MIN_PER_PERSON = 0.5
 QUEUE_SPACING_M = 0.6
-QUEUE_ROW_PEOPLE = 8
+QUEUE_ROW_PEOPLE = 30
+SNACK_NOTHING_TO_RETURN = 0.5
 NOISE_GRID_EVERY_MIN = 2
 BREAKFAST_DWELL_FACTOR = 0.6
 KIND_OF = {"food_line": "food", "cashier_lane": "cashier", "dish_return": "return", "station": "station",
@@ -201,6 +202,14 @@ def _server_specs(layout: Layout) -> List[dict]:
             sp = G.lane_point(f, 0.3)
             off = (f.width_m or 1.2) / 2 + 0.5
             side_pos = (sp[0] + math.cos(t) * off, sp[1] + math.sin(t) * off)
+            if f.queue_side_deg is not None:
+                a = math.radians(f.queue_side_deg)
+                lat = (math.cos(a), math.sin(a))
+                o = (f.width_m or 1.2) / 2 + 0.35
+                front = (front[0] + lat[0] * o, front[1] + lat[1] * o)
+                pos = front
+                exit_pos = (ex[0] + lat[0] * o, ex[1] + lat[1] * o)
+                side_pos = (sp[0] + lat[0] * (o + 0.6), sp[1] + lat[1] * (o + 0.6))
         else:
             if f.rotation_deg is not None:
                 t = math.radians(f.rotation_deg)
@@ -209,16 +218,25 @@ def _server_specs(layout: Layout) -> List[dict]:
                 idx, _ = G.nearest_edge(room, f.x, f.y)
                 nrm = tuple(G.inward_normal(room, idx))
             dep = f.depth_m or (0.6 if kind == "tray" else 1.0)
-            ext = dep / 2
-            if f.queue_dir_deg is not None:
-                a = math.radians(f.queue_dir_deg)
-                nrm = (math.cos(a), math.sin(a))
+            side = nrm
+            ext_side, shift = dep / 2, 0.0
+            if f.queue_dir_deg is not None or f.queue_side_deg is not None:
+                dir_deg = f.queue_dir_deg if f.queue_dir_deg is not None else f.queue_side_deg
+                side_deg = f.queue_side_deg if f.queue_side_deg is not None else dir_deg
                 dw, dd = G.WALL_ALIGNED.get(f.type, (0.6, 0.6))
                 w, d = f.width_m or dw, f.depth_m or dd
                 ang = math.radians(f.rotation_deg if f.rotation_deg is not None else G.wall_angle(room, f.x, f.y))
-                ext = abs(w / 2 * math.cos(a - ang)) + abs(d / 2 * math.sin(a - ang))
-            pos = (f.x + nrm[0] * (ext + 0.9), f.y + nrm[1] * (ext + 0.9))
-            front = (f.x + nrm[0] * (ext + 0.4), f.y + nrm[1] * (ext + 0.4))
+
+                def extent(a):
+                    return abs(w / 2 * math.cos(a - ang)) + abs(d / 2 * math.sin(a - ang))
+                a_dir, a_side = math.radians(dir_deg), math.radians(side_deg)
+                nrm = (math.cos(a_dir), math.sin(a_dir))
+                side = (math.cos(a_side), math.sin(a_side))
+                ext_side = extent(a_side)
+                if abs(((dir_deg - side_deg + 180) % 360) - 180) > 1e-6:
+                    shift = max(0.0, extent(a_dir) - 0.3)
+            front = (f.x + side[0] * (ext_side + 0.4) - nrm[0] * shift, f.y + side[1] * (ext_side + 0.4) - nrm[1] * shift)
+            pos = (front[0] + side[0] * 0.5, front[1] + side[1] * 0.5)
             qdir = nrm
         if kind == "station":
             act = STATION_HOURS.get(f.station_kind or "dessert", act)
@@ -235,6 +253,8 @@ def _server_specs(layout: Layout) -> List[dict]:
             "station_kind": (f.station_kind or "dessert") if kind == "station" else None,
             "front": (float(front[0]), float(front[1])), "qdir": (float(qdir[0]), float(qdir[1])),
             "row": int(f.queue_row_people or QUEUE_ROW_PEOPLE),
+            "turn": ((math.cos(math.radians(f.queue_turn_deg)), math.sin(math.radians(f.queue_turn_deg)))
+                     if f.queue_turn_deg is not None else (-qdir[1], qdir[0])),
             "side_pos": side_pos, "exit_pos": exit_pos,
         })
     return out
@@ -261,7 +281,7 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
         walk &= G.points_in_polygon(px + dx, py + dy, room)
     polys = [G.item_polygon(it) for it in layout.items]
     for f in layout.room.features:
-        if f.type in NAV_WALKABLE_FEATURES:
+        if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None):
             continue
         if f.type == "column":
             r = (f.radius_m or 0.3) + c
@@ -501,6 +521,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     waits_meal: List[tuple] = []
     waits_all: List[tuple] = []
     meals_sold = 0
+    own_food = 0
     snacks_sold = 0
     breakfasts_sold = 0
     tel = defaultdict(list) if record_telemetry else None
@@ -537,7 +558,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
               "chair_moves": [],
               "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"],
                            "front": [round(sv["front"][0], 2), round(sv["front"][1], 2)],
-                           "qdir": [round(sv["qdir"][0], 3), round(sv["qdir"][1], 3)], "row": sv["row"]}
+                           "qdir": [round(sv["qdir"][0], 3), round(sv["qdir"][1], 3)], "row": sv["row"],
+                           "turn": [round(sv["turn"][0], 3), round(sv["turn"][1], 3)]}
                           for sv in prep.servers],
               "staff": {},
               "nav": nav_grid(prep.layout),
@@ -836,7 +858,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             g.pos = g.server.spec["exit_pos"]
         if g.topup_n:
             topups.append(g.topup_n)
-        g.has_tray = True
+        g.has_tray = g.purchase in TRAY_PURCHASES or rng.random() >= SNACK_NOTHING_TO_RETURN
         g.paid = True
         g.queue_start = None
         g.server = None
@@ -891,11 +913,10 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         fx, fy = sv.spec["front"]
         dx, dy = sv.spec["qdir"]
         per_row = sv.spec.get("row", QUEUE_ROW_PEOPLE)
-        row, col = divmod(k, per_row)
-        if int(row) % 2:
-            col = per_row - 1 - col
-        x = fx + dx * QUEUE_SPACING_M * col - dy * QUEUE_SPACING_M * int(row)
-        y = fy + dy * QUEUE_SPACING_M * col + dx * QUEUE_SPACING_M * int(row)
+        tx, ty = sv.spec.get("turn", (-dy, dx))
+        a, b = min(k, per_row - 1), max(0.0, k - (per_row - 1))
+        x = fx + (dx * a + tx * b) * QUEUE_SPACING_M
+        y = fy + (dy * a + ty * b) * QUEUE_SPACING_M
         return (min(max(x, bx0), bx1), min(max(y, by0), by1))
 
     def update_positions():
@@ -958,6 +979,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         for g in arrivals.get(t, ()):
             p_arrived[g.pidx] += g.size
             task, _, kind = g.steps[0]
+            if kind in TRAY_PURCHASES and rng.random() < g.persona.own_food_prob:
+                kind = "none"
+                own_food += g.size
             r = begin_purchase(g, t, kind)
             if r == "balk":
                 record_balk(g, t, task, queue=True)
@@ -1238,6 +1262,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "snacks_sold": snacks_sold,
         "breakfasts_sold": breakfasts_sold,
         "chairs_moved": chairs_moved,
+        "own_food": own_food,
         "p_nocash": p_nocash,
         "p_forgot": p_forgot,
         "topup_people": float(sum(topups)),

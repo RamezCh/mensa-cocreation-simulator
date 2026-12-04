@@ -41,9 +41,13 @@ cd tu-mensa-traffic-simulation
 bash start.sh
 ```
 
-Then open **http://127.0.0.1:8000**. The first start creates `backend/.venv`, installs the Python packages, builds the frontend into `frontend/dist`, and starts one server that hosts both the API and the UI. Later starts skip the build. Add `-Rebuild` (PowerShell) or `--rebuild` (bash) after you change frontend code.
+Then open **http://127.0.0.1:8000**. The first start creates `backend/.venv`, installs the Python packages, builds the frontend into `frontend/dist`, and starts one server that hosts both the API and the UI.
 
-Four sample layouts load on first launch: the approximate **BHT Mensa** and **TU Mensa** layouts, plus the two concept layouts (baseline grid vs zoned hub). To compare the concept pair, go to **Design**, press **Run 20 seeds**, switch to the other sample and run again, then open **Compare**.
+**After `git pull`, just run the script again.** It notices on its own when the frontend code or `requirements.txt` changed since your last start and rebuilds / reinstalls only then (`frontend/dist` is not in git, so an old build would otherwise keep showing the old version). `-Rebuild` / `--rebuild` forces a rebuild anyway.
+
+**Still looks different from someone else's copy?** Layouts, personas and cashier profiles you saved in the app live in `backend/storage/` (not in git) and are used instead of the shipped samples with the same name. The script prints a note when that's the case. Start with `-Fresh` (PowerShell) or `--fresh` (bash) to move your saved files into a `backend/storage-backup-<date>` folder and use the shipped versions; nothing is deleted. In the app, **Reset to seed** in the Personas tab does the same for personas only.
+
+Four sample layouts load on first launch: the approximate **BHT Mensa** and **TU Mensa** layouts, plus the two concept layouts (baseline grid vs zoned hub). To compare the concept pair, go to **Design**, press **Run simulation**, switch to the other sample and run again, then open **Compare**.
 
 ### Development mode (hot reload)
 
@@ -83,8 +87,9 @@ The tests cover geometry, collision, daisy-chain power, egress blocking, distanc
 - **The furniture**: tables of every shape (square 6-seaters, round, 2-seaters, long tables), sofas, armchairs, acoustic dividers, phone pods, custom furniture with time-based modes.
 - **Chairs**: every table shows its chairs; bigger groups pull chairs over from nearby tables when no table is big enough.
 - **Staff & speeds**: cashier profiles that differ in speed, drawn per day; self-service food counters where plate size and speed set the pace; personas with their own walking speed.
-- **Card payment**: every visitor has a card balance; two top-up machines (banknotes only) where people queue before buying, or after being sent back from the cashier.
-- **Realistic movement**: people walk along paths around furniture, queue in lines, never overlap, and spread over the hall according to where they like to sit.
+- **Card payment**: every visitor has a card balance; two top-up machines (banknotes only) after the cashiers where people queue before buying, or after being sent back from the cashier.
+- **Not everyone buys or returns something**: people who only study or read leave directly, some bring their own lunch, and half of the snack buyers have nothing to return.
+- **Realistic movement**: people walk along paths around furniture, queue in single straight lines (beside the cashier lanes, along the tray return), never overlap, and spread over the hall according to where they like to sit.
 - **The people**: 10 editable personas (Bachelor, Master, PhD, staff, professor, external, coffee break) with arrival times, group sizes, activities, noise tolerance, food choices and queue patience, saved on the server and as named sets.
 - **Conditions**: sound-absorbing ceiling panels, opening hours (to 14:30 or 18:00), visitor volume.
 - **Live view / replay**: play one simulated day on the floor plan, from real time up to 15 minutes per second, or jump to any time: one dot per person coloured by journey step or persona, a traffic heatmap (last 15 minutes), a live noise map, or both combined, tables coloured by how loud it is, a live headcount per step.

@@ -331,28 +331,36 @@
           "depth_m": 0.8,
           "noise_db": 66.0,
           "service_s_per_person": 4,
-          "queue_dir_deg": 270,
-          "queue_row_people": 2
+          "queue_side_deg": 270,
+          "queue_dir_deg": 180
         },
         {
           "id": "TU1",
           "type": "station",
           "station_kind": "topup",
           "label": "Top-up",
-          "x": 27.1,
-          "y": 0.25,
+          "x": 19.9,
+          "y": 8.3,
+          "rotation_deg": 0,
           "width_m": 0.7,
-          "depth_m": 0.5
+          "depth_m": 0.5,
+          "queue_dir_deg": 90,
+          "queue_row_people": 3,
+          "queue_turn_deg": 180
         },
         {
           "id": "TU2",
           "type": "station",
           "station_kind": "topup",
           "label": "Top-up",
-          "x": 28.0,
-          "y": 0.25,
+          "x": 19.9,
+          "y": 16.9,
+          "rotation_deg": 0,
           "width_m": 0.7,
-          "depth_m": 0.5
+          "depth_m": 0.5,
+          "queue_dir_deg": 270,
+          "queue_row_people": 3,
+          "queue_turn_deg": 180
         },
         {
           "id": "S1",
@@ -557,7 +565,8 @@
           "rotation_deg": 90,
           "side_station": true,
           "service_s_per_person": 20,
-          "queue_capacity": 7
+          "queue_capacity": 7,
+          "queue_side_deg": 270
         },
         {
           "id": "TR1",
@@ -579,7 +588,8 @@
           "rotation_deg": 90,
           "side_station": true,
           "service_s_per_person": 20,
-          "queue_capacity": 7
+          "queue_capacity": 7,
+          "queue_side_deg": 270
         },
         {
           "id": "TR2",
@@ -601,7 +611,8 @@
           "rotation_deg": 90,
           "side_station": false,
           "service_s_per_person": 20,
-          "queue_capacity": 7
+          "queue_capacity": 7,
+          "queue_side_deg": 270
         },
         {
           "id": "TR3",

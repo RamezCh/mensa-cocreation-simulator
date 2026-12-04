@@ -206,6 +206,7 @@ textarea.code { width: 100%; font-family: ui-monospace, Consolas, monospace; fon
 .lane-side { fill: #cfe8c2; }
 .lane-queue { fill: #fbf1d9; }
 .lane-cash { fill: #f0997b; }
+.lane-walk { stroke: #6b7280; stroke-width: 0.05; stroke-dasharray: 0.12 0.18; fill: none; opacity: 0.8; pointer-events: none; }
 .trays { fill: #8b95a1; stroke: #333; stroke-width: 0.03; }
 .stairs { fill: #e9edf2; stroke: #4b545e; stroke-width: 0.05; }
 .stairs.entrance { fill: #dff2e6; }

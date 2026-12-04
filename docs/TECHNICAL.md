@@ -2,7 +2,7 @@
 
 How the simulator is built and how the model works. For a plain-language guide, see [USER_GUIDE.md](USER_GUIDE.md).
 
-**Contents:** 1 Architecture · 2 Simulation model · 3 Service flow · 4 Self-service stations · 5 Elevators & accessibility · 6 Live view (playback) · 7 Personas & persistence · 8 Data schemas & API · 9 Sample layouts & sources · 10 Assumptions & limitations
+**Contents:** 1 Architecture · 1b Simulation approach, libraries and why · 1c How a run works, step by step · 2 Simulation model · 3 Service flow · 4 Self-service stations · 5 Elevators & accessibility · 6 Live view (playback) · 7 Personas & persistence · 8 Data schemas & API · 9 Sample layouts & sources · 10 Assumptions & limitations
 
 ## 1. Architecture
 
@@ -32,7 +32,70 @@ frontend/
 start.ps1 / start.sh           one-command setup + run
 ```
 
-**Why this stack:** the simulation is numerical. Furniture is static during a run, so every source→listener attenuation (distance decay, barriers, walls) is precomputed once per layout and each simulated minute costs a single matrix–vector product. NumPy handles that well, and 20 seeds take about 1 s. FastAPI and Pydantic give typed JSON schemas shared by the editor and the engine. React and SVG work in metres directly (`viewBox` is in metres), so dragging, snapping and heatmap overlays need no canvas library. The only runtime dependencies are React plus the Python scientific stack.
+## 1b. Simulation approach, libraries and why
+
+### What kind of simulation this is
+
+The engine is a **discrete-time, agent-based Monte Carlo simulation** written from scratch in Python:
+
+- **Agents** are visitor *groups* (1–6 people). Each group has its own persona, arrival minute, activity plan, card balance, seat preference and walking speed, and moves through a state machine: `AT_STATION` (tray cart, top-up machine, self-service station, cutlery) → `QUEUE_FOOD` → `QUEUE_CASHIER` → `SEARCHING` (for a seat) → an activity state at the table (`EATING`, `WORKING`, `CO_CREATING`, `CALL`, `SOCIALIZING`) → `RETURNING_DISHES` → `COMPLETED`; or it ends early as `BALKED` (no seat, queue too long, no money) or `LEFT_EARLY_NOISE`.
+- **Time** advances in fixed 1-minute ticks (390 ticks for 08:00–14:30). Every tick: new groups arrive, every service point processes one minute of work, seated groups advance their activity, the sound field is recomputed, stressed groups may leave, and positions are recorded.
+- **Service points** (tray carts, food counters, stations, top-up machines, cashier lanes, the tray return) are **FIFO queues with a work budget**: each tick a server removes 1 minute of service work from the front of its queue. A person's service time is drawn per visit (Normal around the feature's seconds-per-person, scaled by portion size, persona speed or the cashier's speed).
+- **Monte Carlo:** one simulated day is one *replication* ("seed"). A run repeats the day `n_seeds` times (default 20) with different random numbers and reports mean, standard deviation, min/max and a 95 % confidence interval for every KPI.
+
+**Why not a simulation framework?** We looked at the usual options:
+
+| Option | What it is | Why we didn't use it |
+|---|---|---|
+| **SimPy** | discrete-event simulation (processes, resources, an event queue) | Queues would be easy, but the acoustic model needs the *whole room's* state every minute (who is talking where, how loud). With events at arbitrary times we would have to resample the sound field at every event; a fixed minute grid makes noise, stress and the Lombard effect a single vectorised step. Minute resolution is also what the KPIs, heatmaps and replay need. |
+| **Mesa** | agent-based modelling framework (scheduler, grid/continuous space) | Adds a scheduler and space abstractions we don't need. Our agents interact only through shared resources (seats, queues, sound), which plain NumPy arrays and deques handle faster. One Mesa step per agent in Python would make 20 seeds take minutes instead of ~6 s. |
+| **AnyLogic / Vadere / JuPedSim** | commercial or research pedestrian simulators | Heavy installs, no simple JSON API, and the pedestrian physics (social-force models) are far more detail than a 2-day hackathon tool needs. They also don't model noise or seat choice. |
+
+A custom engine of ~1,300 lines keeps everything in one file (`engine.py`), runs in about 0.25 s per simulated day, and depends only on NumPy.
+
+### Libraries and what each one does
+
+**Backend (Python 3.10+)**
+
+| Library | Used for | Why this one |
+|---|---|---|
+| **NumPy** | All numerical work in the engine: the random generators (`np.random.default_rng`, one independent stream per seed and purpose: arrivals/behaviour, cashier rota, entrance choice, seat preferences), per-minute arrays (occupancy, queue lengths, noise per item), the source→listener attenuation matrices and the 1 m traffic and noise grids. | Vectorised arithmetic: the sound level at every table is one matrix–vector product per minute (`E_src @ coef`) instead of a Python double loop. The modern `Generator` API gives reproducible, independent streams. |
+| **SciPy** (`scipy.ndimage`) | Layout validation: `distance_transform_edt` finds where a 1.2 m-wide body fits (fire-egress aisle), `label` finds the aisle network connected to an exit. | A well-tested Euclidean distance transform; writing one by hand is slow and error-prone. Only the validator uses SciPy; the engine itself doesn't. |
+| **Pydantic v2** | `schemas.py`: every layout, persona, staff profile and simulation request is a typed model, validated at the API boundary. Defaults (e.g. `own_food_prob = 0.05`) live there, unknown keys are kept (`extra="allow"`), and old files are migrated (retired `light` features are dropped). | One source of truth for the data format, shared by the API, the engine and the tests; invalid JSON fails with a clear message instead of a crash deep inside the simulation. |
+| **FastAPI** + **uvicorn** | `main.py`: the REST API (layouts, personas, staff, validate, simulate, runs) and serving the built frontend from `frontend/dist`. | Typed endpoints straight from the Pydantic models, automatic docs at `/docs`, and one process for API and UI, so the start script is a single command. |
+| **pyarrow** (optional) | Writes per-minute telemetry as Parquet. | Compact and fast to load in pandas / Polars for later analysis. Without it the runner falls back to `csv.gz` (standard library `csv` + `gzip`). |
+| **pytest** + **httpx** | `tests/test_core.py`: the tests for geometry, validation, acoustics, the service flow order, croissants before 11:00, card top-ups, seat spread, chair borrowing, staff speeds, the heatmap grids, playback and the API. | Standard Python testing; httpx powers FastAPI's `TestClient`. |
+| standard library | `dataclasses` (the `Group` and `Server` agents), `collections.deque` (FIFO queues), `math`, `json`, `uuid`, `pathlib`. | No extra dependencies needed. |
+
+**Frontend (TypeScript)**
+
+| Library | Used for | Why this one |
+|---|---|---|
+| **React 18** | The whole UI: layout editor, live view, results, comparison, persona and staff editors. | Component state fits an editor well (select, drag, undo), and it's widely known. |
+| **TypeScript** | `types.ts` mirrors the Pydantic schemas, so a field renamed in the backend breaks the build instead of silently showing nothing. | Type safety for a data-heavy UI. |
+| **Vite** | Dev server and production build into `frontend/dist`. | Fast builds (~1 s), zero configuration. |
+| **SVG** (no chart or canvas library) | Floor plan, furniture, heatmaps, people, charts. The SVG `viewBox` is in metres, so one unit on screen is one metre in the model. | No coordinate conversions; dragging and snapping are simple arithmetic; crisp at any zoom. |
+| own code: `movement.ts` | A* path finding on the 0.3 m navigation grid, line-of-sight path smoothing, a path cache, standing-spot assignment and a separation step. | A pathfinding library would need its own grid format; our grid comes straight from the backend recording, and the A* with a binary heap is ~150 lines. |
+
+Other runtime dependencies: none. No database: everything is JSON files in `backend/storage/`.
+
+## 1c. How a run works, step by step
+
+1. **Request.** The browser sends `POST /api/simulate` with the layout, the parameters (seeds, closing time, demand, absorption, playback) and the current personas. FastAPI validates it into Pydantic models.
+2. **Preparation (once per layout, `engine.prepare`).**
+   - Seating items, their capacity per mode and minute, and seat positions.
+   - Service points from the room features (`_server_specs`): kind, service time, opening hours, queue front, queue direction, turn and start side.
+   - Acoustics (`acoustics.py`): for every pair of items the attenuation (distance decay with absorption γ, barriers ≥ 1.4 m high, call-pod enclosures, walls of concave rooms) is turned into a linear coefficient matrix; the same for every 1 m grid cell for the noise heatmap.
+   - The navigation grid (0.3 m cells; furniture, counters, columns, stairs, lifts blocked with 0.12 m clearance).
+   - Seat preference scores per item (near exit, quiet back, by the wall, …).
+3. **Replications (`engine.run_seed`, `n_seeds` times with seed = base seed + k).** Groups are generated from the personas (Poisson count, arrival windows, group size, activity plan, balance, preferences), then the minute loop runs as described in section 2 and 3. The first seed also records the live-view playback.
+4. **Aggregation (`runner.py`).** Per seed: KPIs, per-persona outcomes, per-server queues and utilisation, per-item occupancy and noise, traffic and noise grids. Across seeds: mean, sample standard deviation (`ddof=1`), min, max and the 95 % confidence half-width `1.96 · sd / √n`. Time series (queues, sound level, states) are averaged per minute.
+5. **Storage.** The result, the layout snapshot, the persona and staff snapshots go to `backend/storage/runs/<run_id>/`; the playback is stored separately in `playback.json` and merged back when the run is opened, so the run list stays fast.
+6. **Display.** The browser shows the scorecard and charts, and the live view replays the recorded day, interpolating movement between minutes with A* paths.
+
+**Reproducibility:** the same layout, personas and base seed give exactly the same numbers. Independent random streams per purpose (seed, seed + 104729 for the cashier rota, seed + 7919 for entrances, seed + 31337 for seat preferences) mean that, for example, changing the cashier profiles doesn't reshuffle who arrives when.
+
+**Performance:** BHT with ~1,100 visitors: about 0.25 s per simulated day, ~6 s for 20 seeds including aggregation on a laptop; the playback is ~1–1.5 MB of JSON.
 
 ---
 
@@ -114,6 +177,8 @@ The journey of a group that buys a meal:
 6. **Seat search**, then the activity steps (eat / study / talk / call).
 7. **Dish return** (3 s per person by default) on the way out, then the exit.
 
+**Not everyone returns something:** groups that only study, read or work at a laptop never bought anything and walk straight to the exit. Some bring their own lunch: before a meal or breakfast purchase, each group skips buying with the persona's `own_food_prob` (Bachelor/Master lunch 8 %, PhD 10 %, staff 12 %, professors 3 %, externals 2 %, breakfast 10 %); they go straight to a seat and leave without the tray return (KPI `brought_own_food`). Half of the snack buyers (a coffee in a paper cup, a croissant in a bag: `SNACK_NOTHING_TO_RETURN` = 0.5) also leave directly.
+
 **Before 11:00 (breakfast):** food lines are closed by default (`active_min` 11:00–14:30). A meal purchase becomes a **breakfast** if a `bakery` station (croissants & pastries, open 08:00–11:00) is open: tray → bakery → (coffee, more likely than usual) → cashier → cutlery & napkins → seat. Breakfast stays last 60 % of the persona's eating time. Without a bakery, a meal before 11:00 becomes a snack.
 
 **Snacks:** before a `socialize` step a group buys a snack (no tray: extras such as coffee, cake or croissants, then the cashier). Override per step with `purchase: meal | snack | none`.
@@ -157,7 +222,7 @@ The **Traffic (last 15 min)** heatmap is computed in the browser from the frames
 
 Speeds go from real time (1/60 simulated minute per second, clock with seconds) to 15 simulated minutes per second; the timeline, a *Go to* time field and ±1 / ±10 minute steps let you replay any moment.
 
-Queue positions start at the counter front and run along the queue direction at 0.6 m per person, folding into a snake after `queue_row_people` (default 8). The direction is the feature's `queue_dir_deg` if set (0° = +x / right, 90° = +y / down on the plan; the front sits just outside the footprint on that side), otherwise automatic: the inward wall normal, the island's +normal side, or back up a cashier lane. The editor draws the same spots as a dotted line (`util.queueGeom` / `queueSpot` mirror `engine._server_specs` / `qpos`). Group members stand one behind the other along that direction.
+Queues are **single straight lines**, 0.6 m per person. The line starts at the counter front and runs along the queue direction; after `queue_row_people` people (default 30, i.e. effectively never) it turns once by a right angle, or towards `queue_turn_deg` if set, and continues straight: it never doubles back into a second row. The direction is the feature's `queue_dir_deg` if set (0° = +x / right, 90° = +y / down on the plan; the front sits just outside the footprint on that side), otherwise automatic: the inward wall normal, the island's +normal side, or back up a cashier lane. `queue_side_deg` picks the side of the counter where the first person stands; when it differs from the direction, people line up *along* that side of a long counter, starting at its downstream end (the tray return uses this: the line runs along the top of the return counter, starting at the exit end). Cashier lanes with `queue_side_deg` set have people walking **beside** the lane (the lane itself, where trays slide, is then blocked for walking); without it they queue inside the lane. The editor draws the same spots as a dotted line (`util.queueGeom` / `queueSpot` mirror `engine._server_specs` / `qpos`). Group members stand one behind the other along that direction.
 
 **Movement in the browser** (`frontend/src/movement.ts`): every person has a target spot for each minute: their own chair (from the seat bitmask; on sofas and benches along the seat) or a standing spot. Standing spots are snapped to the nearest free walkable cell, and a used cell blocks its four neighbours, so standing people never overlap. Between two minutes each person walks from the old spot to the new one: a straight line if there is a clear line of sight, otherwise an A* path on the `nav` grid (8-neighbour, no corner cutting, smoothed by line of sight, cached). They walk at their persona's speed, start at a staggered moment within the minute, and group members follow each other in single file. Arrivals walk in from their stair landing, departures walk to the exit landing. A light separation step keeps walking people at least 0.38 m apart. A recording is roughly 1–1.5 MB of JSON for a busy day.
 
@@ -261,8 +326,8 @@ The hub's dividers and quiet zone keep most of the morning studiers in when lunc
 |---|---|---|
 | Traced from the floor plan | Hall 36.0 × 25.4 m (rooms D M/101 + D M/102), 6 m column grid, two internal staircases (19 steps, 30 cm treads; used for the scale) | Serving block with island counters and a row of cashier booths, entrance lobby with stairs and lifts (east), dining hall with four round islands in a wave (tables inside, curved bench on one side), long tables between the islands, round tables, table row along the façade, stairs down in the hall |
 | From photos | wooden tables with chairs and with benches, Chesterfield leather sofas, a long white tall table with white bar stools, a grey banquette along the window wall with small tables |
-| From a student's description | no doors: in by the entrance stairs, out by the exit stairs (the kitchen door behind the food counters is outside this room); you arrive at the top of the entrance stairs facing the food counters, with three tray stacks beside the landing; croissants & coffee right under the entrance stairs; lifts on the top wall above the entrance stairs; a tray cart at the start of each cashier lane on its upper side; the long tray & dish return line with Restmüll right before the exit stairs, the queue standing in the gap between them; 6 food counters on the east wall: Menu 1 at two counters, Menu 2 at two counters, Special and Pasta at the two middle counters, which stand further out; 3 cashier lanes with their tray carts between the two staircases (lanes 1–2 with a salad / pasta / fruit stop); yoghurt, cake, crème and water refill before the bottom lane; two cutlery & napkin spots after the cashiers in the middle of the hall; a tall white table for ~20 people in the centre; two card top-up machines; furniture mix (6-seat squares, round, two-seat, sofas, normal chairs) | – |
-| **Estimated** | Which plan staircase is entrance and which exit, the number of lifts (3), the position of the two card top-up machines (top wall next to the lifts), exact counter / lane / station positions, furniture positions and counts, service times | Scale (~30 px/m from the structural grid), the hall's east end (cut off on the plan), which counter serves what, number of cashiers (6), stations, service times |
+| From a student's description | no doors: in by the entrance stairs, out by the exit stairs (the kitchen door behind the food counters is outside this room); you arrive at the top of the entrance stairs facing the food counters, with three tray stacks beside the landing; croissants & coffee right under the entrance stairs; lifts on the top wall above the entrance stairs; a tray cart at the start of each cashier lane on its upper side; the long tray & dish return line with Restmüll right before the exit stairs, the queue standing in the gap between them; 6 food counters on the east wall: Menu 1 at two counters, Menu 2 at two counters, Special and Pasta at the two middle counters, which stand further out; 3 cashier lanes with their tray carts between the two staircases (lanes 1–2 with a salad / pasta / fruit stop); yoghurt, cake, crème and water refill before the bottom lane; two cutlery & napkin spots after the cashiers in the middle of the hall; a tall white table for ~20 people in the centre; two card top-up machines (notes only) after the cashiers, one above and one below the cutlery spots with room for three people in between; the tray return queue is one straight line; furniture mix (6-seat squares, round, two-seat, sofas, normal chairs) | – |
+| **Estimated** | Which plan staircase is entrance and which exit, the number of lifts (3), the exact position of the two card top-up machines (after the cashiers, above and below the cutlery spots), exact counter / lane / station positions, furniture positions and counts, service times | Scale (~30 px/m from the structural grid), the hall's east end (cut off on the plan), which counter serves what, number of cashiers (6), stations, service times |
 
 Both layouts are ordinary layout files: correct anything you know better in the editor and save.
 
@@ -271,7 +336,7 @@ Both layouts are ordinary layout files: correct anything you know better in the 
 ## 10. Assumptions & limitations
 
 - Each group occupies one furniture item and queues as one unit: its service time is the sum over its members. Groups don't join adjacent tables or split up.
-- Walking time between service points isn't modelled, and neither are queues physically blocking aisles. Overflow is reported as a count, not as an obstacle. In the live view people "walk" by interpolating between minute positions; paths may cross furniture.
+- Walking time between service points isn't part of the engine's timing, and queues don't physically block aisles in the engine: overflow is reported as a count. In the live view people walk A* paths around furniture between their minute positions; the traffic heatmap of the Results tab still uses straight segments between minute positions.
 - Sound sources sit at item centres. The barrier test uses 2D footprints only, with no diffraction over the top and no reflections beyond what γ absorbs.
 - The Lombard effect uses the previous minute's level, which avoids an implicit fixed-point solve.
 - Egress is a raster approximation (0.1 m cells): an aisle of exactly 1.2 m may register as 1.1–1.2 m.

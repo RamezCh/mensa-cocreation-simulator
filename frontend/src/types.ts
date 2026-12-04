@@ -29,6 +29,8 @@ export interface Feature {
   staff_id?: string;
   queue_dir_deg?: number | null;
   queue_row_people?: number | null;
+  queue_side_deg?: number | null;
+  queue_turn_deg?: number | null;
   landing_x?: number;
   landing_y?: number;
 }
@@ -217,6 +219,7 @@ export interface Persona {
   portion_size?: number;
   scoop_speed?: number;
   walk_speed_mps?: number;
+  own_food_prob?: number;
   balance_mean_eur?: number;
   has_cash_prob?: number;
   forget_topup_prob?: number;
@@ -245,7 +248,7 @@ export interface Playback {
   item_db: number[][];
   entrances: [number, number][];
   exits: [number, number][];
-  servers: { fid: string; kind: string; station_kind: string | null; label: string; front?: [number, number]; qdir?: [number, number] }[];
+  servers: { fid: string; kind: string; station_kind: string | null; label: string; front?: [number, number]; qdir?: [number, number]; row?: number; turn?: [number, number] }[];
   nav?: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] };
   chair_moves?: [number, number, number][];
   staff?: Record<string, { name: string; time_factor: number; color?: string }>;

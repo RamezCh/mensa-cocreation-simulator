@@ -339,6 +339,14 @@ export default function Floorplan(p: Props) {
             {side && <rect x={-w / 2} y={y0} width={w} height={sideL} className="lane-side" />}
             <rect x={-w / 2} y={y0 + sideL + gap} width={w} height={qL} className="lane-queue" />
             <rect x={-w / 2} y={L / 2 - cashL} width={w} height={cashL} className="lane-cash" />
+            {f.queue_side_deg != null && (() => {
+              const d = ((f.queue_side_deg - rot) * Math.PI) / 180;
+              const o = w / 2 + 0.35;
+              const lx = Math.cos(d) * o, ly = Math.sin(d) * o;
+              return Math.abs(lx) > Math.abs(ly)
+                ? <line x1={lx} y1={y0 + 0.2} x2={lx} y2={L / 2 - 0.4} className="lane-walk" />
+                : null;
+            })()}
             <g transform={`rotate(${-rot})`} pointerEvents="none">
               <text className="flabel" y={L / 2 - cashL / 2 + 0.1} fontSize={0.26}>€</text>
             </g>

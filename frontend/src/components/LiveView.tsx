@@ -184,6 +184,18 @@ export default function LiveView({ result, layout, personas }: Props) {
       }
       const sv = e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
       const q = sv?.qdir ?? [1, 0];
+      if (sv?.front && sv.turn && sv.row) {
+        const [fx, fy] = sv.front, t = sv.turn, bend = 0.6 * (sv.row - 1);
+        const cx = fx + q[0] * bend, cy = fy + q[1] * bend;
+        const along = (e.x - fx) * q[0] + (e.y - fy) * q[1];
+        const s0 = along <= bend + 0.1 ? along : bend + (e.x - cx) * t[0] + (e.y - cy) * t[1];
+        for (let k = 0; k < size; k++) {
+          const s1 = Math.max(0, s0 + 0.6 * (k - (size - 1) / 2));
+          const a1 = Math.min(s1, bend), b1 = Math.max(0, s1 - bend);
+          standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1] });
+        }
+        continue;
+      }
       for (let k = 0; k < size; k++) {
         const off = 0.6 * (k - (size - 1) / 2);
         standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off] });

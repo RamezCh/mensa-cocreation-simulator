@@ -112,11 +112,11 @@ def bht_room():
           for k, x in enumerate([27.7, 28.4, 29.1])],
         {"id": "DR1", "type": "dish_return", "label": "Tray & dish return + Restmüll", "x": 24.2, "y": 20.2,
          "rotation_deg": 0, "width_m": 6.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 4,
-         "queue_dir_deg": 270, "queue_row_people": 2},
-        {"id": "TU1", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 27.1, "y": 0.25,
-         "width_m": 0.7, "depth_m": 0.5},
-        {"id": "TU2", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 28.0, "y": 0.25,
-         "width_m": 0.7, "depth_m": 0.5},
+         "queue_side_deg": 270, "queue_dir_deg": 180},
+        {"id": "TU1", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 19.9, "y": 8.3,
+         "rotation_deg": 0, "width_m": 0.7, "depth_m": 0.5, "queue_dir_deg": 90, "queue_row_people": 3, "queue_turn_deg": 180},
+        {"id": "TU2", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 19.9, "y": 16.9,
+         "rotation_deg": 0, "width_m": 0.7, "depth_m": 0.5, "queue_dir_deg": 270, "queue_row_people": 3, "queue_turn_deg": 180},
         {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 22.5, "y": 8.45,
          "rotation_deg": 0, "width_m": 1.8, "depth_m": 0.5},
         {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 24.6, "y": 8.45,
@@ -144,7 +144,7 @@ def bht_room():
     for i, y in enumerate([10.2, 12.7, 15.2]):
         f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": 24.6, "y": y,
                   "width_m": 1.2, "length_m": 6.4, "rotation_deg": 90, "side_station": i < 2,
-                  "service_s_per_person": 20, "queue_capacity": 7})
+                  "service_s_per_person": 20, "queue_capacity": 7, "queue_side_deg": 270})
         f.append({"id": f"TR{i + 1}", "type": "tray_station", "label": "Tray cart", "x": 27.5, "y": round(y - 0.95, 2),
                   "width_m": 0.5, "depth_m": 0.5})
     for j, (x, y) in enumerate([(0, 3), (0, 9), (0, 13), (0, 22), (8, 25.4), (16, 25.4), (26, 25.4), (8, 0), (14, 0)]):
@@ -205,8 +205,9 @@ def bht_mensa():
         "name": "BHT Mensa (Mensa level, from floor plan)",
         "description": "Hall, columns and staircases traced from the BHT floor plan (36 x 25.4 m). No doors: in by the "
                        "entrance stairs (you arrive facing the food counters, 3 tray stacks beside the landing), out by "
-                       "the exit stairs right after the long tray return line with Restmuell. Lifts and two card top-up "
-                       "machines (notes only) on the top wall. Croissants & coffee under the entrance stairs. Three "
+                       "the exit stairs right after the long tray return line with Restmuell (one straight line in the gap). "
+                       "Lifts on the top wall. Two card top-up machines (notes only) after the cashiers, one above and one "
+                       "below the cutlery spots, with room for three people in between. Croissants & coffee under the entrance stairs. Three "
                        "cashier lanes between the staircases with a tray cart at each start, six food counters on the "
                        "east wall (Menu 1 twice, Menu 2 twice, Special and Pasta in the middle), yoghurt / cake / creme / water refill before the bottom lane, two "
                        "cutlery & napkin spots after the cashiers, a tall white table for ~20 people in the centre. "

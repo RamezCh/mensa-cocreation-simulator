@@ -92,6 +92,27 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
   );
 }
 
+function DirPad({ value, label, autoTitle, onSet }: {
+  value?: number | null; label: string; autoTitle: string; onSet: (v: number | null) => void;
+}) {
+  const b = (deg: number, sym: string, title: string) => (
+    <button className={value === deg ? "on" : ""} title={title} onClick={() => onSet(deg)}>{sym}</button>
+  );
+  return (
+    <div className="dir-pad" role="group" aria-label={label}>
+      <span />
+      {b(270, "↑", "Up")}
+      <span />
+      {b(180, "←", "Left")}
+      <button className={value == null ? "on" : ""} title={autoTitle} onClick={() => onSet(null)} style={{ fontSize: 11 }}>auto</button>
+      {b(0, "→", "Right")}
+      <span />
+      {b(90, "↓", "Down")}
+      <span />
+    </div>
+  );
+}
+
 function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Feature) => void; remove: () => void }) {
   const n = (k: keyof Feature, label: string, step = 0.5) => (
     <Num key={k} label={label} value={(f[k] as number) ?? 0} step={step} onChange={(v) => update({ ...f, [k]: v })} />
@@ -128,29 +149,33 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         <div className="queue-dir">
           <h4>Where people queue</h4>
           <div className="row">
-            <div className="dir-pad" role="group" aria-label="Queue direction">
-              <span />
-              <button className={f.queue_dir_deg === 270 ? "on" : ""} title="Queue upwards" onClick={() => update({ ...f, queue_dir_deg: 270 })}>↑</button>
-              <span />
-              <button className={f.queue_dir_deg === 180 ? "on" : ""} title="Queue to the left" onClick={() => update({ ...f, queue_dir_deg: 180 })}>←</button>
-              <button className={f.queue_dir_deg == null ? "on" : ""} title="Automatic: straight out from the counter" onClick={() => update({ ...f, queue_dir_deg: null })} style={{ fontSize: 11 }}>auto</button>
-              <button className={f.queue_dir_deg === 0 ? "on" : ""} title="Queue to the right" onClick={() => update({ ...f, queue_dir_deg: 0 })}>→</button>
-              <span />
-              <button className={f.queue_dir_deg === 90 ? "on" : ""} title="Queue downwards" onClick={() => update({ ...f, queue_dir_deg: 90 })}>↓</button>
-              <span />
+            <div>
+              <div className="muted small">line runs</div>
+              <DirPad value={f.queue_dir_deg} label="Queue direction" autoTitle="Automatic: straight out from the counter"
+                onSet={(v) => update({ ...f, queue_dir_deg: v })} />
+            </div>
+            <div>
+              <div className="muted small">then turns</div>
+              <DirPad value={f.queue_turn_deg} label="Direction the line continues after the turn"
+                autoTitle="Automatic: a right angle" onSet={(v) => update({ ...f, queue_turn_deg: v })} />
+            </div>
+            <div>
+              <div className="muted small">start side</div>
+              <DirPad value={f.queue_side_deg} label="Side of the counter where the first person stands"
+                autoTitle="Same as the line direction" onSet={(v) => update({ ...f, queue_side_deg: v })} />
             </div>
             <div className="grid2" style={{ flex: 1 }}>
               <label className="num"><span>direction ({dirLabel(f.queue_dir_deg)}; 0° = right, 90° = down)</span>
                 <input type="number" step={15} value={f.queue_dir_deg ?? ""} placeholder="auto"
                   onChange={(e) => update({ ...f, queue_dir_deg: e.target.value === "" ? null : ((+e.target.value % 360) + 360) % 360 })} />
               </label>
-              <label className="num"><span>people per row before the line turns</span>
-                <input type="number" min={1} max={30} step={1} value={f.queue_row_people ?? 8}
+              <label className="num"><span>people before the line turns (stays a single line)</span>
+                <input type="number" min={1} max={30} step={1} value={f.queue_row_people ?? 30}
                   onChange={(e) => update({ ...f, queue_row_people: Math.max(1, Math.round(+e.target.value)) })} />
               </label>
             </div>
           </div>
-          <p className="muted small">The dotted line on the plan shows where people stand; the arrow points to the counter.</p>
+          <p className="muted small">The dotted line on the plan shows where people stand; the arrow points to the counter. Pick a start side different from the line direction to have people stand along one side of a long counter, starting at the far end.</p>
         </div>
       )}
       {f.type === "cashier_lane" && (
@@ -168,6 +193,18 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         <label>Station type
           <select value={f.station_kind ?? "dessert"} onChange={(e) => update({ ...f, station_kind: e.target.value, label: STATION_LABEL[e.target.value] })}>
             {STATION_KINDS.map((k) => <option key={k} value={k}>{STATION_LABEL[k]}</option>)}
+          </select>
+        </label>
+      )}
+      {f.type === "cashier_lane" && (
+        <label>People queue
+          <select value={f.queue_side_deg == null ? "in" : String(Math.round(((f.queue_side_deg % 360) + 360) % 360))}
+            onChange={(e) => update({ ...f, queue_side_deg: e.target.value === "in" ? null : +e.target.value })}>
+            <option value="in">inside the lane</option>
+            <option value="270">beside the lane, above it</option>
+            <option value="90">beside the lane, below it</option>
+            <option value="180">beside the lane, left of it</option>
+            <option value="0">beside the lane, right of it</option>
           </select>
         </label>
       )}

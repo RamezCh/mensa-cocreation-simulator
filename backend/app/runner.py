@@ -69,6 +69,7 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "peak_lunch_throughput_per_h": peak,
         "lunch_covers": float(eat[lo:hi].sum()) if hi > lo else 0.0,
         "chairs_borrowed": float(res["chairs_moved"]),
+        "brought_own_food": float(res["own_food"]),
         "groups_pulling_up_chairs": float(res["borrow_groups"]),
         "mean_room_db": float(op.mean()),
         "mean_lunch_room_db": float(lunch_db.mean()),

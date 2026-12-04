@@ -147,6 +147,7 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "call_hours", label: "Call hours", unit: "h", better: "high", digits: 1 },
   { key: "breakfasts_sold", label: "Croissant breakfasts (before 11:00)", unit: "", better: "high", digits: 0 },
   { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
+  { key: "brought_own_food", label: "Brought own lunch", unit: "people", better: "high", digits: 0 },
   { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
   { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
   { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },
@@ -325,18 +326,38 @@ function insidePoly(poly: [number, number][], px: number, py: number) {
   return c;
 }
 
-export function queueGeom(f: Feature, poly: [number, number][]): { front: [number, number]; dir: [number, number]; row: number } {
+export type QueueGeom = { front: [number, number]; dir: [number, number]; row: number; turn: [number, number] };
+
+function turnOf(f: Feature, dir: [number, number]): [number, number] {
+  if (f.queue_turn_deg == null) return [-dir[1], dir[0]];
+  const a = (f.queue_turn_deg * Math.PI) / 180;
+  return [Math.cos(a), Math.sin(a)];
+}
+
+export function queueGeom(f: Feature, poly: [number, number][]): QueueGeom {
   const x = f.x ?? 0, y = f.y ?? 0;
   const dep = f.depth_m ?? (f.type === "tray_station" ? 0.6 : 1.0);
   let dir: [number, number];
   let ext = dep / 2;
-  if (f.queue_dir_deg != null) {
-    const a = (f.queue_dir_deg * Math.PI) / 180;
-    dir = [Math.cos(a), Math.sin(a)];
+  if (f.queue_dir_deg != null || f.queue_side_deg != null) {
+    const dirDeg = (f.queue_dir_deg ?? f.queue_side_deg) as number;
+    const sideDeg = f.queue_side_deg ?? dirDeg;
     const [dw, dd] = WALL_DIMS[f.type] ?? [0.6, 0.6];
     const w = f.width_m ?? dw, d = f.depth_m ?? dd;
     const ang = f.rotation_deg != null ? (f.rotation_deg * Math.PI) / 180 : edgeInfo(poly, x, y);
-    ext = Math.abs((w / 2) * Math.cos(a - ang)) + Math.abs((d / 2) * Math.sin(a - ang));
+    const extent = (a: number) => Math.abs((w / 2) * Math.cos(a - ang)) + Math.abs((d / 2) * Math.sin(a - ang));
+    const ad = (dirDeg * Math.PI) / 180, as = (sideDeg * Math.PI) / 180;
+    dir = [Math.cos(ad), Math.sin(ad)];
+    const side: [number, number] = [Math.cos(as), Math.sin(as)];
+    const es = extent(as);
+    const diff = Math.abs((((dirDeg - sideDeg + 180) % 360) + 360) % 360 - 180);
+    const shift = diff > 1e-6 ? Math.max(0, extent(ad) - 0.3) : 0;
+    return {
+      front: [x + side[0] * (es + 0.4) - dir[0] * shift, y + side[1] * (es + 0.4) - dir[1] * shift],
+      dir,
+      row: f.queue_row_people ?? 30,
+      turn: turnOf(f, dir),
+    };
   } else if (f.rotation_deg != null) {
     const t = (f.rotation_deg * Math.PI) / 180;
     dir = [-Math.sin(t), Math.cos(t)];
@@ -345,15 +366,13 @@ export function queueGeom(f: Feature, poly: [number, number][]): { front: [numbe
     dir = [-Math.sin(t), Math.cos(t)];
     if (!insidePoly(poly, x + dir[0] * (ext + 0.4), y + dir[1] * (ext + 0.4))) dir = [-dir[0], -dir[1]];
   }
-  return { front: [x + dir[0] * (ext + 0.4), y + dir[1] * (ext + 0.4)], dir, row: f.queue_row_people ?? 8 };
+  return { front: [x + dir[0] * (ext + 0.4), y + dir[1] * (ext + 0.4)], dir, row: f.queue_row_people ?? 30, turn: turnOf(f, dir) };
 }
 
-export function queueSpot(g: { front: [number, number]; dir: [number, number]; row: number }, k: number): [number, number] {
-  const row = Math.floor(k / g.row);
-  let col = k % g.row;
-  if (row % 2) col = g.row - 1 - col;
-  const [fx, fy] = g.front, [dx, dy] = g.dir;
-  return [fx + dx * 0.6 * col - dy * 0.6 * row, fy + dy * 0.6 * col + dx * 0.6 * row];
+export function queueSpot(g: QueueGeom, k: number): [number, number] {
+  const a = Math.min(k, g.row - 1), b = Math.max(0, k - (g.row - 1));
+  const [fx, fy] = g.front, [dx, dy] = g.dir, [tx, ty] = g.turn;
+  return [fx + (dx * a + tx * b) * 0.6, fy + (dy * a + ty * b) * 0.6];
 }
 
 export const dirLabel = (deg?: number | null) => (deg == null ? "auto" : `${Math.round(((deg % 360) + 360) % 360)}°`);

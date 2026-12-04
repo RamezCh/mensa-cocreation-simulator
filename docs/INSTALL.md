@@ -70,13 +70,14 @@ On the **first** start the script:
 
 When you see `Open http://127.0.0.1:8000`, open that address in your browser. Press **Ctrl + C** in the terminal to stop the server.
 
-Later starts take a few seconds, because steps 1–3 are skipped.
+Later starts take a few seconds: steps 1–3 run again only when they are needed. The script remembers a fingerprint of `backend/requirements.txt` and of the frontend code, so after a `git pull` it reinstalls the Python packages or rebuilds the interface automatically when those changed.
 
 **Options**
 
 | Situation | Windows | macOS / Linux |
 |---|---|---|
-| You changed frontend code or pulled a new version | `.\start.ps1 -Rebuild` | `bash start.sh --rebuild` |
+| Force a frontend rebuild (normally automatic) | `.\start.ps1 -Rebuild` | `bash start.sh --rebuild` |
+| Use the shipped sample layouts / personas / cashiers instead of your saved copies (yours are moved to `backend/storage-backup-<date>`, not deleted) | `.\start.ps1 -Fresh` | `bash start.sh --fresh` |
 | Port 8000 is taken | `.\start.ps1 -Port 8080` | `bash start.sh 8080` |
 
 ---
@@ -146,7 +147,9 @@ backend/storage/
 | PowerShell: "running scripts is disabled on this system" | Use the exact command above (`-ExecutionPolicy Bypass`), or run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | "Backend not reachable" banner in the browser | The server isn't running, or it runs on a different port. Start it and use the address printed in the terminal. |
 | `address already in use` / port 8000 busy | Start on another port: `.\start.ps1 -Port 8080` or `bash start.sh 8080`. |
-| The page looks old after an update | Rebuild (`-Rebuild` / `--rebuild`) and hard-refresh the browser (Ctrl + F5). |
+| The page looks old after an update | Start the script again (it rebuilds when the code changed) and hard-refresh the browser (Ctrl + F5). Still old: `-Rebuild` / `--rebuild`. |
+| Your copy looks different from a teammate's on the same commit | Saved layouts, personas and cashier profiles in `backend/storage/` replace the shipped samples with the same name; the script prints a note about this. Start once with `-Fresh` / `--fresh`. Also check `git log -1` shows the same commit on both machines. |
+| `git pull` says "refusing to merge unrelated histories" or shows odd conflicts | The repository history was rewritten once. Keep any local changes elsewhere, then run `git fetch origin` and `git reset --hard origin/main`. |
 | `pip install` fails on **pyarrow** | It is optional. Remove the `pyarrow` line from `backend/requirements.txt`; telemetry is then saved as `.csv.gz` instead of Parquet. |
 | `npm install` is very slow or fails inside OneDrive / Dropbox | Sync tools struggle with `node_modules`. Exclude the folder from syncing, or move the project to a folder like `C:\dev\`. |
 | Behind a university/company proxy | Set `HTTPS_PROXY` (and `npm config set proxy …`) before installing, or install on a network without a proxy. |
@@ -157,5 +160,5 @@ backend/storage/
 
 ## 7. Updating & uninstalling
 
-- **Update:** `git pull` (or download the new ZIP), then start once with `-Rebuild` / `--rebuild`. Your `backend/storage/` data is kept.
+- **Update:** `git pull` (or download the new ZIP), then start the script as usual; it rebuilds what changed. Your `backend/storage/` data is kept.
 - **Uninstall:** delete the project folder. Nothing is installed system-wide apart from Python and Node themselves.

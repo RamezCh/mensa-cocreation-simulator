@@ -56,6 +56,8 @@ class Feature(_Loose):
     role: Optional[Literal["entrance", "exit", "both"]] = None
     station_kind: Optional[str] = None
     queue_dir_deg: Optional[float] = None
+    queue_side_deg: Optional[float] = None
+    queue_turn_deg: Optional[float] = None
     queue_row_people: Optional[int] = Field(None, ge=1, le=30)
     landing_x: Optional[float] = None
     landing_y: Optional[float] = None
@@ -178,6 +180,7 @@ class Persona(_Loose):
     portion_size: float = Field(1.0, gt=0)
     scoop_speed: float = Field(1.0, gt=0)
     walk_speed_mps: float = Field(1.3, gt=0)
+    own_food_prob: float = Field(0.05, ge=0, le=1)
     balance_mean_eur: float = Field(10.0, ge=0)
     has_cash_prob: float = Field(0.9, ge=0, le=1)
     forget_topup_prob: float = Field(0.15, ge=0, le=1)
