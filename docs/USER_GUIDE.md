@@ -24,6 +24,7 @@ The tabs at the top follow the order you work in: **1 · Design layout → 2 · 
 
 Every visitor who buys food follows the same journey. The live view counts people at every step and uses the same colours:
 
+0. *(if their card balance is too low)* **Top up the card** at one of the two top-up machines
 1. **Take a tray** at a tray cart
 2. **Food queue** at a food line (the one with the shortest queue for the dish they want)
 3. *(optional)* **Extras**: salad, dessert, coffee, croissants, or the salad/fruit/yoghurt/cake stop inside a cashier lane
@@ -38,7 +39,13 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Self-service food counters:** people fill their own plates, so how long a counter takes depends on the visitor: how much they put on the plate (*plate size*) and how quickly they scoop (*scooping speed*). Hungry Bachelor students pile it high, staff know exactly what they want, and external guests take their time.
 
-**Cashiers** differ too: some are fast but rude, some slow and polite, most average and polite (see *Cashier staff* in section 9). A fast cashier shortens the queue; a rude one leaves people a bit more irritable, so they tolerate noise slightly less afterwards. A polite one has the opposite effect.
+**Paying with the Mensa card:** every visitor has money on their card. If it is less than the price of what they want (students, staff and guests pay different prices), they first queue at a **top-up machine**. The machines take **banknotes only**: no coins, no bank cards. Someone alone without notes cannot pay and leaves; in a group a friend covers them. Some people forget to check: they find out at the cashier, go to a top-up machine with their full tray and then queue at the cashier again.
+
+**Cashiers** differ only in speed (see *Cashier staff* in section 9): a fast cashier shortens the queue, a trainee makes it grow.
+
+**Where people sit:** each group picks a preference for this visit: near the exit, near the entrance, near the food, a quiet spot at the back, along a wall, the sofas, or just anywhere. Each persona has its own mix (professors prefer quiet corners, external guests stay near the entrance, the coffee crowd likes the sofas), so the whole hall gets used.
+
+**Movement:** in the live view people walk along real paths around tables and counters at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
 
 **Chairs move:** every table shows its chairs. When a bigger group (3+) finds no table that is big enough, it often pulls one or two chairs over from free seats at nearby tables. In the live view those borrowed chairs turn orange and the table they came from has fewer chairs until the group leaves. Benches, sofas and the tall table's stools cannot be carried around (but a bench table can get an extra chair at its end).
 
@@ -67,6 +74,7 @@ Click an empty spot on the plan, then use the buttons:
 | **+ Stairs** (choose *entrance* / *exit*) | a staircase | where people come in and leave; also an escape route |
 | **+ Door** | a level door | escape route and step-free access |
 | **+ Elevator** | a lift | step-free access (the app warns you if a floor only has stairs) |
+| **Card top-up** | top-up machine (notes only) | visitors whose balance is too low top up here first; forgetful ones are sent back from the cashier |
 | **+ Tray station** | tray cart | step 1: everyone with a meal takes a tray at the nearest free cart |
 | **+ Food line** | a serving counter | people queue here for hot food (from 11:00); lines with the same *offering*, such as "main", are interchangeable |
 | **+ Cashier lane** | a lane ending at a till | everyone pays here; can include a salad/fruit/yoghurt/cake stop |
@@ -81,6 +89,8 @@ Click an empty spot on the plan, then use the buttons:
 | **+ Floor zone** | e.g. a round wooden "island" floor | drawing only |
 
 Select any of these to change its size, name, opening times, how fast it serves, or how many people fit in its queue area.
+
+**Where people queue:** every counter, station, tray cart and the dish return shows a dotted line of circles on the plan: that is where people stand in line, and the small arrow points to the counter. Select it and use **Where people queue** in the right panel: the arrows ↑ ← → ↓ turn the line, **auto** sends it straight out from the counter, or type any angle (0° = right, 90° = down, 180° = left, 270° = up). **People per row before the line turns** makes a long line fold sideways into a snake, for example 2 for a short line squeezed between a counter and a staircase. The live view uses exactly these spots.
 
 ### Room settings (right panel)
 - **Layout name / Save / Save as…**: saved layouts stay available after restarting the app.
@@ -191,7 +201,9 @@ Change them or add your own:
    - **When they arrive**: time windows. Several are allowed.
    - **Group size**: how likely they come alone, in pairs, and so on.
    - **What they do**: a sequence such as "eat 25 min, then study 40 min". Steps can be optional ("chance") and say what they buy (a meal, a snack, nothing).
-   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard, their **plate size** and **scooping speed** at the self-service counters.
+   - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard, their **plate size**, their **speed at counters & machines** and their **walking speed**.
+   - **Card & money**: typical card balance, which price they pay (student, staff, guest), how likely they carry banknotes and how often they forget to top up.
+   - **Where they like to sit**: weights for near the exit, near the entrance, near the food, quiet at the back, along a wall, sofas, anywhere.
    - **Food choices**: which counters they prefer and how likely they are to grab extras.
 3. Press **Save personas**.
 
@@ -204,7 +216,7 @@ Change them or add your own:
 
 ### Cashier staff
 
-Below the personas is the **Cashier staff** table. Each row is a type of cashier: a name, a **speed** (× the lane's normal time: 0.75 = fast, 1.3 = slow), a **manner** (polite, neutral, rude) and a **share** (how often this type works a till). Every simulated day each cashier lane gets one of them, drawn by share; the live view lists who is on duty. To always put the same profile on one lane, select the lane on the plan and type the profile id (for example `FAST_RUDE`). Press **Save staff**; **Reset to defaults** brings back the six defaults (fast & rude, fast & polite, average & polite, average & matter-of-fact, slow & polite, trainee).
+Below the personas is the **Cashier staff** table. Each row is a type of cashier: a name, a **speed** (× the lane's normal time: 0.75 = fast, 1.3 = slow) and a **share** (how often this type works a till). Every simulated day each cashier lane gets one of them, drawn by share; the live view lists who is on duty. To always put the same profile on one lane, select the lane on the plan and type the profile id (for example `FAST`). Press **Save staff**; **Reset to defaults** brings back the four defaults (fast, average, slow, trainee).
 
 ---
 
@@ -220,6 +232,6 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 ## 11. Good to know
 
-- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description: there are no doors (you come up the entrance stairs and leave down the exit stairs), you arrive at the top of the entrance stairs facing the food counters, with three tray stacks right beside you and croissants & coffee just under the stairs, lifts on the top wall above the entrance stairs, the three cashier lanes between the two staircases with a tray cart at the start of each lane on its upper side, the long tray & dish return line with Restmüll right before the exit stairs, the food counters to the right on the east wall, yoghurt / cake / crème / water refill before the bottom lane, two cutlery & napkin spots after the cashiers and a tall wooden table for about 20 people in the middle. Exact positions, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
+- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description: there are no doors (you come up the entrance stairs and leave down the exit stairs), you arrive at the top of the entrance stairs facing the food counters, with three tray stacks right beside you and croissants & coffee just under the stairs, lifts on the top wall above the entrance stairs, the three cashier lanes between the two staircases with a tray cart at the start of each lane on its upper side, the long tray & dish return line with Restmüll right before the exit stairs, with the queue standing in the gap between them, the food counters to the right on the east wall, yoghurt / cake / crème / water refill before the bottom lane, two cutlery & napkin spots after the cashiers and a tall wooden table for about 20 people in the middle. Exact positions, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
 - The app simulates **one floor**. Galleries and upper rooms are not included.
 - It is a **model**: use it to compare options ("A is better than B"), not to predict exact minutes.

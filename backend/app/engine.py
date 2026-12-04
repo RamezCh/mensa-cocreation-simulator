@@ -18,7 +18,8 @@ UTILITY_WEIGHTS = {
     "pod": 3.0,
     "noise": 0.15,
     "share": 0.6,
-    "jitter": 0.05,
+    "jitter": 0.3,
+    "pref": 1.6,
 }
 MAX_EXPECTED_EXCESS_DB = 8.0
 LOMBARD_THRESHOLD_DB = 65.0
@@ -30,9 +31,13 @@ BORROW_PROB = 0.8
 MAX_EXTRA_CHAIRS = 2
 BORROW_RADIUS_M = 6.0
 SELF_SCOOP_STATIONS = {"bakery", "salad", "soup", "yoghurt", "fruit", "dessert"}
-FRIENDLINESS_STRESS = {"rude": 3.0, "neutral": 0.0, "polite": -2.0}
-DEFAULT_STAFF = [{"staff_id": "AVG_POLITE", "name": "Average speed, polite", "time_factor": 1.0,
-                  "friendliness": "polite", "weight": 1.0}]
+DEFAULT_STAFF = [{"staff_id": "AVERAGE", "name": "Average speed", "time_factor": 1.0, "weight": 1.0}]
+SELF_SERVICE_SPEED_KINDS = SELF_SCOOP_STATIONS | {"cutlery", "topup"}
+PRICES = {"student": {"meal": 3.2, "breakfast": 2.2, "snack": 1.8},
+          "staff": {"meal": 4.8, "breakfast": 2.8, "snack": 2.2},
+          "guest": {"meal": 6.2, "breakfast": 3.4, "snack": 2.6}}
+SEAT_PREFS = ("anywhere", "near_exit", "near_entrance", "near_food", "quiet_back", "by_the_wall", "lounge")
+LOUNGE_WORDS = ("sofa", "armchair", "lounge", "couch")
 NO_CHAIR_WORDS = ("sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch")
 
 PERIODS = [("morning", 0, 180), ("lunch", 180, 390), ("extended", 390, 600)]
@@ -65,6 +70,7 @@ class PreparedLayout:
     lend_ok: np.ndarray = None
     extend_ok: np.ndarray = None
     near: list = None
+    pref_scores: dict = None
 
 
 def seating_style(it) -> str:
@@ -80,6 +86,43 @@ def seating_style(it) -> str:
     if it.dimensions_m.height >= 1.0:
         return "stools"
     return "chairs"
+
+
+def _seg_dist(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def seat_pref_scores(layout: Layout, pos: np.ndarray, servers: List[dict]) -> Dict[str, np.ndarray]:
+    n = len(pos)
+    if n == 0:
+        return {k: np.zeros(0) for k in SEAT_PREFS}
+    room = np.array(layout.room.vertices_m, dtype=float)
+    diag = float(np.hypot(*(room.max(axis=0) - room.min(axis=0))))
+    D = max(1.0, 0.5 * diag)
+    ent, ext = access_points(layout)
+
+    def near(points):
+        d = np.min([np.hypot(pos[:, 0] - x, pos[:, 1] - y) for x, y in points], axis=0)
+        return 1.0 - np.minimum(1.0, d / D)
+
+    serve = [sv["pos"] for sv in servers if sv["kind"] in ("food", "cashier")] or [tuple(room.mean(axis=0))]
+    sc = np.array(serve, dtype=float).mean(axis=0)
+    far = np.hypot(pos[:, 0] - sc[0], pos[:, 1] - sc[1])
+    wall = np.array([min(_seg_dist(x, y, *room[i], *room[(i + 1) % len(room)]) for i in range(len(room)))
+                     for x, y in pos])
+    lounge = np.array([1.0 if any(w in (it.label or "").lower() for w in LOUNGE_WORDS) else 0.0
+                       for it in layout.items])
+    return {
+        "near_exit": near(ext),
+        "near_entrance": near(ent),
+        "near_food": near(serve),
+        "quiet_back": far / max(1e-9, far.max()),
+        "by_the_wall": 1.0 - np.minimum(1.0, wall / 4.0),
+        "lounge": lounge,
+    }
 
 
 def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
@@ -115,7 +158,7 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
                           [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
-                          lend_ok, extend_ok, near)
+                          lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers))
 
 
 SERVER_DEFAULTS = {
@@ -125,8 +168,9 @@ SERVER_DEFAULTS = {
     "station": (12.0, 4, (180, 390)),
     "tray": (4.0, 4, (0, 600)),
 }
-STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "cake": (0, 600), "cutlery": (0, 600)}
-STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0}
+STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "cake": (0, 600), "cutlery": (0, 600),
+                 "topup": (0, 600)}
+STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0, "topup": 30.0}
 SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
 SIDE_STATION_MIN_PER_PERSON = 0.5
 QUEUE_SPACING_M = 0.6
@@ -165,9 +209,16 @@ def _server_specs(layout: Layout) -> List[dict]:
                 idx, _ = G.nearest_edge(room, f.x, f.y)
                 nrm = tuple(G.inward_normal(room, idx))
             dep = f.depth_m or (0.6 if kind == "tray" else 1.0)
-            off = dep / 2 + 0.9
-            pos = (f.x + nrm[0] * off, f.y + nrm[1] * off)
-            front = (f.x + nrm[0] * (dep / 2 + 0.4), f.y + nrm[1] * (dep / 2 + 0.4))
+            ext = dep / 2
+            if f.queue_dir_deg is not None:
+                a = math.radians(f.queue_dir_deg)
+                nrm = (math.cos(a), math.sin(a))
+                dw, dd = G.WALL_ALIGNED.get(f.type, (0.6, 0.6))
+                w, d = f.width_m or dw, f.depth_m or dd
+                ang = math.radians(f.rotation_deg if f.rotation_deg is not None else G.wall_angle(room, f.x, f.y))
+                ext = abs(w / 2 * math.cos(a - ang)) + abs(d / 2 * math.sin(a - ang))
+            pos = (f.x + nrm[0] * (ext + 0.9), f.y + nrm[1] * (ext + 0.9))
+            front = (f.x + nrm[0] * (ext + 0.4), f.y + nrm[1] * (ext + 0.4))
             qdir = nrm
         if kind == "station":
             act = STATION_HOURS.get(f.station_kind or "dessert", act)
@@ -183,9 +234,56 @@ def _server_specs(layout: Layout) -> List[dict]:
             "label": f.label or f.id,
             "station_kind": (f.station_kind or "dessert") if kind == "station" else None,
             "front": (float(front[0]), float(front[1])), "qdir": (float(qdir[0]), float(qdir[1])),
+            "row": int(f.queue_row_people or QUEUE_ROW_PEOPLE),
             "side_pos": side_pos, "exit_pos": exit_pos,
         })
     return out
+
+
+NAV_CELL_M = 0.3
+NAV_CLEARANCE_M = 0.12
+NAV_WALKABLE_FEATURES = {"cashier_lane", "power_outlet", "zone", "window_wall", "entry_door"}
+
+
+def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
+    room = np.array(layout.room.vertices_m, dtype=float)
+    x0, y0 = room.min(axis=0)
+    x1, y1 = room.max(axis=0)
+    nx, ny = int(math.ceil((x1 - x0) / cell)), int(math.ceil((y1 - y0) / cell))
+    cx = x0 + (np.arange(nx) + 0.5) * cell
+    cy = y0 + (np.arange(ny) + 0.5) * cell
+    X, Y = np.meshgrid(cx, cy)
+    px, py = X.ravel(), Y.ravel()
+    c = NAV_CLEARANCE_M
+    offs = [(0, 0), (c, 0), (-c, 0), (0, c), (0, -c)]
+    walk = G.points_in_polygon(px, py, room)
+    for dx, dy in offs[1:]:
+        walk &= G.points_in_polygon(px + dx, py + dy, room)
+    polys = [G.item_polygon(it) for it in layout.items]
+    for f in layout.room.features:
+        if f.type in NAV_WALKABLE_FEATURES:
+            continue
+        if f.type == "column":
+            r = (f.radius_m or 0.3) + c
+            walk &= np.hypot(px - f.x, py - f.y) > r
+            continue
+        fp = G.feature_footprint(f, room)
+        if fp is not None:
+            polys.append(fp)
+    for poly in polys:
+        x_lo, y_lo = poly.min(axis=0) - c - cell
+        x_hi, y_hi = poly.max(axis=0) + c + cell
+        sel = (px > x_lo) & (px < x_hi) & (py > y_lo) & (py < y_hi) & walk
+        if not sel.any():
+            continue
+        idx = np.nonzero(sel)[0]
+        hit = np.zeros(len(idx), dtype=bool)
+        for dx, dy in offs:
+            hit |= G.points_in_polygon(px[idx] + dx, py[idx] + dy, poly)
+        walk[idx[hit]] = False
+    rows = walk.reshape(ny, nx)
+    return {"x0": float(x0), "y0": float(y0), "cell": cell, "nx": nx, "ny": ny,
+            "walk": ["".join("1" if v else "0" for v in row) for row in rows.tolist()]}
 
 
 def access_points(layout: Layout):
@@ -256,6 +354,14 @@ class Group:
     last_item: int = -1
     pos: tuple = (0.0, 0.0)
     seat0: int = 0
+    seats: int = 0
+    pref: str = "anywhere"
+    anchor: tuple = (0.0, 0.0)
+    topup_n: int = 0
+    topup_first: bool = False
+    topup_forgot: bool = False
+    back_to_cashier: bool = False
+    after: Optional[tuple] = None
     borrowed: list = field(default_factory=list)
     ent: int = 0
     ext: int = 0
@@ -344,11 +450,13 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         sv.staff = by_id.get(pin) if pin else None
         if sv.staff is None:
             sv.staff = pool[int(rng_staff.choice(len(pool), p=sw))]
-    p_rude = np.zeros(nP)
-    p_polite = np.zeros(nP)
+    p_nocash = np.zeros(nP)
+    p_forgot = np.zeros(nP)
+    no_cash_people = 0
 
     occ = np.zeros(n, dtype=int)
     extra = np.zeros(n, dtype=int)
+    seat_mask = [0] * n
     chairs_moved = 0
     borrow_groups = 0
     item_chairs_in = np.zeros(n)
@@ -403,6 +511,20 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         g.ext = int(rng_door.integers(len(exits)))
         g.pos = entrances[g.ent]
         g.pb = gi
+    rng_pref = np.random.default_rng(seed + 31337)
+    seat_items = [j for j, it in enumerate(prep.layout.items) if any(m.seat_capacity > 0 for m in it.modes)]
+    for g in groups:
+        sp = {k: max(0.0, float(v)) for k, v in (g.persona.seat_preferences or {}).items() if k in SEAT_PREFS}
+        if not sp or sum(sp.values()) <= 0:
+            sp = {"anywhere": 1.0}
+        keys = list(sp)
+        w = np.array([sp[k] for k in keys])
+        g.pref = keys[int(rng_pref.choice(len(keys), p=w / w.sum()))]
+        if seat_items:
+            j0 = seat_items[int(rng_pref.integers(len(seat_items)))]
+            g.anchor = (float(fld.item_pos[j0][0]), float(fld.item_pos[j0][1]))
+    room_v = np.array(prep.layout.room.vertices_m, dtype=float)
+    pref_D = max(1.0, 0.5 * float(np.hypot(*(room_v.max(axis=0) - room_v.min(axis=0)))))
     tg = fld.grid
     tgx0, tgy0, tcell, tnx, tny = tg["x0"], tg["y0"], tg["cell"], tg["nx"], tg["ny"]
     traffic = np.zeros((P, tny, tnx))
@@ -410,19 +532,22 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     pb = None
     if record_playback:
         ins = fld.grid["inside"]
-        pb = {"groups": [[g.pidx, g.size, g.ent, g.ext] for g in groups], "frames": [], "item_db": [],
+        pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps))] for g in groups], "frames": [], "item_db": [],
               "entrances": entrances, "exits": exits,
               "chair_moves": [],
-              "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"]}
+              "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"],
+                           "front": [round(sv["front"][0], 2), round(sv["front"][1], 2)],
+                           "qdir": [round(sv["qdir"][0], 3), round(sv["qdir"][1], 3)], "row": sv["row"]}
                           for sv in prep.servers],
               "staff": {},
+              "nav": nav_grid(prep.layout),
               "noise_grid": {"x0": tgx0, "y0": tgy0, "cell": tcell, "nx": tnx, "ny": tny,
                              "inside": ["".join("1" if v else "0" for v in row) for row in ins.tolist()],
                              "every_min": NOISE_GRID_EVERY_MIN, "frames": []}}
 
     if pb is not None:
-        pb["staff"] = {sv.spec["fid"]: {"name": sv.staff.get("name"), "friendliness": sv.staff.get("friendliness"),
-                                         "time_factor": sv.staff.get("time_factor", 1.0), "color": sv.staff.get("color")}
+        pb["staff"] = {sv.spec["fid"]: {"name": sv.staff.get("name"), "time_factor": sv.staff.get("time_factor", 1.0),
+                                         "color": sv.staff.get("color")}
                        for sv in lanes}
 
     def log(t, g, state, item, db, excess, util):
@@ -451,17 +576,26 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             u += W["pod"] * prep.is_pod
         u -= W["noise"] * np.maximum(0.0, field_prev - p.noise_limit_db)
         u -= W["share"] * (occ > 0)
+        if g.pref == "anywhere":
+            d = np.hypot(fld.item_pos[:, 0] - g.anchor[0], fld.item_pos[:, 1] - g.anchor[1])
+            u += W["pref"] * (1.0 - np.minimum(1.0, d / pref_D))
+        elif prep.pref_scores and g.pref in prep.pref_scores:
+            u += W["pref"] * prep.pref_scores[g.pref]
         u += W["jitter"] * rng.random(n)
         return u
 
     def enqueue(s: Server, g: Group, state: str):
         mu = s.spec["service_min"]
         kind = s.spec["kind"]
-        if kind == "food" or (kind == "station" and s.spec["station_kind"] in SELF_SCOOP_STATIONS):
+        sk = s.spec["station_kind"]
+        if kind == "food" or (kind == "station" and sk in SELF_SCOOP_STATIONS):
             mu *= g.persona.portion_size / g.persona.scoop_speed
+        elif kind == "tray" or (kind == "station" and sk in SELF_SERVICE_SPEED_KINDS):
+            mu /= g.persona.scoop_speed
         elif kind == "cashier" and getattr(s, "staff", None):
             mu *= float(s.staff.get("time_factor", 1.0))
-        g.work = float(sum(max(0.05 * mu, rng.normal(mu, 0.25 * mu)) for _ in range(g.size)))
+        people = g.topup_n if (kind == "station" and sk == "topup") else g.size
+        g.work = float(sum(max(0.05 * mu, rng.normal(mu, 0.25 * mu)) for _ in range(max(1, people))))
         g.server = s
         g.state = state
         s.queue.append(g)
@@ -515,12 +649,56 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         tr = min(open_t, key=lambda q: (q.work() + 0.15 * math.hypot(q.spec["front"][0] - tx, q.spec["front"][1] - ty),
                                         rng.random()))
         g.next_server = target
-        enqueue(tr, g, "AT_STATION")
+        start_flow(g, t, tr, "AT_STATION")
         return True
 
     def next_step(g: Group, t: int):
         if not visit_next(g, t, g.plan):
             to_lane(g, t)
+
+    topups = []
+
+    def topup_machine(t: int):
+        open_m = [sv for sv in stations_by_kind.get("topup", []) if sv.is_open(t)]
+        return min(open_m, key=lambda q: (q.work(), rng.random())) if open_m else None
+
+    def check_balance(g: Group, t: int, kind: str) -> bool:
+        nonlocal no_cash_people
+        g.topup_n, g.topup_first, g.topup_forgot = 0, False, False
+        if topup_machine(t) is None:
+            return True
+        p = g.persona
+        price = PRICES.get(p.price_group, PRICES["student"]).get(kind, 3.0)
+        bal = rng.exponential(max(0.01, p.balance_mean_eur), g.size) if p.balance_mean_eur > 0 else np.zeros(g.size)
+        need = int((bal < price).sum())
+        if need == 0:
+            return True
+        no_cash = int(rng.binomial(need, 1.0 - p.has_cash_prob))
+        if no_cash and g.size == 1:
+            no_cash_people += 1
+            p_nocash[g.pidx] += 1
+            return False
+        g.topup_n = need - no_cash if g.size > 1 else need
+        if g.topup_n <= 0:
+            return True
+        if rng.random() < p.forget_topup_prob:
+            g.topup_forgot = True
+        else:
+            g.topup_first = True
+        return True
+
+    def start_flow(g: Group, t: int, server: Optional[Server], state: Optional[str]):
+        if g.topup_first:
+            m_ = topup_machine(t)
+            if m_ is not None:
+                g.topup_first = False
+                g.after = (server, state)
+                enqueue(m_, g, "AT_STATION")
+                return
+        if server is not None:
+            enqueue(server, g, state)
+        else:
+            next_step(g, t)
 
     def begin_purchase(g: Group, t: int, kind: str) -> str:
         if not flow_on or kind == "none":
@@ -543,10 +721,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 if s.work() + lane_wait > patience:
                     s_qbalk[s.idx] += g.size
                     return "balk"
+                if not check_balance(g, t, "meal"):
+                    return "nocash"
                 g.purchase, g.queue_start = "meal", t
                 build_plan(g, "meal")
                 if not take_tray_then(g, t, s):
-                    enqueue(s, g, "QUEUE_FOOD")
+                    start_flow(g, t, s, "QUEUE_FOOD")
                 return "queued"
             bakery_open = any(sv.is_open(t) for sv in stations_by_kind.get("bakery", []))
             kind = "breakfast" if bakery_open else "snack"
@@ -554,13 +734,15 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             best = min(open_l, key=lambda q: q.work())
             s_qbalk[best.idx] += g.size
             return "balk"
+        if not check_balance(g, t, kind):
+            return "nocash"
         g.purchase, g.queue_start = kind, t
         build_plan(g, kind, t)
         if kind == "breakfast":
             bak = [sv for sv in stations_by_kind.get("bakery", []) if sv.is_open(t)]
             if take_tray_then(g, t, min(bak, key=lambda q: q.work()) if bak else None):
                 return "queued"
-        next_step(g, t)
+        start_flow(g, t, None, None)
         return "queued"
 
     def chair_move(t: int, item: int, delta: int):
@@ -568,7 +750,21 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         if pb is not None:
             pb["chair_moves"].append([t, int(item), int(delta)])
 
+    def take_seats(j: int, size: int, cap: int) -> int:
+        bits, got = 0, 0
+        for limit in (cap, 62):
+            for k in range(limit):
+                if got >= size:
+                    break
+                if not ((seat_mask[j] | bits) >> k) & 1:
+                    bits |= 1 << k
+                    got += 1
+        seat_mask[j] |= bits
+        return bits
+
     def leave_seat(g: Group, t: int):
+        seat_mask[g.item] &= ~g.seats
+        g.seats = 0
         occ[g.item] -= g.size
         for k, c in g.borrowed:
             chair_move(t, g.item, -c)
@@ -638,14 +834,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             snacks_sold += g.size
         if g.server is not None and g.server.spec.get("exit_pos"):
             g.pos = g.server.spec["exit_pos"]
-        st = getattr(g.server, "staff", None) if g.server is not None else None
-        if st:
-            mood = st.get("friendliness", "neutral")
-            g.stress = max(-3.0, g.stress + FRIENDLINESS_STRESS.get(mood, 0.0))
-            if mood == "rude":
-                p_rude[g.pidx] += g.size
-            elif mood == "polite":
-                p_polite[g.pidx] += g.size
+        if g.topup_n:
+            topups.append(g.topup_n)
         g.has_tray = True
         g.paid = True
         g.queue_start = None
@@ -700,7 +890,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     def qpos(sv: Server, k: float):
         fx, fy = sv.spec["front"]
         dx, dy = sv.spec["qdir"]
-        per_row = QUEUE_ROW_PEOPLE
+        per_row = sv.spec.get("row", QUEUE_ROW_PEOPLE)
         row, col = divmod(k, per_row)
         if int(row) % 2:
             col = per_row - 1 - col
@@ -749,7 +939,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     def record_frame(t: int, field_db: np.ndarray, E_src: np.ndarray):
         fr = []
         for g in seated:
-            fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, g.seat0]
+            fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, g.seats]
         for g in searching:
             if g.search_start <= t:
                 fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1, 0]
@@ -771,6 +961,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             r = begin_purchase(g, t, kind)
             if r == "balk":
                 record_balk(g, t, task, queue=True)
+            elif r == "nocash":
+                g.state = "BALKED"
+                p_balked[g.pidx] += g.size
+                balk_t[g.pidx, t] += g.size
+                log(t, g, "BALKED", -1, room_db[t - 1] if t else amb_db, 0.0, None)
             elif r == "skip":
                 g.state = "SEARCHING"
                 g.search_start = t
@@ -806,6 +1001,15 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                             next_step(g, t)
                     elif kind == "food":
                         next_step(g, t)
+                    elif kind == "station" and s.spec["station_kind"] == "topup":
+                        nxt, g.after = g.after, None
+                        if g.back_to_cashier:
+                            g.back_to_cashier = False
+                            to_lane(g, t)
+                        elif nxt and nxt[0] is not None:
+                            enqueue(nxt[0], g, nxt[1])
+                        else:
+                            next_step(g, t)
                     elif kind == "station":
                         if g.paid:
                             if not visit_next(g, t, g.post):
@@ -813,7 +1017,14 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                         else:
                             next_step(g, t)
                     elif kind == "cashier":
-                        finish_purchase(g, t)
+                        m_ = topup_machine(t) if g.topup_forgot else None
+                        if m_ is not None:
+                            g.topup_forgot = False
+                            g.back_to_cashier = True
+                            p_forgot[g.pidx] += g.size
+                            enqueue(m_, g, "AT_STATION")
+                        else:
+                            finish_purchase(g, t)
                     else:
                         in_flow.remove(g)
                         g.server = None
@@ -847,7 +1058,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     g.remaining = g.steps[g.step][1]
                     g.last_db = float(field_prev[j])
                     g.seated_ever = True
-                    g.seat0 = int(occ[j])
+                    g.seats = take_seats(j, g.size, int(cap_t[j]))
                     occ[j] += g.size
                     item_groups[j] += 1
                     if g.state == "EATING":
@@ -1027,8 +1238,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "snacks_sold": snacks_sold,
         "breakfasts_sold": breakfasts_sold,
         "chairs_moved": chairs_moved,
-        "p_rude": p_rude,
-        "p_polite": p_polite,
+        "p_nocash": p_nocash,
+        "p_forgot": p_forgot,
+        "topup_people": float(sum(topups)),
         "borrow_groups": borrow_groups,
         "item_chairs_in": item_chairs_in,
         "playback": pb,

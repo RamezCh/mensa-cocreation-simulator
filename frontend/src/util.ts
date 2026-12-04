@@ -1,4 +1,4 @@
-import type { Item, Layout, Mode } from "./types";
+import type { Feature, Item, Layout, Mode } from "./types";
 
 export const TASKS = ["solo_study", "group_work", "eat", "call", "socialize"] as const;
 export const TASK_LABEL: Record<string, string> = {
@@ -147,22 +147,26 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "call_hours", label: "Call hours", unit: "h", better: "high", digits: 1 },
   { key: "breakfasts_sold", label: "Croissant breakfasts (before 11:00)", unit: "", better: "high", digits: 0 },
   { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
+  { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
+  { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
+  { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },
   { key: "lunch_covers", label: "Lunch covers served", unit: "", better: "high", digits: 0 },
   { key: "mean_lunch_room_db", label: "Mean lunch room level", unit: "dB", better: "low", digits: 1 },
   { key: "peak_room_db", label: "Peak room level", unit: "dB", better: "low", digits: 1 },
 ];
 
-export const STATION_KINDS = ["bakery", "cutlery", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"] as const;
+export const STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"] as const;
 export const STATION_LABEL: Record<string, string> = {
-  bakery: "Croissants & pastries (until 11:00)", cutlery: "Cutlery & napkins", yoghurt: "Yoghurt", cake: "Cake", dessert: "Dessert", coffee: "Coffee", fruit: "Fruit",
+  bakery: "Croissants & pastries (until 11:00)", cutlery: "Cutlery & napkins", topup: "Card top-up (notes only)", yoghurt: "Yoghurt", cake: "Cake", dessert: "Dessert", coffee: "Coffee", fruit: "Fruit",
   salad: "Salad", soup: "Soup", water: "Water refill",
 };
 export const STATION_COLOR: Record<string, string> = {
-  bakery: "#e9b872", cutlery: "#d9dde3", yoghurt: "#f4f1fb", cake: "#f6d3b5", dessert: "#f3c6d8", coffee: "#c9a27a", fruit: "#ffd76a",
+  bakery: "#e9b872", cutlery: "#d9dde3", topup: "#9fd3c7", yoghurt: "#f4f1fb", cake: "#f6d3b5", dessert: "#f3c6d8", coffee: "#c9a27a", fruit: "#ffd76a",
   salad: "#bfe3a5", soup: "#f2b66d", water: "#a9d8f5",
 };
 
 export const JOURNEY = [
+  { key: "topup", label: "Topping up the card", color: "#16a085" },
   { key: "tray", label: "Take a tray", color: "#8d99ae" },
   { key: "food", label: "Food queue", color: "#e9a400" },
   { key: "extras", label: "Extras: salad, dessert, coffee, croissants", color: "#c38d2c" },
@@ -188,6 +192,7 @@ export function journeyStep(state: string, server?: { kind: string; station_kind
     case "SOCIALIZING": case "CALL": return "talk";
     case "AT_STATION":
       if (server?.kind === "tray") return "tray";
+      if (server?.station_kind === "topup") return "topup";
       if (server?.station_kind === "cutlery" || server?.station_kind === "water") return "cutlery";
       return "extras";
     default: return "seat";
@@ -281,3 +286,74 @@ export function seatsNow(it: Item, minute: number, extra = 0): number {
   const m = activeMode(it, minute);
   return Math.max(0, (m?.seat_capacity ?? 0) + extra);
 }
+
+export function sitOnSpots(it: Item, n: number): [number, number][] {
+  const { width: w, depth: d } = it.dimensions_m;
+  const horiz = w >= d, L = horiz ? w : d;
+  const t = (it.rotation_deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  const out: [number, number][] = [];
+  for (let i = 0; i < Math.max(1, n); i++) {
+    const u = -L / 2 + (L * (i + 0.5)) / Math.max(1, n);
+    const [x, y] = horiz ? [u, 0] : [0, u];
+    out.push([it.x_m + x * c - y * s, it.y_m + x * s + y * c]);
+  }
+  return out;
+}
+
+export const QUEUE_FEATURES = ["food_line", "station", "tray_station", "dish_return"];
+const WALL_DIMS: Record<string, [number, number]> = { food_line: [4.0, 1.0], dish_return: [3.0, 0.8], station: [1.6, 0.8], food_counter: [3.0, 1.0] };
+
+function edgeInfo(poly: [number, number][], x: number, y: number) {
+  let bi = 0, bd = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L2));
+    const d = Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
+    if (d < bd) { bd = d; bi = i; }
+  }
+  const [x1, y1] = poly[bi], [x2, y2] = poly[(bi + 1) % poly.length];
+  return Math.atan2(y2 - y1, x2 - x1);
+}
+
+function insidePoly(poly: [number, number][], px: number, py: number) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+export function queueGeom(f: Feature, poly: [number, number][]): { front: [number, number]; dir: [number, number]; row: number } {
+  const x = f.x ?? 0, y = f.y ?? 0;
+  const dep = f.depth_m ?? (f.type === "tray_station" ? 0.6 : 1.0);
+  let dir: [number, number];
+  let ext = dep / 2;
+  if (f.queue_dir_deg != null) {
+    const a = (f.queue_dir_deg * Math.PI) / 180;
+    dir = [Math.cos(a), Math.sin(a)];
+    const [dw, dd] = WALL_DIMS[f.type] ?? [0.6, 0.6];
+    const w = f.width_m ?? dw, d = f.depth_m ?? dd;
+    const ang = f.rotation_deg != null ? (f.rotation_deg * Math.PI) / 180 : edgeInfo(poly, x, y);
+    ext = Math.abs((w / 2) * Math.cos(a - ang)) + Math.abs((d / 2) * Math.sin(a - ang));
+  } else if (f.rotation_deg != null) {
+    const t = (f.rotation_deg * Math.PI) / 180;
+    dir = [-Math.sin(t), Math.cos(t)];
+  } else {
+    const t = edgeInfo(poly, x, y);
+    dir = [-Math.sin(t), Math.cos(t)];
+    if (!insidePoly(poly, x + dir[0] * (ext + 0.4), y + dir[1] * (ext + 0.4))) dir = [-dir[0], -dir[1]];
+  }
+  return { front: [x + dir[0] * (ext + 0.4), y + dir[1] * (ext + 0.4)], dir, row: f.queue_row_people ?? 8 };
+}
+
+export function queueSpot(g: { front: [number, number]; dir: [number, number]; row: number }, k: number): [number, number] {
+  const row = Math.floor(k / g.row);
+  let col = k % g.row;
+  if (row % 2) col = g.row - 1 - col;
+  const [fx, fy] = g.front, [dx, dy] = g.dir;
+  return [fx + dx * 0.6 * col - dy * 0.6 * row, fy + dy * 0.6 * col + dx * 0.6 * row];
+}
+
+export const dirLabel = (deg?: number | null) => (deg == null ? "auto" : `${Math.round(((deg % 360) + 360) % 360)}°`);

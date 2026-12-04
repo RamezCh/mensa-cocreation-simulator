@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
-import { activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -501,22 +501,8 @@ export default function Floorplan(p: Props) {
       let qx = f.x,
         qy = f.y;
       if (f.type !== "cashier_lane") {
-        const a = ((f.rotation_deg ?? nearestEdge(poly, f.x, f.y).angle) * Math.PI) / 180;
-        let nx = -Math.sin(a),
-          ny = Math.cos(a);
-        const off = (f.depth_m ?? 1) / 2 + 0.9;
-        const inside = (px: number, py: number) => {
-          let c = false;
-          for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-            const [xi, yi] = poly[i];
-            const [xj, yj] = poly[j];
-            if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) c = !c;
-          }
-          return c;
-        };
-        if (f.rotation_deg == null && !inside(f.x + nx * off, f.y + ny * off)) { nx = -nx; ny = -ny; }
-        qx = f.x + nx * off;
-        qy = f.y + ny * off;
+        const qg = queueGeom(f, poly);
+        [qx, qy] = queueSpot(qg, 1);
       }
       const over = m.peak_queue > m.queue_capacity;
       const r = Math.min(1.6, 0.25 + 0.14 * Math.sqrt(m.peak_queue));
@@ -587,6 +573,25 @@ export default function Floorplan(p: Props) {
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
       {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
+      {p.editable && !showResults && !p.liveDots && (
+        <g className="queue-guides" pointerEvents="none">
+          {room.features.filter((f) => QUEUE_FEATURES.includes(f.type) && f.x != null).map((f) => {
+            const qg = queueGeom(f, poly);
+            const n = Math.min(f.queue_capacity ?? (f.type === "food_line" ? 6 : 4), 12);
+            const sel = p.selection?.kind === "feature" && p.selection.id === f.id;
+            const pts = Array.from({ length: n }, (_, k) => queueSpot(qg, k));
+            const [ax, ay] = pts[Math.min(1, n - 1)];
+            const ang = (Math.atan2(-qg.dir[1], -qg.dir[0]) * 180) / Math.PI;
+            return (
+              <g key={`q${f.id}`} className={`qguide ${sel ? "sel" : ""}`}>
+                <polyline points={pts.map((q) => q.join(",")).join(" ")} />
+                {pts.map(([x, y], k) => <circle key={k} cx={x} cy={y} r={0.17} />)}
+                <path d="M 0.28 0 L -0.12 -0.18 L -0.12 0.18 Z" transform={`translate(${(pts[0][0] + ax) / 2} ${(pts[0][1] + ay) / 2}) rotate(${ang})`} />
+              </g>
+            );
+          })}
+        </g>
+      )}
       <g className="chairs" pointerEvents="none">{chairLayer}</g>
       {p.layout.items.map(renderItem)}
       {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}

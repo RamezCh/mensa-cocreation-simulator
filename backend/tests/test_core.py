@@ -127,7 +127,7 @@ def test_bht_layout_valid_and_flow_runs():
     lay = load("bht_mensa")
     assert validate_layout(lay)["n_errors"] == 0
     prep = prepare(lay, 1.5, 390)
-    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 8 + 6
+    assert prep.flow_enabled and len(prep.servers) == 6 + 3 + 1 + 10 + 6
     r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
     assert r["meals_sold"] > 0 and r["s_served"].sum() > 0
     assert np.isfinite(r["wait_meal_mean"]) and r["wait_meal_mean"] >= 1
@@ -249,15 +249,55 @@ def test_big_groups_pull_up_chairs_and_return_them():
 def test_cashier_staff_speed_and_self_service_portions():
     lay = load("bht_mensa")
     prep = prepare(lay, 1.5, 390)
-    fast = [{"staff_id": "F", "name": "fast", "time_factor": 0.6, "friendliness": "rude", "weight": 1}]
-    slow = [{"staff_id": "S", "name": "slow", "time_factor": 1.6, "friendliness": "polite", "weight": 1}]
+    fast = [{"staff_id": "F", "name": "fast", "time_factor": 0.6, "weight": 1}]
+    slow = [{"staff_id": "S", "name": "slow", "time_factor": 1.6, "weight": 1}]
     wf = np.mean([run_seed(prep, PERSONAS, s, demand_scale=lay.demand_scale, staff=fast)["wait_meal_mean"] for s in range(3)])
     ws = np.mean([run_seed(prep, PERSONAS, s, demand_scale=lay.demand_scale, staff=slow)["wait_meal_mean"] for s in range(3)])
     assert wf < ws
-    rf = run_seed(prep, PERSONAS, 0, demand_scale=lay.demand_scale, staff=fast)
-    assert rf["p_rude"].sum() > 0 and rf["p_polite"].sum() == 0
     big = [p.model_copy(update={"portion_size": 1.6, "scoop_speed": 0.7}) for p in PERSONAS]
     food = [i for i, s in enumerate(prep.servers) if s["kind"] == "food"]
     b0 = run_seed(prep, PERSONAS, 1, demand_scale=lay.demand_scale)["s_busy"][food].sum()
     b1 = run_seed(prep, big, 1, demand_scale=lay.demand_scale)["s_busy"][food].sum()
     assert b1 > b0
+
+
+def test_card_balance_top_up_machines():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 5, demand_scale=lay.demand_scale)
+    kinds = [s.get("station_kind") for s in prep.servers]
+    machines = [i for i, k in enumerate(kinds) if k == "topup"]
+    assert len(machines) == 2
+    assert r["topup_people"] > 0 and r["s_served"][machines].sum() > 0
+    assert r["p_forgot"].sum() > 0
+    rich = [p.model_copy(update={"balance_mean_eur": 500.0}) for p in PERSONAS]
+    r2 = run_seed(prep, rich, 5, demand_scale=lay.demand_scale)
+    assert r2["topup_people"] < 0.05 * r["topup_people"] + 1
+    broke = [p.model_copy(update={"balance_mean_eur": 0.0, "has_cash_prob": 0.0}) for p in PERSONAS]
+    r3 = run_seed(prep, broke, 5, demand_scale=lay.demand_scale)
+    assert r3["p_nocash"].sum() > 0
+
+
+def test_every_person_has_their_own_seat():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 2, demand_scale=lay.demand_scale * 1.2, record_playback=True)
+    for fr in r["playback"]["frames"]:
+        used = {}
+        for k in range(0, len(fr), 6):
+            gi, st, x, y, item, seats = fr[k:k + 6]
+            if item < 0:
+                continue
+            size = r["playback"]["groups"][gi][1]
+            assert bin(seats).count("1") == size
+            assert used.get(item, 0) & seats == 0
+            used[item] = used.get(item, 0) | seats
+
+
+def test_seat_preferences_spread_people_out():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 3, demand_scale=lay.demand_scale * 0.5)
+    ys = np.array([it.y_m for it in lay.items])
+    used = r["item_groups"] > 0
+    assert (ys[used] < 12).sum() > 5 and (ys[used] > 18).sum() > 5

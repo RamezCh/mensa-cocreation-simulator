@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
-import { chairSpots, clockToMin, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
+import { chairSpots, clockToMin, seatingStyle, sitOnSpots, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan from "./Floorplan";
+import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
 
 interface Props {
   result: SimResult;
@@ -27,19 +28,15 @@ const JUMPS = [
   { m: 330, label: "13:30" },
 ];
 
-function seatPos(it: Item, k: number, n: number): [number, number] {
-  const spots = chairSpots(it, Math.max(1, n));
-  return spots[k % spots.length];
+function seatBits(mask: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < 31; k++) if ((mask >>> k) & 1) out.push(k);
+  return out;
 }
 
-function clusterOffset(k: number, size: number): [number, number] {
-  if (size <= 1) return [0, 0];
-  const a = (2 * Math.PI * k) / size;
-  const r = 0.22 + 0.04 * size;
-  return [r * Math.cos(a), r * Math.sin(a)];
-}
-
-const ease = (f: number) => f * f * (3 - 2 * f);
+type Target = { p: Pt; gi: number; k: number };
+type Mover = { key: string; gi: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string };
+const frac = (x: number) => x - Math.floor(x);
 
 export default function LiveView({ result, layout, personas }: Props) {
   const pb = result.playback;
@@ -61,6 +58,11 @@ export default function LiveView({ result, layout, personas }: Props) {
       return m;
     });
   }, [pb]);
+
+  const nav = useMemo(() => (pb?.nav ? makeNav(pb.nav) : null), [pb]);
+  const finder = useMemo(() => (nav ? new PathFinder(nav) : null), [nav]);
+  const targetCache = useRef(new Map<number, Map<string, Target>>());
+  useEffect(() => { targetCache.current = new Map(); }, [pb, layout]);
 
   const personaColor = useMemo(
     () => result.persona_kpis.map((pk, i) => personas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % PERSONA_FALLBACK.length]),
@@ -150,43 +152,97 @@ export default function LiveView({ result, layout, personas }: Props) {
 
   const m0 = Math.min(T - 1, Math.floor(t));
   const m1 = Math.min(T - 1, m0 + 1);
-  const f = ease(t - m0);
   const A = frames[m0];
   const B = frames[m1];
   const items = layout.items;
   const states = pb.states;
 
-  const where = (gi: number, e: Entry | undefined, k: number, size: number, fallback: [number, number]): [number, number] => {
-    if (!e) {
-      const [ox, oy] = clusterOffset(k, size);
-      return [fallback[0] + ox, fallback[1] + oy];
+  const targetsAt = (m: number): Map<string, Target> => {
+    const hit = targetCache.current.get(m);
+    if (hit) return hit;
+    const out = new Map<string, Target>();
+    const F = frames[m];
+    const taken = new Set<number>();
+    const standing: { key: string; gi: number; k: number; p: Pt }[] = [];
+    let ex: number[] | null = null;
+    for (const [gi, e] of F) {
+      const size = pb.groups[gi][1];
+      if (e.item >= 0 && items[e.item]) {
+        if (!ex) {
+          ex = new Array<number>(items.length).fill(0);
+          for (const [mm, it, d] of pb.chair_moves ?? []) { if (mm > m) break; if (it < ex.length) ex[it] += d; }
+        }
+        const bits = seatBits(e.extra);
+        const it = items[e.item];
+        const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
+        const spots = seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
+        for (let k = 0; k < size; k++) {
+          const b = bits[k] ?? k;
+          out.set(`${gi}_${k}`, { p: spots[b % spots.length], gi, k });
+        }
+        continue;
+      }
+      const sv = e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
+      const q = sv?.qdir ?? [1, 0];
+      for (let k = 0; k < size; k++) {
+        const off = 0.6 * (k - (size - 1) / 2);
+        standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off] });
+      }
     }
-    if (e.item >= 0 && items[e.item]) return seatPos(items[e.item], e.extra + k, seatsNow(items[e.item], m0, chairExtra[e.item]));
-    const [ox, oy] = clusterOffset(k, size);
-    return [e.x + ox, e.y + oy];
+    for (const s of standing) {
+      let p = s.p;
+      if (nav) {
+        const c = nearestFree(nav, cellOf(nav, p[0], p[1]), taken);
+        p = cellCenter(nav, c);
+        taken.add(c);
+        taken.add(c + 1); taken.add(c - 1); taken.add(c + nav.nx); taken.add(c - nav.nx);
+      }
+      out.set(s.key, { p, gi: s.gi, k: s.k });
+    }
+    if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
+    targetCache.current.set(m, out);
+    return out;
   };
 
-  const dots: { k: string; x: number; y: number; c: string; r?: number }[] = [];
   const counts: Record<string, number> = {};
-  const ids = new Set<number>([...A.keys(), ...B.keys()]);
-  for (const gi of ids) {
-    const [pidx, size, ent, ext] = pb.groups[gi];
-    const a = A.get(gi);
-    const b = B.get(gi);
-    const cur = a ?? b!;
+  const colorOf = new Map<number, string>();
+  for (const gi of new Set<number>([...A.keys(), ...B.keys()])) {
+    const pidx = pb.groups[gi][0], size = pb.groups[gi][1];
+    const cur = A.get(gi) ?? B.get(gi)!;
     const server = cur.item < 0 && cur.extra > 0 ? pb.servers[cur.extra - 1] : undefined;
     const step = journeyStep(states[cur.state], server);
-    if (a) counts[step] = (counts[step] ?? 0) + size;
-    const color = colorBy === "persona" ? personaColor[pidx] : JOURNEY_COLOR[step];
-    const entP = pb.entrances[ent] ?? pb.entrances[0];
-    const extP = pb.exits[ext] ?? pb.exits[0];
-    for (let k = 0; k < size; k++) {
-      const p0 = where(gi, a, k, size, entP);
-      const p1 = where(gi, b, k, size, extP);
-      if (!a && f < 0.05) continue;
-      dots.push({ k: `${gi}_${k}`, x: p0[0] + (p1[0] - p0[0]) * f, y: p0[1] + (p1[1] - p0[1]) * f, c: color });
-    }
+    if (A.has(gi)) counts[step] = (counts[step] ?? 0) + size;
+    colorOf.set(gi, colorBy === "persona" ? personaColor[pidx] : JOURNEY_COLOR[step]);
   }
+
+  const TA = targetsAt(m0);
+  const TB = targetsAt(m1);
+  const movers: Mover[] = [];
+  for (const key of new Set<string>([...TA.keys(), ...TB.keys()])) {
+    const a = TA.get(key), b = TB.get(key);
+    const gi = (a ?? b)!.gi, k = (a ?? b)!.k;
+    const g = pb.groups[gi];
+    const start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
+    const end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
+    const v = (g[4] ?? 130) / 100;
+    const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
+    const path = moved && finder ? finder.path(start, end) : [start, end];
+    const L = moved ? pathLength(path) : 0;
+    const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
+    const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
+    movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
+  }
+  const tau = (t - m0) * 60;
+  const placed: { k: string; x: number; y: number; c: string; moving: boolean }[] = [];
+  for (const mv of movers) {
+    const d = Math.min(mv.L, Math.max(0, (tau - mv.delay) * mv.v));
+    if (mv.enter && tau < mv.delay) continue;
+    if (mv.leave && d >= mv.L - 1e-6 && mv.L > 0) continue;
+    const [x, y] = mv.L > 0 ? pointAlong(mv.path, d) : mv.path[0];
+    placed.push({ k: mv.key, x, y, c: mv.color, moving: mv.L > 0 && d > 0 && d < mv.L });
+  }
+  if (nav) separate(placed, nav);
+  const dots = placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
   const inside = Object.values(counts).reduce((s, v) => s + v, 0);
   const dbNow = pb.item_db[m0];
   const roomDb = result.timeseries.room_db_mean[m0];
@@ -276,7 +332,6 @@ export default function LiveView({ result, layout, personas }: Props) {
               {Object.entries(pb.staff).map(([fid, st]) => (
                 <li key={fid}>
                   <b>{layout.room.features.find((f) => f.id === fid)?.label ?? fid}:</b> {st.name}
-                  <span className={`tag ${st.friendliness}`}>{st.friendliness}</span>
                   <span className="muted small"> ×{st.time_factor} time</span>
                 </li>
               ))}

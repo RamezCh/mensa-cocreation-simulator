@@ -98,8 +98,9 @@ def _flow_kpis(res: Dict, arrived: float, lo: int, hi: int) -> Dict:
         "meals_sold": float(res["meals_sold"]),
         "snacks_sold": float(res["snacks_sold"]),
         "breakfasts_sold": float(res["breakfasts_sold"]),
-        "served_by_rude_cashier_pct": 100.0 * res["p_rude"].sum() / max(1.0, float(res["meals_sold"] + res["snacks_sold"] + res["breakfasts_sold"])),
-        "served_by_polite_cashier_pct": 100.0 * res["p_polite"].sum() / max(1.0, float(res["meals_sold"] + res["snacks_sold"] + res["breakfasts_sold"])),
+        "card_topups": float(res["topup_people"]),
+        "turned_away_no_cash": float(res["p_nocash"].sum()),
+        "sent_back_to_top_up": float(res["p_forgot"].sum()),
     }
 
 

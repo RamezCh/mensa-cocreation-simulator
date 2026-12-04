@@ -27,6 +27,8 @@ export interface Feature {
   role?: "entrance" | "exit" | "both";
   station_kind?: string;
   staff_id?: string;
+  queue_dir_deg?: number | null;
+  queue_row_people?: number | null;
   landing_x?: number;
   landing_y?: number;
 }
@@ -214,6 +216,12 @@ export interface Persona {
   category?: string;
   portion_size?: number;
   scoop_speed?: number;
+  walk_speed_mps?: number;
+  balance_mean_eur?: number;
+  has_cash_prob?: number;
+  forget_topup_prob?: number;
+  price_group?: "student" | "staff" | "guest";
+  seat_preferences?: Record<string, number>;
   stress_recovery_per_min?: number;
   activity_variants?: { weight: number; sequence: ActivityStep[] }[];
   noise_limit_db: number;
@@ -232,14 +240,15 @@ export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffi
 export interface Playback {
   seed: number;
   states: string[];
-  groups: [number, number, number, number][];
+  groups: [number, number, number, number, number?][];
   frames: number[][];
   item_db: number[][];
   entrances: [number, number][];
   exits: [number, number][];
-  servers: { fid: string; kind: string; station_kind: string | null; label: string }[];
+  servers: { fid: string; kind: string; station_kind: string | null; label: string; front?: [number, number]; qdir?: [number, number] }[];
+  nav?: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] };
   chair_moves?: [number, number, number][];
-  staff?: Record<string, { name: string; friendliness: string; time_factor: number; color?: string }>;
+  staff?: Record<string, { name: string; time_factor: number; color?: string }>;
   noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
 }
 
@@ -260,7 +269,6 @@ export interface StaffProfile {
   name: string;
   role?: "cashier";
   time_factor: number;
-  friendliness: "rude" | "neutral" | "polite";
   weight: number;
   color?: string;
 }

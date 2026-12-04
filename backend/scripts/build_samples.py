@@ -109,9 +109,14 @@ def bht_room():
         {"id": "EL2", "type": "elevator", "label": "Lift 2", "x": 24.2, "y": 0.8, "width_m": 1.3, "depth_m": 1.5},
         {"id": "EL3", "type": "elevator", "label": "Lift 3", "x": 25.6, "y": 0.8, "width_m": 1.3, "depth_m": 1.5},
         *[{"id": f"TS{k + 1}", "type": "tray_station", "label": "Tray stack", "x": x, "y": 4.95, "width_m": 0.5, "depth_m": 0.5}
-          for k, x in enumerate([25.9, 26.6, 27.3])],
-        {"id": "DR1", "type": "dish_return", "label": "Tray & dish return + Restmüll", "x": 24.2, "y": 19.5,
-         "rotation_deg": 0, "width_m": 6.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 4},
+          for k, x in enumerate([27.7, 28.4, 29.1])],
+        {"id": "DR1", "type": "dish_return", "label": "Tray & dish return + Restmüll", "x": 24.2, "y": 20.2,
+         "rotation_deg": 0, "width_m": 6.0, "depth_m": 0.8, "noise_db": 66.0, "service_s_per_person": 4,
+         "queue_dir_deg": 270, "queue_row_people": 2},
+        {"id": "TU1", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 27.1, "y": 0.25,
+         "width_m": 0.7, "depth_m": 0.5},
+        {"id": "TU2", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 28.0, "y": 0.25,
+         "width_m": 0.7, "depth_m": 0.5},
         {"id": "S1", "type": "station", "station_kind": "bakery", "label": "Croissants & pastries", "x": 22.5, "y": 8.45,
          "rotation_deg": 0, "width_m": 1.8, "depth_m": 0.5},
         {"id": "S2", "type": "station", "station_kind": "coffee", "label": "Coffee", "x": 24.6, "y": 8.45,
@@ -125,16 +130,17 @@ def bht_room():
         {"id": "S6", "type": "station", "station_kind": "water", "label": "Water refill", "x": 33.75, "y": 17.2,
          "rotation_deg": 0, "width_m": 1.0, "depth_m": 0.5},
         {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 11.2,
-         "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
+         "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6, "queue_dir_deg": 0},
         {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 14.0,
-         "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6},
+         "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6, "queue_dir_deg": 0},
     ]
-    offers = [("main", "Line 1"), ("main", "Line 2"), ("main", "Line 3"), ("main", "Line 4"),
-              ("veg", "Line 5 (vegan)"), ("special", "Line 6 (special)")]
-    for i, (off, lab) in enumerate(offers):
+    offers = [("main", "Menu 1", 35.5), ("main", "Menu 1", 35.5), ("special", "Special", 34.9),
+              ("pasta", "Pasta", 34.9), ("veg", "Menu 2 veg", 35.5), ("veg", "Menu 2 veg", 35.5)]
+    for i, (off, lab, x) in enumerate(offers):
         f.append({"id": f"L{i + 1}", "type": "food_line", "label": lab, "offering": off,
-                  "x": 35.5, "y": round(1.4 + 2.1 * i, 2), "width_m": 2.0, "depth_m": 1.0, "noise_db": 60.0,
-                  "service_s_per_person": 21, "queue_capacity": 6, "active_min": [180, 390]})
+                  "x": x, "y": round(3.6 + 2.1 * i, 2), "width_m": 2.0, "depth_m": 1.0, "noise_db": 60.0,
+                  "service_s_per_person": 24 if off in ("special", "pasta") else 21, "queue_capacity": 6,
+                  "active_min": [180, 390]})
     for i, y in enumerate([10.2, 12.7, 15.2]):
         f.append({"id": f"K{i + 1}", "type": "cashier_lane", "label": f"Cashier {i + 1}", "x": 24.6, "y": y,
                   "width_m": 1.2, "length_m": 6.4, "rotation_deg": 90, "side_station": i < 2,
@@ -180,7 +186,6 @@ def bht_mensa():
             b.add("square_table_6", x, y, color=WOOD)
     for x in (7.7, 10.7, 13.7, 16.7):
         b.add(BENCH_TABLE, x, 5.3)
-    b.add("square_table_6", 28.4, 2.2, color=WOOD)
     for y in (12.0, 14.6):
         for x in (1.9, 4.3, 8.0):
             b.add("round_table_4", x, y, color=WOOD)
@@ -190,7 +195,7 @@ def bht_mensa():
             b.add("standard_table", x, y, label="Wooden table (chairs)", color=WOOD)
     b.add(BANQUETTE, 9.95, 24.95)
     for x in [1.0 + 1.5 * k for k in range(13)]:
-        b.add("two_seat_table", x, 23.95, has_power=True, daisy_chain=True, label="Table at the banquette", color=WOOD,
+        b.add("two_seat_table", x, 23.95, has_power=True, daisy_chain=True, label="Small wall table", seating="chairs", color=WOOD,
               modes=[mode("all_day", 0, 600, 3, ["solo_study", "eat", "call", "socialize"])])
     for x, y in [(22.4, 23.6), (25.6, 23.6), (29.0, 23.6), (32.2, 23.6), (30.0, 20.4), (33.2, 20.4)]:
         b.add("square_table_6", x, y, color=WOOD)
@@ -199,12 +204,14 @@ def bht_mensa():
         "layout_id": "bht_mensa",
         "name": "BHT Mensa (Mensa level, from floor plan)",
         "description": "Hall, columns and staircases traced from the BHT floor plan (36 x 25.4 m). No doors: in by the "
-                       "entrance stairs (you arrive facing the food counters, 3 tray stacks beside the landing), out by the exit stairs right after the long tray "
-                       "return line with Restmuell. Lifts on the top wall. Three cashier lanes with a tray cart at each start between the staircases, six food counters on the east wall (4 "
-                       "identical), yoghurt / cake / creme / water refill before the bottom lane, two cutlery & napkin "
-                       "spots after the cashiers, a tall wooden table for ~20 people in the centre, croissant & coffee "
-                       "counter. Seating mix: 6-seat squares, round tables, "
-                       "two-seat tables, sofas, normal tables. Counter and furniture positions are estimates.",
+                       "entrance stairs (you arrive facing the food counters, 3 tray stacks beside the landing), out by "
+                       "the exit stairs right after the long tray return line with Restmuell. Lifts and two card top-up "
+                       "machines (notes only) on the top wall. Croissants & coffee under the entrance stairs. Three "
+                       "cashier lanes between the staircases with a tray cart at each start, six food counters on the "
+                       "east wall (Menu 1 twice, Menu 2 twice, Special and Pasta in the middle), yoghurt / cake / creme / water refill before the bottom lane, two "
+                       "cutlery & napkin spots after the cashiers, a tall white table for ~20 people in the centre. "
+                       "Seating: wooden tables with chairs or benches, 6-seat squares, round tables, Chesterfield sofas, "
+                       "a wall banquette. Counter and furniture positions are estimates.",
         "demand_scale": 3.6,
         "room": bht_room(),
         "items": b.items,
@@ -239,6 +246,10 @@ def tu_room():
         {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 21.8, "y": 12.8,
          "rotation_deg": 0, "width_m": 1.4, "depth_m": 0.6},
         {"id": "TR1", "type": "tray_station", "label": "Trays", "x": 31.6, "y": 6.0},
+        {"id": "TU1", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 38.25, "y": 9.0,
+         "width_m": 0.7, "depth_m": 0.5},
+        {"id": "TU2", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 38.25, "y": 10.0,
+         "width_m": 0.7, "depth_m": 0.5},
     ]
     lines = [("L1", "Essen 1", "main", 12.0, 90), ("L2", "Essen 2", "main", 15.6, 90),
              ("L3", "Essen 3", "main", 17.6, -90), ("L4", "Aktionsstand", "special", 21.7, 90),

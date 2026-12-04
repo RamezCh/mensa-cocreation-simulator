@@ -29,7 +29,7 @@ FEATURE_TYPES = Literal[
     "station",
     "elevator",
 ]
-STATION_KINDS = ["bakery", "cutlery", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"]
+STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"]
 
 
 class Feature(_Loose):
@@ -55,6 +55,8 @@ class Feature(_Loose):
     side_station: Optional[bool] = None
     role: Optional[Literal["entrance", "exit", "both"]] = None
     station_kind: Optional[str] = None
+    queue_dir_deg: Optional[float] = None
+    queue_row_people: Optional[int] = Field(None, ge=1, le=30)
     landing_x: Optional[float] = None
     landing_y: Optional[float] = None
     staff_id: Optional[str] = None
@@ -175,6 +177,14 @@ class Persona(_Loose):
         "salad": 0.2, "soup": 0.15, "water": 0.3})
     portion_size: float = Field(1.0, gt=0)
     scoop_speed: float = Field(1.0, gt=0)
+    walk_speed_mps: float = Field(1.3, gt=0)
+    balance_mean_eur: float = Field(10.0, ge=0)
+    has_cash_prob: float = Field(0.9, ge=0, le=1)
+    forget_topup_prob: float = Field(0.15, ge=0, le=1)
+    price_group: Literal["student", "staff", "guest"] = "student"
+    seat_preferences: Dict[str, float] = Field(default_factory=lambda: {
+        "anywhere": 0.3, "near_exit": 0.1, "near_entrance": 0.1, "near_food": 0.1,
+        "quiet_back": 0.15, "by_the_wall": 0.15, "lounge": 0.1})
     category: Optional[str] = None
     color: Optional[str] = None
 
@@ -184,7 +194,6 @@ class StaffProfile(_Loose):
     name: str
     role: Literal["cashier"] = "cashier"
     time_factor: float = Field(1.0, gt=0)
-    friendliness: Literal["rude", "neutral", "polite"] = "polite"
     weight: float = Field(1.0, ge=0)
     color: Optional[str] = None
 

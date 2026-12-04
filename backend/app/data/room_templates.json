@@ -297,7 +297,7 @@
           "id": "TS1",
           "type": "tray_station",
           "label": "Tray stack",
-          "x": 25.9,
+          "x": 27.7,
           "y": 4.95,
           "width_m": 0.5,
           "depth_m": 0.5
@@ -306,7 +306,7 @@
           "id": "TS2",
           "type": "tray_station",
           "label": "Tray stack",
-          "x": 26.6,
+          "x": 28.4,
           "y": 4.95,
           "width_m": 0.5,
           "depth_m": 0.5
@@ -315,7 +315,7 @@
           "id": "TS3",
           "type": "tray_station",
           "label": "Tray stack",
-          "x": 27.3,
+          "x": 29.1,
           "y": 4.95,
           "width_m": 0.5,
           "depth_m": 0.5
@@ -325,12 +325,34 @@
           "type": "dish_return",
           "label": "Tray & dish return + Restm\u00fcll",
           "x": 24.2,
-          "y": 19.5,
+          "y": 20.2,
           "rotation_deg": 0,
           "width_m": 6.0,
           "depth_m": 0.8,
           "noise_db": 66.0,
-          "service_s_per_person": 4
+          "service_s_per_person": 4,
+          "queue_dir_deg": 270,
+          "queue_row_people": 2
+        },
+        {
+          "id": "TU1",
+          "type": "station",
+          "station_kind": "topup",
+          "label": "Top-up",
+          "x": 27.1,
+          "y": 0.25,
+          "width_m": 0.7,
+          "depth_m": 0.5
+        },
+        {
+          "id": "TU2",
+          "type": "station",
+          "station_kind": "topup",
+          "label": "Top-up",
+          "x": 28.0,
+          "y": 0.25,
+          "width_m": 0.7,
+          "depth_m": 0.5
         },
         {
           "id": "S1",
@@ -407,7 +429,8 @@
           "y": 11.2,
           "rotation_deg": 90,
           "width_m": 1.2,
-          "depth_m": 0.6
+          "depth_m": 0.6,
+          "queue_dir_deg": 0
         },
         {
           "id": "CU2",
@@ -418,15 +441,16 @@
           "y": 14.0,
           "rotation_deg": 90,
           "width_m": 1.2,
-          "depth_m": 0.6
+          "depth_m": 0.6,
+          "queue_dir_deg": 0
         },
         {
           "id": "L1",
           "type": "food_line",
-          "label": "Line 1",
+          "label": "Menu 1",
           "offering": "main",
           "x": 35.5,
-          "y": 1.4,
+          "y": 3.6,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
@@ -440,10 +464,10 @@
         {
           "id": "L2",
           "type": "food_line",
-          "label": "Line 2",
+          "label": "Menu 1",
           "offering": "main",
           "x": 35.5,
-          "y": 3.5,
+          "y": 5.7,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
@@ -457,14 +481,14 @@
         {
           "id": "L3",
           "type": "food_line",
-          "label": "Line 3",
-          "offering": "main",
-          "x": 35.5,
-          "y": 5.6,
+          "label": "Special",
+          "offering": "special",
+          "x": 34.9,
+          "y": 7.8,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
-          "service_s_per_person": 21,
+          "service_s_per_person": 24,
           "queue_capacity": 6,
           "active_min": [
             180,
@@ -474,14 +498,14 @@
         {
           "id": "L4",
           "type": "food_line",
-          "label": "Line 4",
-          "offering": "main",
-          "x": 35.5,
-          "y": 7.7,
+          "label": "Pasta",
+          "offering": "pasta",
+          "x": 34.9,
+          "y": 9.9,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
-          "service_s_per_person": 21,
+          "service_s_per_person": 24,
           "queue_capacity": 6,
           "active_min": [
             180,
@@ -491,10 +515,10 @@
         {
           "id": "L5",
           "type": "food_line",
-          "label": "Line 5 (vegan)",
+          "label": "Menu 2 veg",
           "offering": "veg",
           "x": 35.5,
-          "y": 9.8,
+          "y": 12.0,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
@@ -508,10 +532,10 @@
         {
           "id": "L6",
           "type": "food_line",
-          "label": "Line 6 (special)",
-          "offering": "special",
+          "label": "Menu 2 veg",
+          "offering": "veg",
           "x": 35.5,
-          "y": 11.9,
+          "y": 14.1,
           "width_m": 2.0,
           "depth_m": 1.0,
           "noise_db": 60.0,
@@ -913,6 +937,26 @@
           "label": "Trays",
           "x": 31.6,
           "y": 6.0
+        },
+        {
+          "id": "TU1",
+          "type": "station",
+          "station_kind": "topup",
+          "label": "Top-up",
+          "x": 38.25,
+          "y": 9.0,
+          "width_m": 0.7,
+          "depth_m": 0.5
+        },
+        {
+          "id": "TU2",
+          "type": "station",
+          "station_kind": "topup",
+          "label": "Top-up",
+          "x": 38.25,
+          "y": 10.0,
+          "width_m": 0.7,
+          "depth_m": 0.5
         },
         {
           "id": "L1",

@@ -27,6 +27,7 @@ const NEW_PERSONA: Persona = {
   category: "Bachelor student",
   side_station_prob: 0.4,
   menu_weights: { main: 0.6, veg: 0.15, special: 0.1, pasta: 0.15 },
+  seat_preferences: { anywhere: 0.3, near_exit: 0.1, near_entrance: 0.1, near_food: 0.1, quiet_back: 0.15, by_the_wall: 0.15, lounge: 0.1 },
   station_probs: { bakery: 0.2, dessert: 0.25, yoghurt: 0.15, cake: 0.1, fruit: 0.15, coffee: 0.15, salad: 0.2, soup: 0.15, water: 0.3 },
 };
 
@@ -38,6 +39,11 @@ function Field({ label, children, hint }: { label: string; children: React.React
     </label>
   );
 }
+
+const SEAT_PREFS: [string, string][] = [
+  ["anywhere", "anywhere"], ["near_exit", "near the exit"], ["near_entrance", "near the entrance"], ["near_food", "near the food"],
+  ["quiet_back", "quiet, at the back"], ["by_the_wall", "along a wall"], ["lounge", "sofas / lounge"],
+];
 
 export default function PersonaEditor({ personas, onSave, onReset }: Props) {
   const [draft, setDraft] = useState<Persona[]>(personas);
@@ -226,8 +232,20 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
             <Field label="Seat search patience (min)"><input type="number" min={0} value={p.balk_patience_min} onChange={(e) => set({ balk_patience_min: +e.target.value })} /></Field>
             <Field label="Plate size (× normal)" hint="Self-service counters: 1.3 = piles it high (takes longer), 0.8 = small portion">
               <input type="number" step={0.05} min={0.3} max={3} value={p.portion_size ?? 1} onChange={(e) => set({ portion_size: +e.target.value })} /></Field>
-            <Field label="Scooping speed (× normal)" hint="1.2 = quick and decisive, 0.8 = slow or undecided">
+            <Field label="Speed at counters & machines (× normal)" hint="Scooping, trays, cutlery, card top-up. 1.2 = quick and decisive, 0.8 = slow or undecided">
               <input type="number" step={0.05} min={0.3} max={3} value={p.scoop_speed ?? 1} onChange={(e) => set({ scoop_speed: +e.target.value })} /></Field>
+            <Field label="Walking speed (m/s)" hint="Live view movement. 1.3 = normal, 1.0 = strolling / unfamiliar">
+              <input type="number" step={0.05} min={0.4} max={2.5} value={p.walk_speed_mps ?? 1.3} onChange={(e) => set({ walk_speed_mps: +e.target.value })} /></Field>
+            <Field label="Typical card balance (€)" hint="Average money on the Mensa card. Below the price of their food they must top up first">
+              <input type="number" step={0.5} min={0} value={p.balance_mean_eur ?? 10} onChange={(e) => set({ balance_mean_eur: +e.target.value })} /></Field>
+            <Field label="Has banknotes (0–1)" hint="Top-up machines take notes only, no coins or bank cards. Alone and without notes = leaves">
+              <input type="number" step={0.05} min={0} max={1} value={p.has_cash_prob ?? 0.9} onChange={(e) => set({ has_cash_prob: +e.target.value })} /></Field>
+            <Field label="Forgets to top up (0–1)" hint="Notices only at the cashier, tops up and queues at the cashier again">
+              <input type="number" step={0.05} min={0} max={1} value={p.forget_topup_prob ?? 0.15} onChange={(e) => set({ forget_topup_prob: +e.target.value })} /></Field>
+            <Field label="Pays the price for">
+              <select value={p.price_group ?? "student"} onChange={(e) => set({ price_group: e.target.value as Persona["price_group"] })}>
+                <option value="student">students</option><option value="staff">staff</option><option value="guest">guests</option>
+              </select></Field>
             <Field label="Max queue wait (min)"><input type="number" min={1} value={p.queue_patience_min ?? 15} onChange={(e) => set({ queue_patience_min: +e.target.value })} /></Field>
             <Field label="Own voice level (dB, optional)"><input type="number" step={1} value={p.emission_db ?? ""} placeholder="by activity" onChange={(e) => set({ emission_db: e.target.value === "" ? undefined : +e.target.value })} /></Field>
           </div>
@@ -245,10 +263,19 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
               </label>
             ))}
           </div>
+          <p className="muted small">Where they like to sit (relative weights; each group picks one preference per visit):</p>
+          <div className="row">
+            {SEAT_PREFS.map(([k, lab]) => (
+              <label key={k} className="num"><span>{lab}</span>
+                <input type="number" step={0.05} min={0} value={p.seat_preferences?.[k] ?? 0}
+                  onChange={(e) => set({ seat_preferences: { ...(p.seat_preferences ?? {}), [k]: +e.target.value } })} />
+              </label>
+            ))}
+          </div>
           <p className="muted small">Chance to also visit each self-service station (cutlery & napkins are always picked up after paying for a tray;
             croissants are only sold before 11:00):</p>
           <div className="row">
-            {STATION_KINDS.filter((k) => k !== "cutlery").map((k) => (
+            {STATION_KINDS.filter((k) => k !== "cutlery" && k !== "topup").map((k) => (
               <label key={k} className="pfield tiny"><span>{STATION_LABEL[k]}</span>
                 <input type="number" step={0.05} min={0} max={1} value={p.station_probs?.[k] ?? 0} onChange={(e) => set({ station_probs: { ...(p.station_probs ?? {}), [k]: +e.target.value } })} />
               </label>

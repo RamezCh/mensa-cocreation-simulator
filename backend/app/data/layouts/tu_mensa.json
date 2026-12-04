@@ -193,6 +193,26 @@
         "y": 6.0
       },
       {
+        "id": "TU1",
+        "type": "station",
+        "station_kind": "topup",
+        "label": "Top-up",
+        "x": 38.25,
+        "y": 9.0,
+        "width_m": 0.7,
+        "depth_m": 0.5
+      },
+      {
+        "id": "TU2",
+        "type": "station",
+        "station_kind": "topup",
+        "label": "Top-up",
+        "x": 38.25,
+        "y": 10.0,
+        "width_m": 0.7,
+        "depth_m": 0.5
+      },
+      {
         "id": "L1",
         "type": "food_line",
         "label": "Essen 1",

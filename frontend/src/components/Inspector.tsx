@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Feature, Item, Layout, Room, RoomTemplate, Selection, Validation } from "../types";
-import { clockToMin, clone, minToClock, nextFeatureId, STATION_KINDS, STATION_LABEL } from "../util";
+import { clockToMin, clone, dirLabel, minToClock, nextFeatureId, QUEUE_FEATURES, STATION_KINDS, STATION_LABEL } from "../util";
 import ModesEditor from "./ModesEditor";
 
 interface Props {
@@ -124,8 +124,37 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         {f.type === "elevator" && [n("width_m", "width (m)", 0.1), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation °", 90)]}
         {f.type === "zone" && [n("radius_m", "radius (m, 0 = rect)", 0.5), n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5)]}
       </div>
+      {QUEUE_FEATURES.includes(f.type) && (
+        <div className="queue-dir">
+          <h4>Where people queue</h4>
+          <div className="row">
+            <div className="dir-pad" role="group" aria-label="Queue direction">
+              <span />
+              <button className={f.queue_dir_deg === 270 ? "on" : ""} title="Queue upwards" onClick={() => update({ ...f, queue_dir_deg: 270 })}>↑</button>
+              <span />
+              <button className={f.queue_dir_deg === 180 ? "on" : ""} title="Queue to the left" onClick={() => update({ ...f, queue_dir_deg: 180 })}>←</button>
+              <button className={f.queue_dir_deg == null ? "on" : ""} title="Automatic: straight out from the counter" onClick={() => update({ ...f, queue_dir_deg: null })} style={{ fontSize: 11 }}>auto</button>
+              <button className={f.queue_dir_deg === 0 ? "on" : ""} title="Queue to the right" onClick={() => update({ ...f, queue_dir_deg: 0 })}>→</button>
+              <span />
+              <button className={f.queue_dir_deg === 90 ? "on" : ""} title="Queue downwards" onClick={() => update({ ...f, queue_dir_deg: 90 })}>↓</button>
+              <span />
+            </div>
+            <div className="grid2" style={{ flex: 1 }}>
+              <label className="num"><span>direction ({dirLabel(f.queue_dir_deg)}; 0° = right, 90° = down)</span>
+                <input type="number" step={15} value={f.queue_dir_deg ?? ""} placeholder="auto"
+                  onChange={(e) => update({ ...f, queue_dir_deg: e.target.value === "" ? null : ((+e.target.value % 360) + 360) % 360 })} />
+              </label>
+              <label className="num"><span>people per row before the line turns</span>
+                <input type="number" min={1} max={30} step={1} value={f.queue_row_people ?? 8}
+                  onChange={(e) => update({ ...f, queue_row_people: Math.max(1, Math.round(+e.target.value)) })} />
+              </label>
+            </div>
+          </div>
+          <p className="muted small">The dotted line on the plan shows where people stand; the arrow points to the counter.</p>
+        </div>
+      )}
       {f.type === "cashier_lane" && (
-        <label>Cashier profile id (optional: pin one staff profile to this lane, e.g. FAST_RUDE; empty = drawn each day)
+        <label>Cashier profile id (optional: pin one staff profile to this lane, e.g. FAST; empty = drawn each day)
           <input value={f.staff_id ?? ""} placeholder="drawn each day" onChange={(e) => update({ ...f, staff_id: e.target.value || undefined })} />
         </label>
       )}
