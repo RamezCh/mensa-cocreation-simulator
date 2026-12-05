@@ -320,3 +320,5 @@ label.inline input[type="time"] { width: auto; }
 .menu-list { padding-left: 16px; font-size: 12.5px; margin: 4px 0; }
 .menu-list li { margin-bottom: 3px; }
 button.link { background: none; border: none; color: #3558c6; padding: 0; cursor: pointer; text-align: left; }
+.seat-back { fill: rgba(0, 0, 0, 0.22); }
+.seat-cushion { fill: rgba(255, 255, 255, 0.18); stroke: rgba(0, 0, 0, 0.25); stroke-width: 0.02; }

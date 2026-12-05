@@ -251,9 +251,10 @@ const NO_CHAIR_WORDS = ["sofa", "armchair", "pod", "divider", "banquette", "benc
 export function seatingStyle(it: Item): SeatingStyle {
   if (it.seating) return it.seating;
   const lab = (it.label || "").toLowerCase();
-  if (it.properties.is_call_pod || it.dimensions_m.height >= 1.4 || NO_CHAIR_WORDS.some((w) => lab.includes(w))) return "none";
+  const isTable = lab.includes("table") || lab.includes("desk") || lab.includes("tisch");
+  if (it.properties.is_call_pod || it.dimensions_m.height >= 1.4 || (!isTable && NO_CHAIR_WORDS.some((w) => lab.includes(w)))) return "none";
   if (!it.modes.some((m) => m.seat_capacity > 0)) return "none";
-  if (lab.includes("bench")) return "benches";
+  if (lab.includes("bench") || lab.includes("bank")) return isTable ? "benches" : "none";
   if (it.dimensions_m.height >= 1.0) return "stools";
   return "chairs";
 }

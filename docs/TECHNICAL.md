@@ -150,6 +150,16 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 | also | lunch covers, call hours, mean/peak room dB, mean experienced dB, morning/lunch seat utilisation, per-persona balk/exit/served %, meals / croissant breakfasts / snacks sold |
 
 ### 2.5b Chairs and chair borrowing
+
+**Seating style** (`seating_style` in `engine.py`, `seatingStyle` in `util.ts`, same rules) decides where an item's guests sit. The item's `seating` field wins if set; the editor's **Seating** select sets it. Otherwise:
+- Call pods and items 1.4 m or taller → `none`.
+- Names without "table" / "desk" / "tisch" that contain sofa, armchair, couch, banquette, pod or divider → `none`.
+- Items with no seats → `none`.
+- A name with "bench" / "bank" → `benches` if it is a table, else `none` (the bench itself is the seat).
+- Height ≥ 1.0 m → `stools`.
+- Everything else → `chairs`.
+
+With `chairs` / `stools`, guests sit on chairs drawn around the table (the same spots block the walking grid). With `benches` they sit on bench strips along the long sides. With `none` they sit on the item itself, along its long axis; the plan draws such seats with a backrest on the side facing the nearest wall (not for benches), armrests and one cushion per seat.
 Each item has a seating style (`item.seating`: `chairs`, `benches`, `stools`, `none`; inferred from the label and height if missing: sofas / armchairs / pods / dividers / banquettes → none, labels with "bench" → benches, height ≥ 1.0 m → stools, otherwise chairs). The editor draws one chair per seat (long sides first, then the ends) and hides chairs that would stand in a wall or another piece of furniture.
 
 If a group of 3+ finds no table with enough free seats, it tries (probability 0.8) to **pull up chairs**: it picks, by the usual utility, a table that allows its task, has at least one free seat and is at most `MAX_EXTRA_CHAIRS` = 2 short, and takes the missing chairs from free seats at tables with movable chairs within 6 m (nearest first). The donor tables' capacity drops and the receiving table's capacity rises by the same number; the chairs go back when the group leaves the table. KPIs: `chairs_borrowed`, `groups_pulling_up_chairs`; per item `chairs_pulled_up`. The live recording has `chair_moves` = `[minute, item, ±chairs]`, so the frontend draws the moved chairs (orange) and seats people on them.

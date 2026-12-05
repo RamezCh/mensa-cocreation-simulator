@@ -178,7 +178,7 @@ def bht_mensa():
     b = Builder()
     for y in (1.7, 4.4, 7.1, 9.8):
         b.add("modular_lounge_sofa", 0.55, y, rot=90, label="Chesterfield sofa", color=LEATHER)
-        b.add("round_table_4", 2.1, y, label="Round table (sofa corner)", has_power=True, color=WOOD,
+        b.add("round_table_4", 2.1, y, label="Round lounge table (2 chairs)", has_power=True, color=WOOD, seating="chairs",
               modes=[mode("all_day", 0, 600, 2, ["eat", "socialize", "solo_study"])])
         b.add("lounge_armchair", 3.6, y)
     for y in (1.9, 8.7):
@@ -276,7 +276,7 @@ def tu_room():
     }
 
 
-ISLAND_BENCH = {"label": "Curved island bench",
+ISLAND_BENCH = {"label": "Curved island bench", "seating": "none",
                 "dimensions_m": {"width": 1.75, "depth": 0.6, "height": 0.8},
                 "properties": props(), "modes": [mode("all_day", 0, 600, 3, ["eat", "socialize", "solo_study"])]}
 TU_TABLE_4 = {"label": "Island table (4 seats)",

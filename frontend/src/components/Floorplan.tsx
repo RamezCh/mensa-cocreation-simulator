@@ -457,6 +457,46 @@ export default function Floorplan(p: Props) {
     return { fill: "#f3e9dc" };
   }
 
+  function softSeat(it: Item) {
+    const { width: w, depth: d, height: h } = it.dimensions_m;
+    const cap = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
+    if (it.shape === "circle" || h >= 1.4 || it.properties.is_call_pod || cap <= 0 || seatingStyle(it) !== "none") return null;
+    const horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w;
+    const bench = (it.label || "").toLowerCase().includes("bench");
+    const t = (it.rotation_deg * Math.PI) / 180;
+    const nrm = horiz ? [-Math.sin(t), Math.cos(t)] : [Math.cos(t), Math.sin(t)];
+    const pa: [number, number] = [it.x_m - nrm[0] * D / 2, it.y_m - nrm[1] * D / 2];
+    const pb: [number, number] = [it.x_m + nrm[0] * D / 2, it.y_m + nrm[1] * D / 2];
+    const backSign = distToRoomEdge(pa) <= distToRoomEdge(pb) ? -1 : 1;
+    const back = bench ? 0 : Math.min(0.2, D * 0.25);
+    const arm = bench ? 0 : Math.min(0.14, L * 0.12);
+    const seatY0 = backSign < 0 ? -D / 2 + back : -D / 2;
+    const seatD = D - back;
+    const n = Math.max(1, cap);
+    const g: JSX.Element[] = [];
+    if (back) g.push(<rect key="b" x={-L / 2} y={backSign < 0 ? -D / 2 : D / 2 - back} width={L} height={back} className="seat-back" />);
+    if (arm) {
+      g.push(<rect key="a1" x={-L / 2} y={seatY0} width={arm} height={seatD} className="seat-back" />);
+      g.push(<rect key="a2" x={L / 2 - arm} y={seatY0} width={arm} height={seatD} className="seat-back" />);
+    }
+    const inner = L - 2 * arm;
+    for (let k = 0; k < n; k++)
+      g.push(<rect key={`c${k}`} x={-L / 2 + arm + (inner * k) / n + 0.03} y={seatY0 + 0.04} width={inner / n - 0.06} height={seatD - 0.08} rx={0.06} className="seat-cushion" />);
+    return <g transform={horiz ? undefined : "rotate(90)"} pointerEvents="none">{g}</g>;
+  }
+
+  function distToRoomEdge(pt: [number, number]) {
+    const poly = p.layout.room.vertices_m;
+    let best = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
+      const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
+      const u = Math.max(0, Math.min(1, ((pt[0] - x1) * dx + (pt[1] - y1) * dy) / L2));
+      best = Math.min(best, Math.hypot(pt[0] - (x1 + u * dx), pt[1] - (y1 + u * dy)));
+    }
+    return best;
+  }
+
   function renderItem(it: Item) {
     const { width: w, depth: d, height: h } = it.dimensions_m;
     const sel = p.selection?.kind === "item" && p.selection.id === it.id;
@@ -485,6 +525,7 @@ export default function Floorplan(p: Props) {
           <rect x={-w / 2} y={-d / 2} width={w} height={d} fill={fill} rx={it.properties.is_call_pod ? 0.15 : 0.04} />
         )}
         {tall && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
+        {softSeat(it)}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">
           {p.liveDb ? null : label ? (
             <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15}>{label}</text>

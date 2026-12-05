@@ -408,3 +408,27 @@ def test_menu_api_list_get_and_simulate(tmp_path):
     assert res["kpis"]["left_nothing_suitable"]["mean"] is not None
     assert sum(d["sold"] for d in res["food"]["dishes"]) > 0
     assert {d["diet"] for d in res["food"]["diets"]} == {"anything", "no_pork", "halal_kosher", "vegetarian", "vegan"}
+
+
+def test_seating_style_tables_get_chairs_and_seats_are_sat_on():
+    from app.engine import seating_style
+    base = load("bht_mensa").items[0]
+
+    def style(label, h=0.75, seating=None):
+        it = base.model_copy(deep=True)
+        it.label, it.seating = label, seating
+        it.dimensions_m.height = h
+        return seating_style(it)
+
+    assert style("Round table (sofa corner)") == "chairs"
+    assert style("Wooden table with benches") == "benches"
+    assert style("Curved island bench") == "none"
+    assert style("Chesterfield sofa") == "none"
+    assert style("Lounge Armchair") == "none"
+    assert style("Tall table", h=1.1) == "stools"
+    assert style("Chesterfield sofa", seating="chairs") == "chairs"
+    for lid in ("bht_mensa", "tu_mensa"):
+        for it in load(lid).items:
+            lab = it.label.lower()
+            if "table" in lab and max(m.seat_capacity for m in it.modes) > 0:
+                assert seating_style(it) in ("chairs", "benches", "stools"), it.label

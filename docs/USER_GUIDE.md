@@ -51,6 +51,8 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Movement:** no furniture can be walked on: tables, chairs, stools, benches, sofas, counters, columns and stairs all block the floor. In the live view people walk along real paths through the aisles, keeping a little distance from table edges, at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
 
+**Who sits where:** tables get chairs around them (or benches on their long sides, or stools at a high table), and people sit on the chairs, never on the table. Sofas, armchairs, benches and phone pods are seats themselves: they are drawn with a backrest and one cushion per seat, and people sit on the cushions. The app guesses the type from the name; select an item and use **Seating** in the right panel to set it yourself.
+
 **Chairs move:** every table shows its chairs. When a bigger group (3+) finds no table that is big enough, it often pulls one or two chairs over from free seats at nearby tables. In the live view those borrowed chairs turn orange and the table they came from has fewer chairs until the group leaves. Benches, sofas and the tall table's stools cannot be carried around (but a bench table can get an extra chair at its end).
 
 People give up and leave if the queue looks too long, if they find no seat within a few minutes, or if it stays too loud for them at their table.

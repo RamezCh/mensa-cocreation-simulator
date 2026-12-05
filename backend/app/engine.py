@@ -87,12 +87,13 @@ def seating_style(it) -> str:
     if it.seating:
         return it.seating
     lab = (it.label or "").lower()
-    if it.properties.is_call_pod or it.dimensions_m.height >= 1.4 or any(w in lab for w in NO_CHAIR_WORDS):
+    is_table = "table" in lab or "desk" in lab or "tisch" in lab
+    if it.properties.is_call_pod or it.dimensions_m.height >= 1.4 or (not is_table and any(w in lab for w in NO_CHAIR_WORDS)):
         return "none"
     if not any(m.seat_capacity > 0 for m in it.modes):
         return "none"
-    if "bench" in lab:
-        return "benches"
+    if "bench" in lab or "bank" in lab:
+        return "benches" if is_table else "none"
     if it.dimensions_m.height >= 1.0:
         return "stools"
     return "chairs"

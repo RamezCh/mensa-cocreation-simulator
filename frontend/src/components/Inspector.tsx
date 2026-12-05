@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Feature, Item, Layout, Room, RoomTemplate, Selection, Validation } from "../types";
-import { clockToMin, clone, dirLabel, minToClock, nextFeatureId, QUEUE_FEATURES, STATION_KINDS, STATION_LABEL } from "../util";
+import { clockToMin, clone, dirLabel, minToClock, nextFeatureId, QUEUE_FEATURES, seatingStyle, STATION_KINDS, STATION_LABEL } from "../util";
 import ModesEditor from "./ModesEditor";
 
 interface Props {
@@ -44,6 +44,15 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
       </div>
       {issues.map((m, i) => <div key={i} className="issue error small">{m}</div>)}
       <label>Label<input value={item.label} onChange={(e) => update({ ...item, label: e.target.value })} /></label>
+      <label>Seating
+        <select value={item.seating ?? ""} onChange={(e) => update({ ...item, seating: (e.target.value || undefined) as Item["seating"] })}>
+          <option value="">automatic (from the name: {seatingStyle({ ...item, seating: undefined })})</option>
+          <option value="chairs">table with chairs around it</option>
+          <option value="benches">table with benches on its long sides</option>
+          <option value="stools">high table with stools</option>
+          <option value="none">people sit on it (sofa, armchair, bench, pod)</option>
+        </select>
+      </label>
       <div className="grid2">
         <Num label="x (m)" value={item.x_m} step={0.5} onChange={(v) => update({ ...item, x_m: v })} />
         <Num label="y (m)" value={item.y_m} step={0.5} onChange={(v) => update({ ...item, y_m: v })} />
