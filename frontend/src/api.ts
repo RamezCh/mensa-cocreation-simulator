@@ -1,4 +1,4 @@
-import type { FurniturePreset, Layout, Persona, StaffProfile, RoomTemplate, RunSummary, SimResult, Validation } from "./types";
+import type { FurniturePreset, Layout, Menu, MenuSummary, Persona, StaffProfile, RoomTemplate, RunSummary, SimResult, Validation } from "./types";
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -34,6 +34,7 @@ export interface SimParams {
   telemetry: "none" | "first_seed" | "all";
   demand_scale?: number | null;
   playback?: boolean;
+  menu_day?: number;
 }
 
 export const api = {
@@ -43,8 +44,15 @@ export const api = {
   saveLayout: (l: Layout) => req<{ saved: string }>("PUT", `/api/layouts/${encodeURIComponent(l.layout_id)}`, l),
   deleteLayout: (id: string) => req<{ deleted: string }>("DELETE", `/api/layouts/${encodeURIComponent(id)}`),
   validate: (l: Layout) => req<Validation>("POST", "/api/validate", l),
-  simulate: (layout: Layout, params: SimParams, personas?: Persona[]) =>
-    req<SimResult>("POST", "/api/simulate", { layout, params, personas, save_run: true }),
+  simulate: (layout: Layout, params: SimParams, menu?: Menu | null) =>
+    req<SimResult>("POST", "/api/simulate", { layout, params, menu: menu ?? undefined, save_run: true }),
+  menus: () => req<MenuSummary[]>("GET", "/api/menus"),
+  menu: (id: string) => req<Menu>("GET", `/api/menus/${encodeURIComponent(id)}`),
+  saveMenu: (m: Menu) => req<{ saved: string }>("PUT", `/api/menus/${encodeURIComponent(m.menu_id)}`, m),
+  deleteMenu: (id: string) => req<{ deleted: string }>("DELETE", `/api/menus/${encodeURIComponent(id)}`),
+  importMenu: (mensa: string) => req<Menu>("POST", "/api/menus/import", { mensa }),
+  menuPreview: (layout: Layout, menu: Menu, day: number) =>
+    req<{ by_slot: Record<string, string[]>; counters: Record<string, string[]>; slots: Record<string, number> }>("POST", "/api/menus/preview", { layout, menu, day }),
   runs: () => req<RunSummary[]>("GET", "/api/runs"),
   run: (id: string) => req<SimResult>("GET", `/api/runs/${encodeURIComponent(id)}`),
   deleteRun: (id: string) => req<{ deleted: string }>("DELETE", `/api/runs/${encodeURIComponent(id)}`),

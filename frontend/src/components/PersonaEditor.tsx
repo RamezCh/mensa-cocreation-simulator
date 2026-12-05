@@ -27,6 +27,13 @@ const NEW_PERSONA: Persona = {
   category: "Bachelor student",
   side_station_prob: 0.4,
   menu_weights: { main: 0.6, veg: 0.15, special: 0.1, pasta: 0.15 },
+  diet_mix: { anything: 0.5, no_pork: 0.05, halal_kosher: 0.13, vegetarian: 0.2, vegan: 0.12 },
+  max_spend_eur: 4.5,
+  price_sensitivity: 0.35,
+  taste: { junk: 0.5, pasta: 0.3, sweet: 0, asian: 0.2, hearty: 0.2, healthy: 0.2, meat: 0.4 },
+  soup_prob: 0.15,
+  pickiness: 0,
+  no_match_leave_prob: 0.5,
   seat_preferences: { anywhere: 0.3, near_exit: 0.1, near_entrance: 0.1, near_food: 0.1, quiet_back: 0.15, by_the_wall: 0.15, lounge: 0.1 },
   station_probs: { bakery: 0.2, dessert: 0.25, yoghurt: 0.15, cake: 0.1, fruit: 0.15, coffee: 0.15, salad: 0.2, soup: 0.15, water: 0.3 },
 };
@@ -39,6 +46,19 @@ function Field({ label, children, hint }: { label: string; children: React.React
     </label>
   );
 }
+
+const DIETS: [string, string, string][] = [
+  ["anything", "eats anything", "No restrictions"],
+  ["no_pork", "no pork", "Everything except pork"],
+  ["halal_kosher", "halal / kosher", "The menu has no halal or kosher label, so they eat vegan, vegetarian or fish"],
+  ["vegetarian", "vegetarian", "Vegetarian or vegan dishes"],
+  ["vegan", "vegan", "Vegan dishes only"],
+];
+
+const TASTES: [string, string][] = [
+  ["junk", "fast food (pizza, burger, fries)"], ["pasta", "pasta & noodles"], ["asian", "curry & asian"], ["hearty", "hearty"],
+  ["healthy", "light & healthy"], ["sweet", "sweet mains"], ["meat", "meat & fish"],
+];
 
 const SEAT_PREFS: [string, string][] = [
   ["anywhere", "anywhere"], ["near_exit", "near the exit"], ["near_entrance", "near the entrance"], ["near_food", "near the food"],
@@ -257,7 +277,40 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
             ))}
           </div>
 
-          <h4>Food choices</h4>
+          <h4>Food: diet, budget and taste</h4>
+          <p className="muted small">Used when a real menu is selected for the run. Every person in a group picks their own dish, so friends may queue at
+            different counters and meet again at the table.</p>
+          <p className="muted small">Diet mix: share of this persona's visitors with each diet (relative weights).</p>
+          <div className="row">
+            {DIETS.map(([k, lab, hint]) => (
+              <label key={k} className="pfield tiny" title={hint}><span>{lab}</span>
+                <input type="number" step={0.01} min={0} max={1} value={p.diet_mix?.[k] ?? 0}
+                  onChange={(e) => set({ diet_mix: { ...(p.diet_mix ?? {}), [k]: +e.target.value } })} />
+              </label>
+            ))}
+          </div>
+          <div className="pgrid">
+            <Field label="Spends at most (€, per lunch)" hint="Typical upper limit at their price group's prices; varies ±25 % per person">
+              <input type="number" step={0.25} min={0} value={p.max_spend_eur ?? 4.5} onChange={(e) => set({ max_spend_eur: +e.target.value })} /></Field>
+            <Field label="Price sensitivity" hint="How much a higher price puts them off. 0 = doesn't care, 0.5 = students counting coins">
+              <input type="number" step={0.05} min={0} max={3} value={p.price_sensitivity ?? 0.35} onChange={(e) => set({ price_sensitivity: +e.target.value })} /></Field>
+            <Field label="Also takes soup (0–1)" hint="Soup next to the main dish; served at a counter">
+              <input type="number" step={0.05} min={0} max={1} value={p.soup_prob ?? 0.15} onChange={(e) => set({ soup_prob: +e.target.value })} /></Field>
+            <Field label="Pickiness" hint="Higher = more often finds nothing they fancy today. 0 = normal, 1 = picky, -1 = eats whatever">
+              <input type="number" step={0.1} min={-3} max={3} value={p.pickiness ?? 0} onChange={(e) => set({ pickiness: +e.target.value })} /></Field>
+            <Field label="Leaves if nothing fits (0–1)" hint="Otherwise they buy a snack or coffee instead. In a group, people without a dish just come along">
+              <input type="number" step={0.05} min={0} max={1} value={p.no_match_leave_prob ?? 0.5} onChange={(e) => set({ no_match_leave_prob: +e.target.value })} /></Field>
+          </div>
+          <p className="muted small">Taste: how much they like each kind of dish (0 = neutral, 1 = loves it, negative = avoids it). "Meat" only counts for people who eat meat.</p>
+          <div className="row">
+            {TASTES.map(([k, lab]) => (
+              <label key={k} className="pfield tiny"><span>{lab}</span>
+                <input type="number" step={0.1} min={-3} max={3} value={p.taste?.[k] ?? 0}
+                  onChange={(e) => set({ taste: { ...(p.taste ?? {}), [k]: +e.target.value } })} />
+              </label>
+            ))}
+          </div>
+          <p className="muted small">Without a menu (fixed offerings per counter), they choose by these weights:</p>
           <div className="row">
             {["main", "veg", "special", "pasta"].map((k) => (
               <label key={k} className="pfield tiny"><span>{k}</span>

@@ -14,21 +14,25 @@ backend/
     geometry.py      rotated rectangles, SAT overlap, vectorised segment tests
     validation.py    collisions, ≥1.2 m egress aisle (raster + distance transform), power reach
     acoustics.py     propagation model, precomputed source→listener coefficient matrices
-    engine.py        one Monte Carlo replication (agents, seat choice, Lombard, stress)
+    menu.py          studierendenWERK menu parser (JSON-LD), diet / pork / fish / tag detection, counter placement
+    engine.py        one Monte Carlo replication (agents, dish choice, group splitting, seat choice, Lombard, stress)
     runner.py        multi-seed loop, KPIs, heatmap aggregation, telemetry export
     data/
       personas.json            10 seed personas (editable through the UI and API)
       furniture_presets.json   palette presets
       room_templates.json      30×10 conservatory hall, 20×15 L-shape, BHT and TU halls
       layouts/                 baseline_grid, zoned_hub, bht_mensa, tu_mensa
+      menus/                   built-in menu weeks for BHT and TU Hardenbergstraße
   scripts/build_samples.py     regenerates presets, templates and sample layouts
   storage/                     created at runtime: saved layouts, personas, runs + telemetry
   tests/test_core.py
 frontend/
-  src/App.tsx                  shell: Design layout / Live view / Results / Compare layouts / Personas
+  src/App.tsx                  shell: Design layout / Live view / Results / Compare layouts / Menu / Personas
   src/components/Floorplan.tsx SVG editor + heatmap overlays + live people layer
   src/components/LiveView.tsx  animated playback of one simulated day
-  src/components/…             Palette, Inspector, ModesEditor, TimeSeriesChart, Scorecard, PersonaEditor
+  src/components/MenuEditor.tsx  menus: import, day tabs, dish table, counter placement preview
+  src/components/FoodResults.tsx what people ate: dishes, counters, diets, reasons, persona × dish
+  src/components/…             Palette, Inspector, ModesEditor, TimeSeriesChart, Scorecard, PersonaEditor, StaffEditor
 start.ps1 / start.sh           one-command setup + run
 ```
 
@@ -64,8 +68,8 @@ A custom engine of ~1,300 lines keeps everything in one file (`engine.py`), runs
 | **Pydantic v2** | `schemas.py`: every layout, persona, staff profile and simulation request is a typed model, validated at the API boundary. Defaults (e.g. `own_food_prob = 0.05`) live there, unknown keys are kept (`extra="allow"`), and old files are migrated (retired `light` features are dropped). | One source of truth for the data format, shared by the API, the engine and the tests; invalid JSON fails with a clear message instead of a crash deep inside the simulation. |
 | **FastAPI** + **uvicorn** | `main.py`: the REST API (layouts, personas, staff, validate, simulate, runs) and serving the built frontend from `frontend/dist`. | Typed endpoints straight from the Pydantic models, automatic docs at `/docs`, and one process for API and UI, so the start script is a single command. |
 | **pyarrow** (optional) | Writes per-minute telemetry as Parquet. | Compact and fast to load in pandas / Polars for later analysis. Without it the runner falls back to `csv.gz` (standard library `csv` + `gzip`). |
-| **pytest** + **httpx** | `tests/test_core.py`: the tests for geometry, validation, acoustics, the service flow order, croissants before 11:00, card top-ups, seat spread, chair borrowing, staff speeds, the heatmap grids, playback and the API. | Standard Python testing; httpx powers FastAPI's `TestClient`. |
-| standard library | `dataclasses` (the `Group` and `Server` agents), `collections.deque` (FIFO queues), `math`, `json`, `uuid`, `pathlib`. | No extra dependencies needed. |
+| **pytest** + **httpx** | `tests/test_core.py`: the tests for geometry, validation, acoustics, the service flow order, croissants before 11:00, card top-ups, seat spread, chair borrowing, staff speeds, the heatmap grids, playback, the menu parser, counter placement, dish choice by diet and budget, group splitting and the API. | Standard Python testing; httpx powers FastAPI's `TestClient`. |
+| standard library | `dataclasses` (the `Group` and `Server` agents), `collections.deque` (FIFO queues), `math`, `json`, `uuid`, `pathlib`; `re` + `json` parse the menu's JSON-LD and `urllib.request` fetches the Mensa page for the import. | No extra dependencies needed; no HTML parser library, because the menu data is a JSON block inside the page. |
 
 **Frontend (TypeScript)**
 
@@ -81,13 +85,14 @@ Other runtime dependencies: none. No database: everything is JSON files in `back
 
 ## 1c. How a run works, step by step
 
-1. **Request.** The browser sends `POST /api/simulate` with the layout, the parameters (seeds, closing time, demand, absorption, playback) and the current personas. FastAPI validates it into Pydantic models.
+1. **Request.** The browser sends `POST /api/simulate` with the layout, the parameters (seeds, closing time, demand, absorption, playback, menu day) and the chosen menu; personas and cashier profiles come from the server's store unless the request carries its own. FastAPI validates it into Pydantic models.
 2. **Preparation (once per layout, `engine.prepare`).**
    - Seating items, their capacity per mode and minute, and seat positions.
    - Service points from the room features (`_server_specs`): kind, service time, opening hours, queue front, queue direction, turn and start side.
    - Acoustics (`acoustics.py`): for every pair of items the attenuation (distance decay with absorption γ, barriers ≥ 1.4 m high, call-pod enclosures, walls of concave rooms) is turned into a linear coefficient matrix; the same for every 1 m grid cell for the noise heatmap.
    - The navigation grid (0.3 m cells; furniture, counters, columns, stairs, lifts blocked with 0.12 m clearance).
    - Seat preference scores per item (near exit, quiet back, by the wall, …).
+   - With a menu: the day's dishes are placed on the counter slots (`build_menu_ctx`, section 3b) and turned into price, popularity, tag and diet-eligibility arrays.
 3. **Replications (`engine.run_seed`, `n_seeds` times with seed = base seed + k).** Groups are generated from the personas (Poisson count, arrival windows, group size, activity plan, balance, preferences), then the minute loop runs as described in section 2 and 3. The first seed also records the live-view playback.
 4. **Aggregation (`runner.py`).** Per seed: KPIs, per-persona outcomes, per-server queues and utilisation, per-item occupancy and noise, traffic and noise grids. Across seeds: mean, sample standard deviation (`ddof=1`), min, max and the 95 % confidence half-width `1.96 · sd / √n`. Time series (queues, sound level, states) are averaged per minute.
 5. **Storage.** The result, the layout snapshot, the persona and staff snapshots go to `backend/storage/runs/<run_id>/`; the playback is stored separately in `playback.json` and merged back when the run is opened, so the run list stays fast.
@@ -95,7 +100,7 @@ Other runtime dependencies: none. No database: everything is JSON files in `back
 
 **Reproducibility:** the same layout, personas and base seed give exactly the same numbers. Independent random streams per purpose (seed, seed + 104729 for the cashier rota, seed + 7919 for entrances, seed + 31337 for seat preferences) mean that, for example, changing the cashier profiles doesn't reshuffle who arrives when.
 
-**Performance:** BHT with ~1,100 visitors: about 0.25 s per simulated day, ~6 s for 20 seeds including aggregation on a laptop; the playback is ~1–1.5 MB of JSON.
+**Performance:** BHT with ~1,100 visitors: about 0.25 s per simulated day without a menu and 0.4–0.5 s with one (every person makes a dish choice, parties split and merge), so 20 seeds take roughly 6–14 s on a laptop; the playback is ~1–1.5 MB of JSON.
 
 ---
 
@@ -153,7 +158,7 @@ If a group of 3+ finds no table with enough free seats, it tries (probability 0.
 Food lines and the self-scooped stations (bakery, salad, soup, yoghurt, fruit, dessert) take `service_s × portion_size / scoop_speed` per person; tray carts, cutlery and the top-up machines take `service_s / scoop_speed` (persona fields, default 1). Cashier lanes take `service_s × time_factor` of the cashier on duty. Cashier profiles (`StaffProfile`: `staff_id, name, time_factor, weight`) live in `backend/storage/staff.json` (seed `backend/app/data/staff.json`: fast 0.75, average 1.0, slow 1.3, trainee 1.6; API `GET|PUT /api/staff`, `POST /api/staff/reset`). Each seed draws one profile per lane by weight from a separate random stream, unless the lane's `staff_id` pins one. Each run stores the staff snapshot (`staff.json`) and, for the recorded day, who was on which lane (`playback.staff`). The persona's `walk_speed_mps` (default 1.3 m/s) is used for movement in the live view.
 
 ### 2.5d Card balance and top-up machines
-If the layout has `station_kind: topup` machines (open all day, 30 s per person ÷ `scoop_speed`), every person in a group that starts a purchase gets a card balance ~ Exponential(`balance_mean_eur`). If it is below the price of the purchase (`price_group` student / staff / guest; meal 3.20 / 4.80 / 6.20 €, breakfast 2.20 / 2.80 / 3.40 €, snack 1.80 / 2.20 / 2.60 €), that person needs to top up. The machines take banknotes only: each such person has notes with probability `has_cash_prob`; a lone visitor without notes leaves (counted as balked, KPI `turned_away_no_cash`), in a group a friend pays. With probability `forget_topup_prob` the group forgets: it is only stopped at the cashier, goes to the shortest top-up queue and then joins a cashier queue again (`sent_back_to_top_up`). Otherwise the top-up comes first, before the tray. KPI `card_topups` counts the people who topped up.
+If the layout has `station_kind: topup` machines (open all day, 30 s per person ÷ `scoop_speed`), every person in a group that starts a purchase gets a card balance ~ Exponential(`balance_mean_eur`). If it is below the price of the purchase, that person needs to top up. With a menu the price is the person's own dish (plus soup), at their `price_group`'s price (student / staff / guest, taken from the menu). Without a menu flat prices apply, set near the real studierendenWERK levels: meal 2.50 / 4.60 / 5.30 €, breakfast 1.60 / 2.00 / 2.30 €, snack 1.30 / 1.60 / 1.80 €. The machines take banknotes only: each such person has notes with probability `has_cash_prob`; a lone visitor without notes leaves (counted as balked, KPI `turned_away_no_cash`), in a group a friend pays. With probability `forget_topup_prob` the group forgets: it is only stopped at the cashier, goes to the shortest top-up queue and then joins a cashier queue again (`sent_back_to_top_up`). Otherwise the top-up comes first, before the tray. KPI `card_topups` counts the people who topped up.
 
 ### 2.6 Traffic heatmap
 Every minute each group present has a position: its table centre when seated, its spot in a queue (see section 6), the cashier exit after paying, or its last position while searching. When the position changes between two minutes (including entrance → first position and last position → exit) the straight segment is added to a 1 m grid as footfall (each person counts about once per cell crossed). The grid is summed per period (morning / lunch / extended), averaged over seeds and divided by the period's hours: `result.grid.traffic[period]` = people passing per m² per hour, shown in the **Where do people walk?** overlay. Paths are straight lines, so they can cross furniture; read the map as "where the flows go", not as exact footsteps.
@@ -170,7 +175,7 @@ The flow switches on automatically as soon as a layout has at least one `cashier
 The journey of a group that buys a meal:
 
 1. **Tray** (`tray_station`, 4 s per person): the open cart with the smallest queue, weighted by distance to the food line the group is heading for.
-2. **Food line** (`food_line`, from 11:00): the group picks an offering by the persona's `menu_weights`, then the shortest queue among lines with that offering. Lines with the same offering are interchangeable.
+2. **Food line** (`food_line`, from 11:00): with a menu, **every person picks their own dish** (section 3b) and the group may split up. Without a menu, the group picks an offering by the persona's `menu_weights`, then the shortest queue among lines with that offering. Lines with the same offering are interchangeable.
 3. **Extras** (optional): self-service stations rolled from `station_probs` (salad, soup, dessert, yoghurt, fruit, cake, coffee), and/or the side station inside the cashier lane (`side_station_prob`, ~0.5 min per person).
 4. **Cashier**: the shortest open lane.
 5. **Cutlery & napkins** (`station_kind: cutlery`, 5 s per person): always after paying for a tray, 30 % for snacks. **Water refill** comes after that.
@@ -183,7 +188,7 @@ The journey of a group that buys a meal:
 
 **Snacks:** before a `socialize` step a group buys a snack (no tray: extras such as coffee, cake or croissants, then the cashier). Override per step with `purchase: meal | snack | none`.
 
-- **Queue patience:** if the expected wait on arrival (queued work at the chosen food line plus the shortest cashier queue) exceeds `queue_patience_min`, the group leaves (`BALKED`, counted as *queue balking*).
+- **Queue patience:** if the expected wait on arrival (queued work at the chosen food line plus the shortest cashier queue) exceeds `queue_patience_min`, the group leaves (`BALKED`, counted as *queue balking*). With a menu, dishes whose counter queue is too long are simply not considered; if that rules out every dish for most of the group, the group leaves as queue balking.
 - **Servers** are FIFO queues processing 1 minute of service work per tick. Each person needs ~Normal(service_s, 25 %): food line 21 s, cashier 20 s, station 12 s by default, all editable per feature. A queue longer than the feature's `queue_capacity` counts as **overflow** (people standing in walkways).
 - Groups that are already seated (for example a studier going to lunch) keep their table while they fetch food.
 - **Noise:** food lines (60 dB) and the dish return (66 dB) are static sources while active. Queueing groups of 2+ talk at 60 dB at their queue position.
@@ -191,6 +196,82 @@ The journey of a group that buys a meal:
 States: `QUEUE_FOOD`, `AT_STATION` (tray carts, cutlery and self-service stations), `QUEUE_CASHIER`, `RETURNING_DISHES`. KPIs: mean and P90 meal wait, queue balking %, peak queue overflow, overflow person-minutes, food-line and cashier utilisation, meals, breakfasts and snacks sold. Per service point you get peak and mean queue, utilisation and people served (**Queues** overlay, "Service points" table and **Queues** chart).
 
 **Demand:** a layout's `demand_scale` multiplies every persona; `persona_demand` (for example `{"P_PHD": 1.5}`) scales individual personas. The simulation panel's *How busy?* overrides the global factor for a single run.
+
+## 3b. Real menus, dish choice and groups that split up
+
+**Menus** (`backend/app/menu.py`, schema `Menu → MenuDay → Dish`) come from the studierendenWERK BERLIN Mensa pages. Each page embeds the next two weeks as schema.org JSON-LD (`@graph` of `Menu` objects with `hasMenuSection` → `hasMenuItem` → `offers` + `suitableForDiet`). `parse_stw_html` reads that, so the import needs no browser and no PDF parsing. `POST /api/menus/import {"mensa": "bht" | "tu"}` fetches the page from the machine running the backend and saves the menu in `backend/storage/menus/`. Two weeks (BHT and TU Hardenbergstraße, 07.–11.12.2026) ship as samples in `backend/app/data/menus/`, so everything works offline.
+
+Per dish the parser derives:
+
+| Field | How |
+|---|---|
+| `category` | section *Essen* → `main`, *Aktionen* → `special`, *Suppen* → `soup`; items under 1.00 € in those sections (grated cheese, vegan cheese) → `extra`, ignored. Salads, sides and desserts stay at the self-service stations and are not imported as dishes. |
+| `diet` | `vegan` / `vegetarian` from `suitableForDiet`; otherwise `fish` if the name contains a fish word (Seelachs, Fischstäbchen, …), else `meat` |
+| `pork` | meat dishes whose name contains Schwein, Speck, Currywurst, Schinken, … |
+| `tags` | keyword lists: `junk` (pizza, burger, pommes, schnitzel, bällchen, …), `pasta`, `asian`, `hearty`, `healthy`, `sweet` |
+| `half_of`, `portion` | "1/2 …", "Halbe Portion …" → linked to the full dish, portion 0.5, same diet and tags |
+| `popularity` | 1.0 base, +0.6 junk, +0.3 pasta, −0.35 sweet, +0.2 vegan/vegetarian; soup 0.15; half portions ×0.35; cheap specials under 2 € (plain fries) ×0.35 |
+| `prices` | the three offers: students, staff (Bedienstete), guests |
+
+All of it is editable in the **Menu** tab and saved as JSON.
+
+**Counter slots.** Each `food_line` has a `counter_slot` (falls back to its `offering`); lines with the same slot serve the same dishes. At BHT the six counters are four slots: **A** (top pair), **B** (bottom pair), **C** and **D** (the two middle counters). At TU each line is its own slot (Essen 1–3, Aktion, Pasta, Aktion 2). `assign_counters` places every dish that the user hasn't fixed to a counter:
+
+1. Expected demand per dish = popularity × e^(−0.35 · student price) × the share of a default diet mix that may eat it.
+2. Slot names act as hints: a slot called "Pasta" first gets the most-demanded pasta dish, "Aktion" a special, "Wok" an asian dish, "Pizza" a junk-food dish.
+3. Remaining mains in order of demand: one per empty slot (pairs first, because they have the most lines), then each extra dish to the slot with the lowest demand per line. With fewer dishes than slots, the top dishes are also served at the leftover slots.
+4. Soup goes to the slot with the lowest demand; half portions go with their full dish.
+
+`POST /api/menus/preview` returns this placement for the Menu tab.
+
+**Dish choice per person** (`choose_meals` in `engine.py`). For each member of a group that starts a meal purchase while food is served:
+
+1. **Diet** drawn from the persona's `diet_mix`: `anything`, `no_pork`, `halal_kosher` (vegan, vegetarian or fish, because the menus carry no halal or kosher label), `vegetarian`, `vegan`.
+2. **Budget** = `max_spend_eur` × e^(N(0, 0.25)), so individual limits spread ±25 %.
+3. **Eligible dishes:** allowed for the diet, price (for the persona's price group) within budget, counter open, and wait at the counter + shortest cashier wait ≤ `queue_patience_min`.
+4. **Utility** per dish = ln(popularity) + Σ taste[tag] + taste[meat] (meat or fish, only for `anything` / `no_pork` eaters) − `price_sensitivity` · price − 0.12 · counter wait in minutes + Gumbel noise. "Nothing" has utility −1.5 + `pickiness` + Gumbel noise. The person takes the best option, which is a multinomial-logit choice.
+5. If the person takes nothing, the reason is recorded: `diet` (no dish allowed at all), `budget` (allowed dishes all too expensive), `queue` (affordable ones all too long a wait) or `taste` (didn't beat "nothing").
+
+With probability `soup_prob` a buyer also takes the soup if the budget allows; if the soup is served at another counter, their party queues there too (a `food:<slot>` stop in the plan).
+
+**What happens next:**
+
+- **Nobody in the group found a dish:** mostly queue → queue balking. Otherwise the group leaves the Mensa with probability `no_match_leave_prob` (KPI `left_nothing_suitable`), else buys a snack instead (`snack_instead_of_meal`).
+- **Some members found nothing:** they come along with the others without food (`came_along_without_food`).
+- **Everyone wants dishes from the same counter:** the group stays together as before.
+- **Dishes from different counters: the group splits into parties**, one per counter. Each party is its own `Group` (with `parent` set): its own tray, food queue, soup stop, cashier (balance check per person, a friend covers missing banknotes), cutlery.
+- **The first party to finish** looks for a table for the **whole** group, or goes back to the table the group already holds. It sits down; the group is now "present" with that party's size.
+- **Later parties** walk to the table and merge into the group one minute later. With probability 0.35 a party first wanders past another table for 1–2 extra minutes, looking for its friends. If the table isn't found yet, they wait.
+- When a party merges, the group's remaining eating time is extended to at least 80 % of a full meal, so late arrivals get to eat too.
+- If the group gives up searching, or has already left, the remaining parties leave on their own after buying.
+
+KPIs: `groups_split_up`, `regroup_delay_min` (minutes from the first party sitting down until each later party joins).
+
+Only the people present count everywhere: for state counts, noise emission, experienced noise and the live view's seat bitmask (`present_bits`). Seats are reserved for the whole group from the start.
+
+**Results** (`result.food`):
+
+- `dishes`: sold per day, share, counters, price, by persona;
+- `slots`: what each counter served, people served, peak queue, utilisation;
+- `diets`: people, found a meal, nothing for them, left, mean wait;
+- `no_match_reasons`;
+- `revenue_eur` (dishes, soups, snacks and breakfasts).
+
+Per persona: `left_nothing_suitable_pct` and `mean_spend_eur`. A run uses one day: `params.menu_day` is an index into the menu's days, and the request carries the `menu` object. The run folder stores `menu.json`.
+
+**Persona food fields and seed values:**
+
+| Persona | diet mix (anything / no pork / halal-kosher / vegetarian / vegan) | max spend € | price sensitivity | strongest tastes |
+|---|---|---|---|---|
+| Bachelor (lunch, team) | .45 / .05 / .17 / .20 / .13 | 4.00 | 0.45 | fast food .7, pasta .4 |
+| Bachelor breakfast | same | 3.50 | 0.50 | fast food .6 |
+| Master (lunch, study) | .42 / .05 / .15 / .23 / .15 | 4.50 / 4.00 | 0.40 / 0.45 | fast food .5, pasta .4, asian .4 |
+| PhD | .45 / .05 / .12 / .23 / .15 | 5.00 | 0.30 | healthy .4, asian .4 |
+| Staff | .55 / .05 / .08 / .20 / .12 | 7.00 | 0.15 | hearty .5, meat .5 |
+| Professor | .55 / .05 / .05 / .25 / .10 | 9.00 | 0.10 | hearty .4, healthy .4 |
+| External | .60 / .05 / .10 / .18 / .07 | 9.00 | 0.15 | fast food .5, meat .5 |
+
+Staff and guests pay roughly two to 2.3 times the student price, so their budgets are higher. These are estimates to replace with survey data.
 
 ## 4. Self-service stations
 
@@ -210,7 +291,8 @@ Feature type `elevator` (default 2.0 × 2.2 m) is a solid obstacle for collision
 
 With `params.playback` (on by default) the first seed is recorded minute by minute and returned as `result.playback`:
 
-- `groups`: `[persona index, size, entrance index, exit index, walking speed in cm/s]` per group.
+- `groups`: `[persona index, size, entrance index, exit index, walking speed in cm/s, parent]` per group. `parent` is −1 for a group and the parent's index for a party that split off to buy at another counter (parties are appended when they split).
+- `menu` (with a menu): date, weekday, the dishes per counter slot and each food line's slot. The live view labels the counters with today's dishes.
 - `frames[t]`: a flat list of 6 integers per group present at minute *t*: `group, state, x·10, y·10, item, extra`. Seated groups have `item ≥ 0` and `extra` = the bitmask of the seats they hold at the table.
 - `nav`: the walkable floor on a 0.3 m grid (furniture, counters, columns, stairs and lifts blocked with 0.12 m clearance; cashier lanes walkable). Groups in the flow have `item = −1`, their position in decimetres, and `extra` = server index + 1 (which cart, counter, station or lane).
 - `item_db[t]`: the sound level at every item at minute *t*.
@@ -224,7 +306,7 @@ Speeds go from real time (1/60 simulated minute per second, clock with seconds) 
 
 Queues are **single straight lines**, 0.6 m per person. The line starts at the counter front and runs along the queue direction; after `queue_row_people` people (default 30, i.e. effectively never) it turns once by a right angle, or towards `queue_turn_deg` if set, and continues straight: it never doubles back into a second row. The direction is the feature's `queue_dir_deg` if set (0° = +x / right, 90° = +y / down on the plan; the front sits just outside the footprint on that side), otherwise automatic: the inward wall normal, the island's +normal side, or back up a cashier lane. `queue_side_deg` picks the side of the counter where the first person stands; when it differs from the direction, people line up *along* that side of a long counter, starting at its downstream end (the tray return uses this: the line runs along the top of the return counter, starting at the exit end). Cashier lanes with `queue_side_deg` set have people walking **beside** the lane (the lane itself, where trays slide, is then blocked for walking); without it they queue inside the lane. The editor draws the same spots as a dotted line (`util.queueGeom` / `queueSpot` mirror `engine._server_specs` / `qpos`). Group members stand one behind the other along that direction.
 
-**Movement in the browser** (`frontend/src/movement.ts`): every person has a target spot for each minute: their own chair (from the seat bitmask; on sofas and benches along the seat) or a standing spot. Standing spots are snapped to the nearest free walkable cell, and a used cell blocks its four neighbours, so standing people never overlap. Between two minutes each person walks from the old spot to the new one: a straight line if there is a clear line of sight, otherwise an A* path on the `nav` grid (8-neighbour, no corner cutting, smoothed by line of sight, cached). They walk at their persona's speed, start at a staggered moment within the minute, and group members follow each other in single file. Arrivals walk in from their stair landing, departures walk to the exit landing. A light separation step keeps walking people at least 0.38 m apart. A recording is roughly 1–1.5 MB of JSON for a busy day.
+**Movement in the browser** (`frontend/src/movement.ts`): every person has a target spot for each minute: their own chair (from the seat bitmask; on sofas and benches along the seat) or a standing spot. Standing spots are snapped to the nearest free walkable cell, and a used cell blocks its four neighbours, so standing people never overlap. Between two minutes each person walks from the old spot to the new one: a straight line if there is a clear line of sight, otherwise an A* path on the `nav` grid (8-neighbour, no corner cutting, smoothed by line of sight, cached). They walk at their persona's speed, start at a staggered moment within the minute, and group members follow each other in single file. Arrivals walk in from their stair landing, departures walk to the exit landing. A party that merges into its group walks to the group's table instead of the exit, and the group's newly present members start where that party was. A light separation step keeps walking people at least 0.38 m apart. A recording is roughly 1–1.5 MB of JSON for a busy day.
 
 ## 7. Personas & persistence
 
@@ -233,7 +315,8 @@ Queues are **single straight lines**, 0.6 m per person. The line starts at the c
 | Active personas (used by every run) | `backend/storage/personas.json` (falls back to `backend/app/data/personas.json`) | yes |
 | Named persona sets | `backend/storage/persona_sets/<name>.json` | yes |
 | Saved layouts | `backend/storage/layouts/<layout_id>.json` (overrides a sample with the same id) | yes |
-| Runs (results, layout snapshot, **persona snapshot**, telemetry) | `backend/storage/runs/<run_id>/` | yes |
+| Runs (results, layout snapshot, **persona snapshot**, menu, telemetry) | `backend/storage/runs/<run_id>/` | yes |
+| Imported or edited menus | `backend/storage/menus/<menu_id>.json` (built-in weeks in `backend/app/data/menus/`) | yes |
 | Custom furniture presets | browser `localStorage` | per browser |
 
 Everything in `backend/storage/` is plain JSON. Back up or version that folder to keep your work. The Personas tab can add, duplicate, delete, import and export personas, and save or load named sets. Every persona field is editable either in the form or in the advanced JSON view.
@@ -277,7 +360,11 @@ Persona sets: `GET /api/persona-sets`, `GET|PUT|DELETE /api/persona-sets/{name}`
 | PUT · DELETE | `/api/layouts/{id}` | save / delete a user-saved layout |
 | POST | `/api/validate` | guardrails + egress raster |
 | GET · PUT | `/api/personas` · POST `/api/personas/reset` | persona store |
-| POST | `/api/simulate` | `{layout, params:{n_seeds, base_seed, absorption_gamma, ceiling_baffles, end_minute, demand_scale, telemetry, playback}, personas?}` |
+| POST | `/api/simulate` | `{layout, params:{n_seeds, base_seed, absorption_gamma, ceiling_baffles, end_minute, demand_scale, telemetry, playback, menu_day}, personas?, staff?, menu?}` |
+| GET | `/api/menus` · `/api/menus/{id}` | list / fetch menus (saved and imported override built-in) |
+| PUT · DELETE | `/api/menus/{id}` | save / delete a saved menu |
+| POST | `/api/menus/import` | `{mensa: "bht" \| "tu"}` or `{url}` of a studierendenWERK Mensa page: fetch and save the current two weeks |
+| POST | `/api/menus/preview` | `{layout, menu, day}` → which dishes each counter serves |
 | GET · DELETE | `/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/layout`, `/api/runs/{id}/telemetry` | saved runs |
 
 ---
@@ -335,7 +422,8 @@ Both layouts are ordinary layout files: correct anything you know better in the 
 
 ## 10. Assumptions & limitations
 
-- Each group occupies one furniture item and queues as one unit: its service time is the sum over its members. Groups don't join adjacent tables or split up.
+- Each group occupies one furniture item. Without a menu it queues as one unit (service time = sum over members); with a menu it splits into one party per counter and regroups at the table (section 3b). Groups don't join adjacent tables.
+- Dish popularity, taste weights, diet mixes and budgets are estimates, not sales data. The halal / kosher diet is modelled as "vegan, vegetarian or fish" because the menus have no halal or kosher label. No dish sells out.
 - Walking time between service points isn't part of the engine's timing, and queues don't physically block aisles in the engine: overflow is reported as a count. In the live view people walk A* paths around furniture between their minute positions; the traffic heatmap of the Results tab still uses straight segments between minute positions.
 - Sound sources sit at item centres. The barrier test uses 2D footprints only, with no diffraction over the top and no reflections beyond what γ absorbs.
 - The Lombard effect uses the previous minute's level, which avoids an implicit fixed-point solve.

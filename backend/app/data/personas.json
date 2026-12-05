@@ -76,6 +76,27 @@
   "has_cash_prob": 0.85,
   "forget_topup_prob": 0.2,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.45,
+   "no_pork": 0.05,
+   "halal_kosher": 0.17,
+   "vegetarian": 0.2,
+   "vegan": 0.13
+  },
+  "max_spend_eur": 4.0,
+  "price_sensitivity": 0.45,
+  "taste": {
+   "junk": 0.7,
+   "pasta": 0.4,
+   "sweet": 0.1,
+   "asian": 0.3,
+   "hearty": 0.2,
+   "healthy": 0.1,
+   "meat": 0.4
+  },
+  "soup_prob": 0.1,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.5,
   "seat_preferences": {
    "anywhere": 0.3,
    "near_food": 0.15,
@@ -155,6 +176,27 @@
   "has_cash_prob": 0.85,
   "forget_topup_prob": 0.2,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.45,
+   "no_pork": 0.05,
+   "halal_kosher": 0.17,
+   "vegetarian": 0.2,
+   "vegan": 0.13
+  },
+  "max_spend_eur": 3.5,
+  "price_sensitivity": 0.5,
+  "taste": {
+   "junk": 0.6,
+   "pasta": 0.4,
+   "sweet": 0.2,
+   "asian": 0.2,
+   "hearty": 0.2,
+   "healthy": 0.1,
+   "meat": 0.3
+  },
+  "soup_prob": 0.08,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.5,
   "seat_preferences": {
    "anywhere": 0.3,
    "lounge": 0.25,
@@ -247,6 +289,27 @@
   "has_cash_prob": 0.85,
   "forget_topup_prob": 0.15,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.45,
+   "no_pork": 0.05,
+   "halal_kosher": 0.17,
+   "vegetarian": 0.2,
+   "vegan": 0.13
+  },
+  "max_spend_eur": 4.0,
+  "price_sensitivity": 0.45,
+  "taste": {
+   "junk": 0.7,
+   "pasta": 0.4,
+   "sweet": 0.1,
+   "asian": 0.3,
+   "hearty": 0.2,
+   "healthy": 0.1,
+   "meat": 0.4
+  },
+  "soup_prob": 0.1,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.45,
   "seat_preferences": {
    "anywhere": 0.3,
    "quiet_back": 0.3,
@@ -324,6 +387,27 @@
   "has_cash_prob": 0.9,
   "forget_topup_prob": 0.15,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.42,
+   "no_pork": 0.05,
+   "halal_kosher": 0.15,
+   "vegetarian": 0.23,
+   "vegan": 0.15
+  },
+  "max_spend_eur": 4.5,
+  "price_sensitivity": 0.4,
+  "taste": {
+   "junk": 0.5,
+   "pasta": 0.4,
+   "sweet": 0.0,
+   "asian": 0.4,
+   "hearty": 0.2,
+   "healthy": 0.3,
+   "meat": 0.3
+  },
+  "soup_prob": 0.12,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.5,
   "seat_preferences": {
    "anywhere": 0.3,
    "near_exit": 0.1,
@@ -425,6 +509,27 @@
   "has_cash_prob": 0.9,
   "forget_topup_prob": 0.12,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.42,
+   "no_pork": 0.05,
+   "halal_kosher": 0.15,
+   "vegetarian": 0.23,
+   "vegan": 0.15
+  },
+  "max_spend_eur": 4.0,
+  "price_sensitivity": 0.45,
+  "taste": {
+   "junk": 0.5,
+   "pasta": 0.4,
+   "sweet": 0.1,
+   "asian": 0.4,
+   "hearty": 0.2,
+   "healthy": 0.3,
+   "meat": 0.3
+  },
+  "soup_prob": 0.1,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.55,
   "seat_preferences": {
    "anywhere": 0.2,
    "quiet_back": 0.45,
@@ -497,6 +602,27 @@
   "has_cash_prob": 0.9,
   "forget_topup_prob": 0.1,
   "price_group": "staff",
+  "diet_mix": {
+   "anything": 0.45,
+   "no_pork": 0.05,
+   "halal_kosher": 0.12,
+   "vegetarian": 0.23,
+   "vegan": 0.15
+  },
+  "max_spend_eur": 5.0,
+  "price_sensitivity": 0.3,
+  "taste": {
+   "junk": 0.3,
+   "pasta": 0.3,
+   "sweet": 0.0,
+   "asian": 0.4,
+   "hearty": 0.3,
+   "healthy": 0.4,
+   "meat": 0.3
+  },
+  "soup_prob": 0.15,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.45,
   "seat_preferences": {
    "anywhere": 0.35,
    "quiet_back": 0.2,
@@ -564,6 +690,27 @@
   "has_cash_prob": 0.95,
   "forget_topup_prob": 0.08,
   "price_group": "staff",
+  "diet_mix": {
+   "anything": 0.55,
+   "no_pork": 0.05,
+   "halal_kosher": 0.08,
+   "vegetarian": 0.2,
+   "vegan": 0.12
+  },
+  "max_spend_eur": 7.0,
+  "price_sensitivity": 0.15,
+  "taste": {
+   "junk": 0.2,
+   "pasta": 0.2,
+   "sweet": 0.1,
+   "asian": 0.2,
+   "hearty": 0.5,
+   "healthy": 0.3,
+   "meat": 0.5
+  },
+  "soup_prob": 0.25,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.4,
   "seat_preferences": {
    "anywhere": 0.3,
    "near_exit": 0.25,
@@ -630,6 +777,27 @@
   "has_cash_prob": 0.95,
   "forget_topup_prob": 0.05,
   "price_group": "staff",
+  "diet_mix": {
+   "anything": 0.55,
+   "no_pork": 0.05,
+   "halal_kosher": 0.05,
+   "vegetarian": 0.25,
+   "vegan": 0.1
+  },
+  "max_spend_eur": 9.0,
+  "price_sensitivity": 0.1,
+  "taste": {
+   "junk": 0.0,
+   "pasta": 0.2,
+   "sweet": 0.0,
+   "asian": 0.3,
+   "hearty": 0.4,
+   "healthy": 0.4,
+   "meat": 0.4
+  },
+  "soup_prob": 0.3,
+  "pickiness": 0.2,
+  "no_match_leave_prob": 0.45,
   "seat_preferences": {
    "anywhere": 0.25,
    "quiet_back": 0.35,
@@ -696,6 +864,27 @@
   "has_cash_prob": 0.8,
   "forget_topup_prob": 0.3,
   "price_group": "guest",
+  "diet_mix": {
+   "anything": 0.6,
+   "no_pork": 0.05,
+   "halal_kosher": 0.1,
+   "vegetarian": 0.18,
+   "vegan": 0.07
+  },
+  "max_spend_eur": 9.0,
+  "price_sensitivity": 0.15,
+  "taste": {
+   "junk": 0.5,
+   "pasta": 0.3,
+   "sweet": 0.0,
+   "asian": 0.2,
+   "hearty": 0.4,
+   "healthy": 0.2,
+   "meat": 0.5
+  },
+  "soup_prob": 0.15,
+  "pickiness": 0.0,
+  "no_match_leave_prob": 0.6,
   "seat_preferences": {
    "anywhere": 0.4,
    "near_entrance": 0.3,
@@ -767,6 +956,27 @@
   "has_cash_prob": 0.9,
   "forget_topup_prob": 0.15,
   "price_group": "student",
+  "diet_mix": {
+   "anything": 0.5,
+   "no_pork": 0.05,
+   "halal_kosher": 0.13,
+   "vegetarian": 0.2,
+   "vegan": 0.12
+  },
+  "max_spend_eur": 3.0,
+  "price_sensitivity": 0.5,
+  "taste": {
+   "junk": 0.4,
+   "pasta": 0.2,
+   "sweet": 0.3,
+   "asian": 0.2,
+   "hearty": 0.1,
+   "healthy": 0.2,
+   "meat": 0.3
+  },
+  "soup_prob": 0.05,
+  "pickiness": 0.3,
+  "no_match_leave_prob": 0.7,
   "seat_preferences": {
    "anywhere": 0.3,
    "lounge": 0.35,

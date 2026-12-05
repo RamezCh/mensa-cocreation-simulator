@@ -33,6 +33,7 @@ export interface Feature {
   queue_turn_deg?: number | null;
   landing_x?: number;
   landing_y?: number;
+  counter_slot?: string | null;
 }
 
 export interface Room {
@@ -142,12 +143,16 @@ export interface PersonaKpi {
   noise_limit_db: number;
   queue_balk_pct?: number;
   mean_purchase_wait_min?: number | null;
+  left_nothing_suitable_pct?: number;
+  mean_spend_eur?: number | null;
 }
 
 export interface ServerMetrics {
   kind: "food" | "cashier" | "return" | "station" | "tray";
   label: string;
   offering: string | null;
+  slot?: string | null;
+  dishes?: string[] | null;
   queue_capacity: number;
   mean_queue_lunch: number;
   peak_queue: number;
@@ -181,6 +186,7 @@ export interface SimResult {
     queue_overflow?: number[];
   };
   servers?: Record<string, ServerMetrics>;
+  food?: FoodResults | null;
   playback?: Playback | null;
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
@@ -234,6 +240,63 @@ export interface Persona {
   balk_patience_min: number;
   stress_patience_min?: number;
   emission_db?: number;
+  diet_mix?: Record<string, number>;
+  max_spend_eur?: number;
+  price_sensitivity?: number;
+  taste?: Record<string, number>;
+  soup_prob?: number;
+  pickiness?: number;
+  no_match_leave_prob?: number;
+}
+
+export type DishDiet = "vegan" | "vegetarian" | "fish" | "meat";
+export type DishCategory = "main" | "special" | "soup" | "extra";
+
+export interface Dish {
+  dish_id: string;
+  name: string;
+  category: DishCategory;
+  diet: DishDiet;
+  pork: boolean;
+  prices: { student: number; staff: number; guest: number };
+  tags: string[];
+  popularity: number;
+  portion?: number;
+  half_of?: string | null;
+  counters: string[];
+}
+
+export interface MenuDay {
+  date: string;
+  weekday: string;
+  dishes: Dish[];
+}
+
+export interface Menu {
+  menu_id: string;
+  name: string;
+  mensa?: string | null;
+  source_url?: string | null;
+  days: MenuDay[];
+}
+
+export interface MenuSummary {
+  menu_id: string;
+  name: string;
+  mensa?: string | null;
+  source: "sample" | "saved";
+  days: { date: string; weekday: string }[];
+}
+
+export interface FoodResults {
+  date: string;
+  weekday: string;
+  dishes: { dish_id: string; name: string; category: DishCategory; diet: DishDiet; pork: boolean; price_student: number;
+    counters: string[]; sold: number; share_pct: number; by_persona: Record<string, number> }[];
+  slots: Record<string, { lines: number; dishes: string[]; features: string[]; served: number; peak_queue: number; utilization_lunch_pct: number }>;
+  diets: { diet: string; label: string; people: number; bought_meal: number; no_match: number; left_mensa: number; no_match_pct: number; mean_wait_min: number | null }[];
+  no_match_reasons: Record<string, number>;
+  revenue_eur: number;
 }
 
 export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | null;
@@ -243,7 +306,8 @@ export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffi
 export interface Playback {
   seed: number;
   states: string[];
-  groups: [number, number, number, number, number?][];
+  groups: [number, number, number, number, number?, number?][];
+  menu?: { date: string; weekday: string; by_slot: Record<string, string[]>; servers: Record<string, string> };
   frames: number[][];
   item_db: number[][];
   entrances: [number, number][];

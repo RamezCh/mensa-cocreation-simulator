@@ -151,6 +151,16 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
   { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
   { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },
+  { key: "left_nothing_suitable_pct", label: "Left: nothing on the menu for them", unit: "%", better: "low", digits: 1 },
+  { key: "left_nothing_suitable", label: "Left: nothing on the menu for them", unit: "people", better: "low", digits: 0 },
+  { key: "no_dish_for_diet", label: "Found no dish for their diet", unit: "people", better: "low", digits: 0 },
+  { key: "no_dish_in_budget", label: "Found no dish within budget", unit: "people", better: "low", digits: 0 },
+  { key: "nothing_appealing", label: "Didn't fancy any dish", unit: "people", better: "low", digits: 0 },
+  { key: "snack_instead_of_meal", label: "Bought a snack instead of a meal", unit: "people", better: "low", digits: 0 },
+  { key: "came_along_without_food", label: "Came along with friends, no food", unit: "people", better: "low", digits: 0 },
+  { key: "groups_split_up", label: "Groups that split up to buy food", unit: "groups", better: "low", digits: 0 },
+  { key: "regroup_delay_min", label: "Time until a split group is together again", unit: "min", better: "low", digits: 1 },
+  { key: "revenue_eur", label: "Turnover", unit: "€", better: "high", digits: 0 },
   { key: "lunch_covers", label: "Lunch covers served", unit: "", better: "high", digits: 0 },
   { key: "mean_lunch_room_db", label: "Mean lunch room level", unit: "dB", better: "low", digits: 1 },
   { key: "peak_room_db", label: "Peak room level", unit: "dB", better: "low", digits: 1 },
@@ -376,3 +386,13 @@ export function queueSpot(g: QueueGeom, k: number): [number, number] {
 }
 
 export const dirLabel = (deg?: number | null) => (deg == null ? "auto" : `${Math.round(((deg % 360) + 360) % 360)}°`);
+
+export function foodSlots(layout: Layout): [string, number][] {
+  const c = new Map<string, number>();
+  for (const f of layout.room.features) {
+    if (f.type !== "food_line") continue;
+    const sl = f.counter_slot || f.offering || "main";
+    c.set(sl, (c.get(sl) ?? 0) + 1);
+  }
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}

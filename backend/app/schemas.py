@@ -62,6 +62,7 @@ class Feature(_Loose):
     landing_x: Optional[float] = None
     landing_y: Optional[float] = None
     staff_id: Optional[str] = None
+    counter_slot: Optional[str] = None
 
 
 class Room(_Loose):
@@ -188,6 +189,15 @@ class Persona(_Loose):
     seat_preferences: Dict[str, float] = Field(default_factory=lambda: {
         "anywhere": 0.3, "near_exit": 0.1, "near_entrance": 0.1, "near_food": 0.1,
         "quiet_back": 0.15, "by_the_wall": 0.15, "lounge": 0.1})
+    diet_mix: Dict[str, float] = Field(default_factory=lambda: {
+        "anything": 0.5, "no_pork": 0.05, "halal_kosher": 0.13, "vegetarian": 0.2, "vegan": 0.12})
+    max_spend_eur: float = Field(4.5, ge=0)
+    price_sensitivity: float = Field(0.35, ge=0)
+    taste: Dict[str, float] = Field(default_factory=lambda: {
+        "junk": 0.5, "pasta": 0.3, "sweet": 0.0, "asian": 0.2, "hearty": 0.2, "healthy": 0.2, "meat": 0.4})
+    soup_prob: float = Field(0.15, ge=0, le=1)
+    pickiness: float = Field(0.0)
+    no_match_leave_prob: float = Field(0.5, ge=0, le=1)
     category: Optional[str] = None
     color: Optional[str] = None
 
@@ -201,6 +211,34 @@ class StaffProfile(_Loose):
     color: Optional[str] = None
 
 
+class Dish(_Loose):
+    dish_id: str
+    name: str
+    category: Literal["main", "special", "soup", "extra"] = "main"
+    diet: Literal["vegan", "vegetarian", "fish", "meat"] = "vegan"
+    pork: bool = False
+    prices: Dict[str, float] = Field(default_factory=lambda: {"student": 2.0, "staff": 4.0, "guest": 4.6})
+    tags: List[str] = Field(default_factory=list)
+    popularity: float = Field(1.0, ge=0)
+    portion: float = Field(1.0, gt=0)
+    half_of: Optional[str] = None
+    counters: List[str] = Field(default_factory=list)
+
+
+class MenuDay(_Loose):
+    date: str
+    weekday: str = ""
+    dishes: List[Dish] = Field(default_factory=list)
+
+
+class Menu(_Loose):
+    menu_id: str
+    name: str = ""
+    mensa: Optional[str] = None
+    source_url: Optional[str] = None
+    days: List[MenuDay] = Field(default_factory=list)
+
+
 class SimulationParams(BaseModel):
     n_seeds: int = Field(20, ge=1, le=500)
     base_seed: int = 42
@@ -210,6 +248,7 @@ class SimulationParams(BaseModel):
     demand_scale: Optional[float] = Field(None, gt=0)
     playback: bool = True
     telemetry: Literal["none", "first_seed", "all"] = "first_seed"
+    menu_day: int = Field(0, ge=0)
 
 
 class SimulationRequest(BaseModel):
@@ -217,4 +256,5 @@ class SimulationRequest(BaseModel):
     params: SimulationParams = Field(default_factory=SimulationParams)
     personas: Optional[List[Persona]] = None
     staff: Optional[List[StaffProfile]] = None
+    menu: Optional[Menu] = None
     save_run: bool = True

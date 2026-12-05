@@ -60,6 +60,31 @@ export default function LiveView({ result, layout, personas }: Props) {
   }, [pb]);
 
   const nav = useMemo(() => (pb?.nav ? makeNav(pb.nav) : null), [pb]);
+  const kids = useMemo(() => {
+    const out = new Map<number, number[]>();
+    (pb?.groups ?? []).forEach((g, i) => {
+      const par = g[5] ?? -1;
+      if (par >= 0) out.set(par, [...(out.get(par) ?? []), i]);
+    });
+    return out;
+  }, [pb]);
+  const liveLayout = useMemo(() => {
+    const mm = pb?.menu;
+    if (!mm) return layout;
+    const short = (x: string) => (x.length > 13 ? `${x.slice(0, 12)}…` : x);
+    return {
+      ...layout,
+      room: {
+        ...layout.room,
+        features: layout.room.features.map((f) => {
+          const sl = mm.servers[f.id];
+          if (f.type !== "food_line" || !sl) return f;
+          const names = mm.by_slot[sl] ?? [];
+          return { ...f, label: names.length ? `${sl} · ${short(names[0])}` : sl };
+        }),
+      },
+    };
+  }, [layout, pb]);
   const finder = useMemo(() => (nav ? new PathFinder(nav) : null), [nav]);
   const targetCache = useRef(new Map<number, Map<string, Target>>());
   useEffect(() => { targetCache.current = new Map(); }, [pb, layout]);
@@ -128,8 +153,12 @@ export default function LiveView({ result, layout, personas }: Props) {
         const prev = A.get(gi);
         add(prev ? center(prev) : pb.entrances[ent] ?? pb.entrances[0], center(e), size);
       }
-      for (const [gi, e] of A)
-        if (!B.has(gi)) add(center(e), pb.exits[pb.groups[gi][3]] ?? pb.exits[0], pb.groups[gi][1]);
+      for (const [gi, e] of A) {
+        if (B.has(gi)) continue;
+        const par = pb.groups[gi][5] ?? -1;
+        const toward = par >= 0 && B.has(par) ? center(B.get(par)!) : (pb.exits[pb.groups[gi][3]] ?? pb.exits[0]);
+        add(center(e), toward, pb.groups[gi][1]);
+      }
     }
     const top = Math.max(4, ...acc.flat()) * 0.6;
     const both = heatMode === "both";
@@ -176,7 +205,8 @@ export default function LiveView({ result, layout, personas }: Props) {
         const it = items[e.item];
         const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
         const spots = seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
-        for (let k = 0; k < size; k++) {
+        const here = bits.length ? bits.length : size;
+        for (let k = 0; k < here; k++) {
           const b = bits[k] ?? k;
           out.set(`${gi}_${k}`, { p: spots[b % spots.length], gi, k });
         }
@@ -234,8 +264,21 @@ export default function LiveView({ result, layout, personas }: Props) {
     const a = TA.get(key), b = TB.get(key);
     const gi = (a ?? b)!.gi, k = (a ?? b)!.k;
     const g = pb.groups[gi];
-    const start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
-    const end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
+    let start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
+    let end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
+    if (!a) {
+      const joining = (kids.get(gi) ?? []).filter((c) => A.has(c) && !B.has(c));
+      if (joining.length) {
+        const c = joining[k % joining.length];
+        const ta = TA.get(`${c}_${k % pb.groups[c][1]}`) ?? TA.get(`${c}_0`);
+        if (ta) start = ta.p;
+      }
+    }
+    const par = g[5] ?? -1;
+    if (!b && par >= 0 && B.has(par)) {
+      const pk = [...TB.values()].filter((x) => x.gi === par);
+      if (pk.length) end = pk[k % pk.length].p;
+    }
     const v = (g[4] ?? 130) / 100;
     const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
     const path = moved && finder ? finder.path(start, end) : [start, end];
@@ -306,7 +349,7 @@ export default function LiveView({ result, layout, personas }: Props) {
           </div>
         </div>
         <div className="plan-wrap">
-          <Floorplan layout={layout} selection={null} onSelect={() => {}} editable={false} overlay="none" period="lunch"
+          <Floorplan layout={liveLayout} selection={null} onSelect={() => {}} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveDots={dots} liveDb={showNoise ? dbNow : null}
             heatLayers={[noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l)} chairExtra={chairExtra} />
         </div>
@@ -337,6 +380,17 @@ export default function LiveView({ result, layout, personas }: Props) {
           </div>
         </div>
 
+        {pb.menu && (
+          <>
+            <h3>Today's menu · {pb.menu.weekday} {pb.menu.date}</h3>
+            <ul className="menu-list">
+              {Object.entries(pb.menu.by_slot).map(([sl, names]) => (
+                <li key={sl}><b>Counter {sl}:</b> {names.join(" · ") || "–"}</li>
+              ))}
+            </ul>
+            <p className="muted small">Friends who want different dishes split up, queue at different counters and meet again at their table.</p>
+          </>
+        )}
         {pb.staff && Object.keys(pb.staff).length > 0 && (
           <>
             <h3>Cashiers on duty</h3>

@@ -289,3 +289,34 @@ label.inline input[type="time"] { width: auto; }
 .dir-pad { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; margin: 4px 0; }
 .dir-pad button { padding: 4px 0; font-size: 15px; }
 .dir-pad button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.menu-editor .row.wrap { flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.day-tabs { margin: 10px 0; flex-wrap: wrap; }
+.slot-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 8px 0; }
+.slot-card { border: 1px solid #d9dde3; border-radius: 8px; padding: 8px 10px; background: #fafbfc; }
+.slot-card ul { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; }
+.slot-head { font-weight: 600; }
+.menu-table input.wide-input { width: 100%; min-width: 220px; }
+.menu-table input.price { width: 64px; }
+.menu-table td.tags { white-space: nowrap; }
+.chip { font-size: 11px; padding: 2px 6px; margin: 1px; border-radius: 10px; border: 1px solid #c8ccd2; background: #fff; cursor: pointer; }
+.chip.on { background: #2b2d42; color: #fff; border-color: #2b2d42; }
+.chip.auto { border-style: dashed; border-color: #2b2d42; background: #eef0f4; }
+.food-results { margin-top: 18px; }
+.food-results h4 { margin: 14px 0 6px; }
+.food-table .bar-col { min-width: 140px; }
+.hbar { display: inline-block; width: 90px; height: 9px; background: #eef0f4; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+.hbar div { height: 100%; background: #e9a400; border-radius: 4px; }
+.food-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1300px) { .food-grid { grid-template-columns: 1fr; } }
+.reason-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.reason { border: 1px solid #d9dde3; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; min-width: 130px; }
+.reason b { font-size: 18px; }
+.matrix-wrap { overflow-x: auto; }
+.matrix { border-collapse: collapse; font-size: 12px; }
+.matrix th, .matrix td { border: 1px solid #e3e6ea; padding: 3px 6px; text-align: center; }
+.matrix thead th { vertical-align: bottom; max-width: 90px; font-weight: 500; }
+.matrix thead th span { display: inline-block; max-width: 90px; white-space: normal; }
+.matrix tbody th { text-align: left; white-space: nowrap; font-weight: 500; }
+.menu-list { padding-left: 16px; font-size: 12.5px; margin: 4px 0; }
+.menu-list li { margin-bottom: 3px; }
+button.link { background: none; border: none; color: #3558c6; padding: 0; cursor: pointer; text-align: left; }

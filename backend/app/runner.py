@@ -16,8 +16,9 @@ import numpy as np
 warnings.filterwarnings("ignore", message="Mean of empty slice")
 
 from .acoustics import effective_gamma
-from .engine import PERIODS, prepare, run_seed
-from .schemas import ACTIVE_STATES, ALL_STATES, FLOW_STATES, Layout, Persona, SimulationParams
+from . import menu as menu_lib
+from .engine import NOMATCH_REASONS, PERIODS, build_menu_ctx, prepare, run_seed
+from .schemas import ACTIVE_STATES, ALL_STATES, FLOW_STATES, Layout, Menu, Persona, SimulationParams
 from .validation import validate_layout
 
 TELEMETRY_COLUMNS = ["layout_id", "seed", "minute", "group_id", "persona_id", "group_size", "state",
@@ -102,6 +103,23 @@ def _flow_kpis(res: Dict, arrived: float, lo: int, hi: int) -> Dict:
         "card_topups": float(res["topup_people"]),
         "turned_away_no_cash": float(res["p_nocash"].sum()),
         "sent_back_to_top_up": float(res["p_forgot"].sum()),
+        "revenue_eur": float(res["revenue"]),
+        **(_menu_kpis(res, arrived) if res.get("menu_on") else {}),
+    }
+
+
+def _menu_kpis(res: Dict, arrived: float) -> Dict:
+    nr = res["nomatch_reason"]
+    return {
+        "left_nothing_suitable": float(res["nomatch_left"]),
+        "left_nothing_suitable_pct": 100.0 * res["nomatch_left"] / arrived if arrived else 0.0,
+        "no_dish_for_diet": float(nr[NOMATCH_REASONS.index("diet")]),
+        "no_dish_in_budget": float(nr[NOMATCH_REASONS.index("budget")]),
+        "nothing_appealing": float(nr[NOMATCH_REASONS.index("taste")]),
+        "snack_instead_of_meal": float(res["nomatch_snack"]),
+        "came_along_without_food": float(res["came_along"]),
+        "groups_split_up": float(res["split_groups"]),
+        "regroup_delay_min": float(res["regroup_min"]),
     }
 
 
@@ -112,7 +130,7 @@ def circularity_pct(layout: Layout) -> float:
 
 
 def run_simulation(layout: Layout, personas: List[Persona], params: SimulationParams,
-                   runs_dir: Optional[Path] = None, staff: Optional[list] = None) -> Dict:
+                   runs_dir: Optional[Path] = None, staff: Optional[list] = None, menu: Optional[Menu] = None) -> Dict:
     t0 = time.time()
     gamma_base = params.absorption_gamma if params.absorption_gamma is not None else layout.room.absorption_gamma
     baffles = params.ceiling_baffles if params.ceiling_baffles is not None else layout.room.ceiling_baffles
@@ -122,6 +140,10 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
 
     validation = validate_layout(layout)
     prep = prepare(layout, gamma, T)
+    day = None
+    if menu is not None and menu.days:
+        day = menu.days[min(params.menu_day, len(menu.days) - 1)]
+    ctx = build_menu_ctx(day, prep.servers) if prep.flow_enabled else None
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     seeds = [params.base_seed + k for k in range(params.n_seeds)]
@@ -131,7 +153,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     for k, seed in enumerate(seeds):
         want_tel = params.telemetry == "all" or (params.telemetry == "first_seed" and k == 0)
         r = run_seed(prep, personas, seed, record_telemetry=want_tel, demand_scale=demand,
-                     record_playback=params.playback and k == 0, staff=staff)
+                     record_playback=params.playback and k == 0, staff=staff, menu_ctx=ctx)
         if r.get("playback"):
             playback = {**r["playback"], "seed": seed, "states": ALL_STATES}
         r["playback"] = None
@@ -236,7 +258,8 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         for i, sv in enumerate(prep.servers):
             seg = slice(lo, hi) if hi > lo else slice(None)
             servers[sv["fid"]] = {
-                "kind": sv["kind"], "label": sv["label"], "offering": sv["offering"],
+                "kind": sv["kind"], "label": sv["label"], "offering": sv["offering"], "slot": sv.get("slot"),
+                "dishes": (ctx["by_slot"].get(sv["slot"], []) if ctx and sv["kind"] == "food" else None),
                 "queue_capacity": sv["cap_people"],
                 "mean_queue_lunch": round(float(qlen[i, seg].mean()), 2),
                 "peak_queue": round(float(peaks[i]), 1),
@@ -256,9 +279,19 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
             pk["queue_balk_pct"] = round(100.0 * float(mean_of("p_qbalk")[i]) / pk["visitors"], 2) if pk["visitors"] else 0.0
             pk["mean_purchase_wait_min"] = None if math.isnan(pw[i]) else round(float(pw[i]), 1)
 
+    food = None
+    if ctx:
+        food = _food_results(ctx, results, personas, servers, prep)
+        pspend = mean_of("p_spend")
+        pnf = mean_of("p_nofood")
+        for i, pk in enumerate(persona_kpis):
+            pk["left_nothing_suitable_pct"] = round(100.0 * float(pnf[i]) / pk["visitors"], 2) if pk["visitors"] else 0.0
+            pk["mean_spend_eur"] = None if math.isnan(pspend[i]) else round(float(pspend[i]), 2)
+
     return {
         "run_id": run_id,
         "servers": servers,
+        "food": food,
         "flow_enabled": prep.flow_enabled,
         "layout_id": layout.layout_id,
         "layout_name": layout.name or layout.layout_id,
@@ -277,6 +310,52 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "validation": {k: v for k, v in validation.items() if k != "egress"},
         "telemetry_file": telemetry_file,
         "playback": playback,
+    }
+
+
+def _food_results(ctx: dict, results: List[Dict], personas: List[Persona], servers: Dict, prep) -> Dict:
+    def mean(key):
+        return np.nanmean(np.stack([r[key] for r in results]), axis=0)
+
+    sold = mean("dish_sold")
+    dp = mean("dish_persona")
+    total = float(sold.sum()) or 1.0
+    dishes = []
+    for i, d in enumerate(ctx["dishes"]):
+        dishes.append({
+            "dish_id": d["dish_id"], "name": d["name"], "category": d["category"], "diet": d["diet"],
+            "pork": bool(d.get("pork")), "price_student": d["prices"].get("student"), "counters": d["counters"],
+            "sold": round(float(sold[i]), 1), "share_pct": round(100.0 * float(sold[i]) / total, 1),
+            "by_persona": {p.persona_id: round(float(dp[j, i]), 1) for j, p in enumerate(personas)},
+        })
+    slots = {}
+    for sl, n in ctx["slots"].items():
+        fids = [sv["fid"] for sv in prep.servers if sv["kind"] == "food" and sv["slot"] == sl]
+        srv = [servers[f] for f in fids if f in servers]
+        slots[sl] = {
+            "lines": n, "dishes": ctx["by_slot"].get(sl, []), "features": fids,
+            "served": round(sum(s["served_people"] for s in srv), 1),
+            "peak_queue": round(max([s["peak_queue"] for s in srv], default=0.0), 1),
+            "utilization_lunch_pct": round(float(np.mean([s["utilization_lunch_pct"] for s in srv])) if srv else 0.0, 1),
+        }
+    dpp, dbuy, dnm, dleft, dwait = (mean(k) for k in ("diet_people", "diet_buy", "diet_nomatch", "diet_left", "diet_wait"))
+    diets = []
+    for i, dt in enumerate(menu_lib.DIET_TYPES):
+        diets.append({
+            "diet": dt, "label": menu_lib.DIET_LABELS[dt], "people": round(float(dpp[i]), 1),
+            "bought_meal": round(float(dbuy[i]), 1), "no_match": round(float(dnm[i]), 1),
+            "left_mensa": round(float(dleft[i]), 1),
+            "no_match_pct": round(100.0 * float(dnm[i]) / float(dpp[i]), 1) if dpp[i] else 0.0,
+            "mean_wait_min": None if math.isnan(dwait[i]) else round(float(dwait[i]), 1),
+        })
+    nr = mean("nomatch_reason")
+    return {
+        "date": ctx["date"], "weekday": ctx["weekday"],
+        "dishes": sorted(dishes, key=lambda x: -x["sold"]),
+        "slots": slots,
+        "diets": diets,
+        "no_match_reasons": {r: round(float(nr[i]), 1) for i, r in enumerate(NOMATCH_REASONS)},
+        "revenue_eur": round(float(np.mean([r["revenue"] for r in results])), 2),
     }
 
 

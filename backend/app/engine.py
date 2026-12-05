@@ -8,6 +8,7 @@ from typing import Dict, List, Optional
 import numpy as np
 
 from . import geometry as G
+from . import menu as menu_lib
 from .acoustics import QUEUE_CHATTER_DB, AcousticField, emission_db
 from .schemas import ACTIVE_STATES, ALL_STATES, TASK_TO_STATE, TASKS, Layout, Persona
 
@@ -33,9 +34,16 @@ BORROW_RADIUS_M = 6.0
 SELF_SCOOP_STATIONS = {"bakery", "salad", "soup", "yoghurt", "fruit", "dessert"}
 DEFAULT_STAFF = [{"staff_id": "AVERAGE", "name": "Average speed", "time_factor": 1.0, "weight": 1.0}]
 SELF_SERVICE_SPEED_KINDS = SELF_SCOOP_STATIONS | {"cutlery", "topup"}
-PRICES = {"student": {"meal": 3.2, "breakfast": 2.2, "snack": 1.8},
-          "staff": {"meal": 4.8, "breakfast": 2.8, "snack": 2.2},
-          "guest": {"meal": 6.2, "breakfast": 3.4, "snack": 2.6}}
+PRICES = {"student": {"meal": 2.5, "breakfast": 1.6, "snack": 1.3},
+          "staff": {"meal": 4.6, "breakfast": 2.0, "snack": 1.6},
+          "guest": {"meal": 5.3, "breakfast": 2.3, "snack": 1.8}}
+PG_IDX = {"student": 0, "staff": 1, "guest": 2}
+DIET_IDX = {d: i for i, d in enumerate(menu_lib.DIET_TYPES)}
+NOMATCH_REASONS = ["diet", "budget", "queue", "taste"]
+CHOICE_QUEUE_WEIGHT = 0.12
+NOTHING_UTILITY = -1.5
+SPEND_SPREAD = 0.25
+WANDER_PROB = 0.35
 SEAT_PREFS = ("anywhere", "near_exit", "near_entrance", "near_food", "quiet_back", "by_the_wall", "lounge")
 LOUNGE_WORDS = ("sofa", "armchair", "lounge", "couch")
 NO_CHAIR_WORDS = ("sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch")
@@ -245,6 +253,7 @@ def _server_specs(layout: Layout) -> List[dict]:
             act = tuple(f.active_min)
         out.append({
             "fid": f.id, "kind": kind, "pos": pos, "offering": (f.offering or "main") if kind == "food" else None,
+            "slot": (f.counter_slot or f.offering or "main") if kind == "food" else None,
             "service_min": (f.service_s_per_person or svc_s) / 60.0,
             "cap_people": int(f.queue_capacity if f.queue_capacity is not None else qcap),
             "active": (int(act[0]), int(act[1])),
@@ -385,6 +394,74 @@ class Group:
     borrowed: list = field(default_factory=list)
     ent: int = 0
     ext: int = 0
+    parent: Optional["Group"] = None
+    present: Optional[int] = None
+    pending: int = 0
+    dishes: list = field(default_factory=list)
+    diets: list = field(default_factory=list)
+    prices: list = field(default_factory=list)
+    extra_slots: list = field(default_factory=list)
+    soup_extra: int = 0
+    portion_factor: float = 1.0
+    join_at: int = 0
+    wander_pos: Optional[tuple] = None
+    first_ready: int = -1
+    came_from: Optional[tuple] = None
+    gone: bool = False
+
+
+def pres(g: "Group") -> int:
+    return g.size if g.present is None else g.present
+
+
+def present_bits(g: "Group") -> int:
+    if g.present is None or g.present >= g.size:
+        return g.seats
+    out, k, b = 0, 0, g.seats
+    while b and k < g.present:
+        low = b & -b
+        out |= low
+        b ^= low
+        k += 1
+    return out
+
+
+def build_menu_ctx(day, specs: List[dict]) -> Optional[dict]:
+    if day is None:
+        return None
+    raw = [d.model_dump() if hasattr(d, "model_dump") else dict(d) for d in (day.dishes if hasattr(day, "dishes") else day.get("dishes", []))]
+    slots: Dict[str, int] = defaultdict(int)
+    for sp in specs:
+        if sp["kind"] == "food":
+            slots[sp["slot"]] += 1
+    if not slots:
+        return None
+    dishes = [d for d in raw if d.get("category") in menu_lib.COUNTER_CATEGORIES and d.get("popularity", 1.0) > 0]
+    assign = menu_lib.assign_counters(dishes, dict(slots))
+    for d in dishes:
+        d["counters"] = [c for c in assign.get(d["dish_id"], []) if c in slots]
+    dishes = [d for d in dishes if d["counters"]]
+    if not dishes:
+        return None
+    soup = next((i for i, d in enumerate(dishes) if d["category"] == "soup"), None)
+    by_slot: Dict[str, List[str]] = {sl: [] for sl in slots}
+    for d in dishes:
+        for c in d["counters"]:
+            by_slot[c].append(d["name"])
+    return {
+        "dishes": dishes,
+        "price": np.array([[float(d["prices"].get(k, d["prices"].get("student", 2.0))) for k in menu_lib.PRICE_GROUPS]
+                           for d in dishes]),
+        "logpop": np.log(np.array([max(1e-6, float(d.get("popularity", 1.0))) for d in dishes])),
+        "is_meat": np.array([d["diet"] in ("meat", "fish") for d in dishes]),
+        "tags": [list(d.get("tags", [])) for d in dishes],
+        "elig": {dt: np.array([menu_lib.eligible(dt, d) for d in dishes]) for dt in menu_lib.DIET_TYPES},
+        "soup": soup,
+        "slots": dict(slots),
+        "by_slot": by_slot,
+        "date": getattr(day, "date", None) if hasattr(day, "date") else day.get("date"),
+        "weekday": getattr(day, "weekday", "") if hasattr(day, "weekday") else day.get("weekday", ""),
+    }
 
 
 DEFAULT_PURCHASE = {"eat": "meal", "socialize": "snack"}
@@ -431,7 +508,8 @@ def generate_groups(personas: List[Persona], rng: np.random.Generator, T: int, d
 
 
 def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_telemetry: bool = False,
-             demand_scale: float = 1.0, record_playback: bool = False, staff: Optional[list] = None) -> Dict:
+             demand_scale: float = 1.0, record_playback: bool = False, staff: Optional[list] = None,
+             menu_ctx: Optional[dict] = None) -> Dict:
     rng = np.random.default_rng(seed)
     T, n = prep.T, prep.n
     fld = prep.field
@@ -459,6 +537,33 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             stations_by_kind[sv.spec["station_kind"]].append(sv)
     flow_on = prep.flow_enabled
     S = len(servers)
+    slot_srv: Dict[str, List[Server]] = defaultdict(list)
+    for sv in foods:
+        slot_srv[sv.spec["slot"]].append(sv)
+    ctx = menu_ctx
+    nD = len(ctx["dishes"]) if ctx else 0
+    nDT = len(menu_lib.DIET_TYPES)
+    dish_sold = np.zeros(nD)
+    dish_persona = np.zeros((nP, nD))
+    diet_people = np.zeros(nDT)
+    diet_buy = np.zeros(nDT)
+    diet_nomatch = np.zeros(nDT)
+    diet_left = np.zeros(nDT)
+    diet_wait_num = np.zeros(nDT)
+    diet_wait_den = np.zeros(nDT)
+    nomatch_reason = np.zeros(len(NOMATCH_REASONS))
+    nomatch_left = 0
+    nomatch_snack = 0
+    came_along = 0
+    p_nofood = np.zeros(nP)
+    p_spend = np.zeros(nP)
+    p_buyers = np.zeros(nP)
+    revenue = 0.0
+    split_groups = 0
+    parties_n = 0
+    regroup_sum = 0.0
+    regroup_n = 0
+    joiners: List[Group] = []
     pool = [sp if isinstance(sp, dict) else sp.model_dump() for sp in (staff or DEFAULT_STAFF)] or DEFAULT_STAFF
     by_id = {sp["staff_id"]: sp for sp in pool}
     sw = np.array([max(0.0, float(sp.get("weight", 1.0))) for sp in pool])
@@ -532,6 +637,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         g.ext = int(rng_door.integers(len(exits)))
         g.pos = entrances[g.ent]
         g.pb = gi
+    ents: List[Group] = list(groups)
     rng_pref = np.random.default_rng(seed + 31337)
     seat_items = [j for j, it in enumerate(prep.layout.items) if any(m.seat_capacity > 0 for m in it.modes)]
     for g in groups:
@@ -553,7 +659,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     pb = None
     if record_playback:
         ins = fld.grid["inside"]
-        pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps))] for g in groups], "frames": [], "item_db": [],
+        pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), -1] for g in groups],
+              "frames": [], "item_db": [],
               "entrances": entrances, "exits": exits,
               "chair_moves": [],
               "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"],
@@ -567,6 +674,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                              "inside": ["".join("1" if v else "0" for v in row) for row in ins.tolist()],
                              "every_min": NOISE_GRID_EVERY_MIN, "frames": []}}
 
+    if pb is not None and ctx:
+        pb["menu"] = {"date": ctx["date"], "weekday": ctx["weekday"], "by_slot": ctx["by_slot"],
+                      "servers": {sv.spec["fid"]: sv.spec["slot"] for sv in foods}}
     if pb is not None:
         pb["staff"] = {sv.spec["fid"]: {"name": sv.staff.get("name"), "time_factor": sv.staff.get("time_factor", 1.0),
                                          "color": sv.staff.get("color")}
@@ -612,6 +722,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         sk = s.spec["station_kind"]
         if kind == "food" or (kind == "station" and sk in SELF_SCOOP_STATIONS):
             mu *= g.persona.portion_size / g.persona.scoop_speed
+            if kind == "food":
+                mu *= g.portion_factor
         elif kind == "tray" or (kind == "station" and sk in SELF_SERVICE_SPEED_KINDS):
             mu /= g.persona.scoop_speed
         elif kind == "cashier" and getattr(s, "staff", None):
@@ -657,6 +769,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     def visit_next(g: Group, t: int, kinds: list) -> bool:
         while kinds:
             k = kinds.pop(0)
+            if k.startswith("food:"):
+                open_f = [sv for sv in slot_srv.get(k[5:], []) if sv.is_open(t)]
+                if open_f:
+                    enqueue(min(open_f, key=lambda q: (q.work(), rng.random())), g, "QUEUE_FOOD")
+                    return True
+                continue
             open_s = [sv for sv in stations_by_kind.get(k, []) if sv.is_open(t)]
             if open_s:
                 enqueue(min(open_s, key=lambda q: (q.work(), rng.random())), g, "AT_STATION")
@@ -684,19 +802,22 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         open_m = [sv for sv in stations_by_kind.get("topup", []) if sv.is_open(t)]
         return min(open_m, key=lambda q: (q.work(), rng.random())) if open_m else None
 
-    def check_balance(g: Group, t: int, kind: str) -> bool:
+    def check_balance(g: Group, t: int, kind: str, prices: Optional[list] = None, alone: Optional[bool] = None) -> bool:
         nonlocal no_cash_people
         g.topup_n, g.topup_first, g.topup_forgot = 0, False, False
         if topup_machine(t) is None:
             return True
         p = g.persona
-        price = PRICES.get(p.price_group, PRICES["student"]).get(kind, 3.0)
+        if prices:
+            price = np.array(prices, dtype=float)
+        else:
+            price = np.full(g.size, PRICES.get(p.price_group, PRICES["student"]).get(kind, 3.0))
         bal = rng.exponential(max(0.01, p.balance_mean_eur), g.size) if p.balance_mean_eur > 0 else np.zeros(g.size)
         need = int((bal < price).sum())
         if need == 0:
             return True
         no_cash = int(rng.binomial(need, 1.0 - p.has_cash_prob))
-        if no_cash and g.size == 1:
+        if no_cash and (alone if alone is not None else g.size == 1):
             no_cash_people += 1
             p_nocash[g.pidx] += 1
             return False
@@ -722,6 +843,172 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         else:
             next_step(g, t)
 
+    def choose_meals(g: Group, t: int, lane_wait: float):
+        p = g.persona
+        pg = PG_IDX.get(p.price_group, 0)
+        mix = {k: max(0.0, float(v)) for k, v in (p.diet_mix or {}).items() if k in DIET_IDX}
+        if not mix or sum(mix.values()) <= 0:
+            mix = {"anything": 1.0}
+        dkeys = list(mix)
+        dw = np.array([mix[k] for k in dkeys])
+        dw = dw / dw.sum()
+        slot_wait = {}
+        for sl, ss in slot_srv.items():
+            op = [sv.work() for sv in ss if sv.is_open(t)]
+            if op:
+                slot_wait[sl] = min(op)
+        dishes = ctx["dishes"]
+        price = ctx["price"][:, pg]
+        base = ctx["logpop"] - p.price_sensitivity * price
+        taste = p.taste or {}
+        for i, tg in enumerate(ctx["tags"]):
+            base[i] += sum(float(taste.get(x, 0.0)) for x in tg)
+        meat_bonus = float(taste.get("meat", 0.0)) * ctx["is_meat"]
+        wait_d = np.array([min([slot_wait[c] for c in d["counters"] if c in slot_wait], default=np.inf) for d in dishes])
+        q_ok = wait_d + lane_wait <= p.queue_patience_min
+        out = []
+        for _ in range(g.size):
+            dt = dkeys[int(rng.choice(len(dkeys), p=dw))]
+            cap = p.max_spend_eur * math.exp(rng.normal(0.0, SPEND_SPREAD))
+            el = ctx["elig"][dt]
+            af = el & (price <= cap)
+            ok = af & q_ok & np.isfinite(wait_d)
+            u = base - CHOICE_QUEUE_WEIGHT * np.where(np.isfinite(wait_d), wait_d, 0.0) + rng.gumbel(size=nD)
+            if dt in ("anything", "no_pork"):
+                u = u + meat_bonus
+            u[~ok] = -np.inf
+            u0 = NOTHING_UTILITY + p.pickiness + rng.gumbel()
+            best = int(np.argmax(u)) if ok.any() else -1
+            if best >= 0 and u[best] > u0:
+                out.append((dt, cap, best, None))
+            else:
+                reason = "diet" if not el.any() else "budget" if not af.any() else "queue" if not ok.any() else "taste"
+                out.append((dt, cap, None, reason))
+        return out, slot_wait
+
+    def start_meal(pg_: Group, t: int, slot: str, members: list, alone: Optional[bool]) -> bool:
+        nonlocal revenue
+        pgi = PG_IDX.get(pg_.persona.price_group, 0)
+        pool = [sv for sv in slot_srv[slot] if sv.is_open(t)]
+        s = min(pool, key=lambda q: (q.work(), rng.random()))
+        pg_.dishes = [m[2] for m in members]
+        pg_.diets = [m[0] for m in members]
+        prices, extra, n_soup = [], set(), 0
+        soup = ctx["soup"]
+        for dt, cap, di, _ in members:
+            if di is None:
+                prices.append(0.0)
+                continue
+            pr = float(ctx["price"][di, pgi])
+            if (soup is not None and di != soup and rng.random() < pg_.persona.soup_prob
+                    and pr + ctx["price"][soup, pgi] <= cap):
+                pr += float(ctx["price"][soup, pgi])
+                n_soup += 1
+                sl = ctx["dishes"][soup]["counters"]
+                if slot not in sl:
+                    extra.add(min(sl, key=lambda c: min([q.work() for q in slot_srv[c]], default=0.0)))
+            prices.append(pr)
+        pg_.prices = prices
+        pg_.soup_extra = n_soup
+        pg_.extra_slots = sorted(extra)
+        por = [ctx["dishes"][m[2]].get("portion", 1.0) for m in members if m[2] is not None]
+        pg_.portion_factor = float(np.mean(por)) if por else 1.0
+        if not check_balance(pg_, t, "meal", prices, alone):
+            return False
+        pg_.purchase, pg_.queue_start = "meal", t
+        build_plan(pg_, "meal")
+        pg_.plan = [f"food:{x}" for x in pg_.extra_slots] + pg_.plan
+        if not take_tray_then(pg_, t, s):
+            start_flow(pg_, t, s, "QUEUE_FOOD")
+        return True
+
+    def menu_purchase(g: Group, t: int, lane_wait: float) -> str:
+        nonlocal nomatch_left, nomatch_snack, came_along, split_groups, parties_n
+        choices, slot_wait = choose_meals(g, t, lane_wait)
+        for dt, _, di, reason in choices:
+            diet_people[DIET_IDX[dt]] += 1
+            if di is None:
+                diet_nomatch[DIET_IDX[dt]] += 1
+                nomatch_reason[NOMATCH_REASONS.index(reason)] += 1
+            else:
+                diet_buy[DIET_IDX[dt]] += 1
+        buyers = [c for c in choices if c[2] is not None]
+        if not buyers:
+            reasons = [c[3] for c in choices]
+            if reasons.count("queue") * 2 >= len(reasons):
+                best = min([sv for sv in foods if sv.is_open(t)], key=lambda q: q.work())
+                s_qbalk[best.idx] += g.size
+                return "balk"
+            if rng.random() < g.persona.no_match_leave_prob:
+                nomatch_left += g.size
+                p_nofood[g.pidx] += g.size
+                for c in choices:
+                    diet_left[DIET_IDX[c[0]]] += 1
+                return "nofood"
+            nomatch_snack += g.size
+            return "snack"
+        came_along += len(choices) - len(buyers)
+        dish_slot = {}
+        for c in buyers:
+            di = c[2]
+            if di not in dish_slot:
+                cs = [x for x in ctx["dishes"][di]["counters"] if x in slot_wait]
+                dish_slot[di] = min(cs, key=lambda x: (slot_wait[x], rng.random()))
+        parties: Dict[str, list] = defaultdict(list)
+        for c in buyers:
+            parties[dish_slot[c[2]]].append(c)
+        big = max(parties, key=lambda k: len(parties[k]))
+        parties[big].extend(c for c in choices if c[2] is None)
+        if len(parties) == 1:
+            if not start_meal(g, t, big, parties[big], None):
+                return "nocash"
+            return "queued"
+        split_groups += 1
+        parties_n += len(parties)
+        g.state, g.present, g.pending = "SPLIT", 0, len(parties)
+        for k_, (sl, mem) in enumerate(sorted(parties.items())):
+            c = Group(f"{g.gid}_p{k_}", g.pidx, g.persona, len(mem), t, g.steps)
+            c.parent, c.ent, c.ext, c.pos, c.step = g, g.ent, g.ext, g.pos, g.step
+            c.pref, c.anchor = g.pref, g.anchor
+            c.pb = len(ents)
+            ents.append(c)
+            if pb is not None:
+                pb["groups"].append([g.pidx, c.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), g.pb])
+            start_meal(c, t, sl, mem, False)
+        return "queued"
+
+    def party_done(c: Group, t: int):
+        par = c.parent
+        if c in in_flow:
+            in_flow.remove(c)
+        c.server = None
+        par.pending -= 1
+        if par.gone:
+            c.parent = None
+            c.state = "SEARCHING"
+            depart(c, t, "COMPLETED")
+            if c.state == "RETURNING_DISHES" and c not in in_flow:
+                in_flow.append(c)
+            return
+        if par.state == "SPLIT":
+            par.present = c.size
+            par.has_tray = True
+            par.paid = True
+            par.purchase = "meal"
+            par.pos = c.pos
+            par.came_from = c.pos
+            par.first_ready = t
+            c.state = "MERGED"
+            seat_after_purchase(par, t)
+            return
+        c.state = "SEARCHING"
+        c.join_at = t + 1
+        if rng.random() < WANDER_PROB and seat_items:
+            j_ = seat_items[int(rng.integers(len(seat_items)))]
+            c.wander_pos = (float(item_xy[j_][0]), float(item_xy[j_][1]))
+            c.join_at += int(rng.integers(1, 3))
+        joiners.append(c)
+
     def begin_purchase(g: Group, t: int, kind: str) -> str:
         if not flow_on or kind == "none":
             return "skip"
@@ -730,6 +1017,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             return "skip"
         lane_wait = min(s.work() for s in open_l)
         patience = g.persona.queue_patience_min
+        if kind == "meal" and ctx and any(sv.is_open(t) for sv in foods):
+            r = menu_purchase(g, t, lane_wait)
+            if r != "snack":
+                return r
+            kind = "snack"
         if kind == "meal":
             open_f = [s for s in foods if s.is_open(t)]
             if open_f:
@@ -830,6 +1122,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         return -1
 
     def depart(g: Group, t: int, final: str):
+        g.gone = True
         if g.item >= 0:
             leave_seat(g, t)
         if g.has_tray and returns:
@@ -842,18 +1135,43 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             g.state = final
 
     def finish_purchase(g: Group, t: int):
-        nonlocal meals_sold, snacks_sold, breakfasts_sold
+        nonlocal meals_sold, snacks_sold, breakfasts_sold, revenue
         wait = t + 1 - (g.queue_start if g.queue_start is not None else t)
         waits_all.append((wait, g.size))
         p_wait_num[g.pidx] += wait * g.size
         p_wait_den[g.pidx] += g.size
-        if g.purchase == "meal":
+        if g.dishes:
+            nb = 0
+            for di, dt, pr in zip(g.dishes, g.diets, g.prices):
+                diet_wait_num[DIET_IDX[dt]] += wait
+                diet_wait_den[DIET_IDX[dt]] += 1
+                if di is None:
+                    continue
+                nb += 1
+                dish_sold[di] += 1
+                dish_persona[g.pidx, di] += 1
+                revenue += pr
+                p_spend[g.pidx] += pr
+                p_buyers[g.pidx] += 1
+            if ctx and ctx["soup"] is not None and g.soup_extra:
+                dish_sold[ctx["soup"]] += g.soup_extra
+                dish_persona[g.pidx, ctx["soup"]] += g.soup_extra
+            if nb:
+                waits_meal.append((wait, nb))
+            meals_sold += nb
+        elif g.purchase == "meal":
             waits_meal.append((wait, g.size))
             meals_sold += g.size
+            pr = PRICES.get(g.persona.price_group, PRICES["student"])["meal"]
+            revenue += pr * g.size
+            p_spend[g.pidx] += pr * g.size
+            p_buyers[g.pidx] += g.size
         elif g.purchase == "breakfast":
             breakfasts_sold += g.size
+            revenue += PRICES.get(g.persona.price_group, PRICES["student"])["breakfast"] * g.size
         else:
             snacks_sold += g.size
+            revenue += PRICES.get(g.persona.price_group, PRICES["student"])["snack"] * g.size
         if g.server is not None and g.server.spec.get("exit_pos"):
             g.pos = g.server.spec["exit_pos"]
         if g.topup_n:
@@ -867,6 +1185,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         seat_after_purchase(g, t)
 
     def seat_after_purchase(g: Group, t: int):
+        if g.parent is not None:
+            party_done(g, t)
+            return
         g.server = None
         if g in in_flow:
             in_flow.remove(g)
@@ -879,7 +1200,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             g.state = TASK_TO_STATE[TASKS[task]]
             g.remaining = dwell
             if g.state == "EATING" and t + 1 < T:
-                eat_starts[t + 1] += g.size
+                eat_starts[t + 1] += pres(g)
             seated.append(g)
         else:
             g.state = "SEARCHING"
@@ -888,6 +1209,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
 
     def record_balk(g: Group, t: int, task: int, queue: bool):
         nonlocal door_balks
+        g.gone = True
         g.state = "BALKED"
         p_balked[g.pidx] += g.size
         balk_t[g.pidx, t] += g.size
@@ -945,25 +1267,31 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
 
     def track_traffic(t: int, per: int):
         now: Dict[int, tuple] = {}
-        live = list(seated) + [g for g in searching if g.search_start <= t] + list(in_flow)
+        live = list(seated) + [g for g in searching if g.search_start <= t] + list(in_flow) + list(joiners)
         for g in live:
-            now[g.pb] = (g.pos, g.size, g.ent)
+            now[g.pb] = (g.pos, pres(g), g.ent)
         for gid, (pos, size, ent) in now.items():
             prev = last_xy.get(gid)
-            walk(prev[0] if prev else entrances[ent], pos, size, per)
+            start = prev[0] if prev else (ents[gid].came_from or entrances[ent])
+            walk(start, pos, size, per)
         for gid, (pos, size, _) in last_xy.items():
             if gid not in now:
-                walk(pos, exits[groups[gid].ext], size, per)
+                e = ents[gid]
+                if e.state == "MERGED":
+                    continue
+                walk(pos, exits[e.ext], size, per)
         last_xy.clear()
         last_xy.update(now)
 
     def record_frame(t: int, field_db: np.ndarray, E_src: np.ndarray):
         fr = []
         for g in seated:
-            fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, g.seats]
+            fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, present_bits(g)]
         for g in searching:
             if g.search_start <= t:
                 fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1, 0]
+        for c in joiners:
+            fr += [c.pb, STATE_IDX["SEARCHING"], int(round(c.pos[0] * 10)), int(round(c.pos[1] * 10)), -1, 0]
         for g in in_flow:
             fr += [g.pb, STATE_IDX[g.state], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1,
                    (g.server.idx + 1) if g.server is not None else 0]
@@ -987,8 +1315,13 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 record_balk(g, t, task, queue=True)
             elif r == "nocash":
                 g.state = "BALKED"
+                g.gone = True
                 p_balked[g.pidx] += g.size
                 balk_t[g.pidx, t] += g.size
+                log(t, g, "BALKED", -1, room_db[t - 1] if t else amb_db, 0.0, None)
+            elif r == "nofood":
+                g.state = "BALKED"
+                g.gone = True
                 log(t, g, "BALKED", -1, room_db[t - 1] if t else amb_db, 0.0, None)
             elif r == "skip":
                 g.state = "SEARCHING"
@@ -1086,7 +1419,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     occ[j] += g.size
                     item_groups[j] += 1
                     if g.state == "EATING":
-                        eat_starts[t] += g.size
+                        eat_starts[t] += pres(g)
                     seated.append(g)
                 elif t - g.search_start >= g.persona.balk_patience_min:
                     if not g.seated_ever:
@@ -1099,9 +1432,35 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     still.append(g)
             searching = still
 
+        if joiners:
+            keep = []
+            for c in joiners:
+                par = c.parent
+                if par is None or par.gone:
+                    c.parent = None
+                    depart(c, t, "COMPLETED")
+                    if c.state == "RETURNING_DISHES" and c not in in_flow:
+                        in_flow.append(c)
+                    continue
+                if t >= c.join_at and par.item >= 0 and par in seated:
+                    par.present = pres(par) + c.size
+                    par.remaining = max(par.remaining, int(round(0.8 * par.steps[par.step][1])))
+                    if par.state == "EATING":
+                        eat_starts[t] += c.size
+                    regroup_sum += t - par.first_ready
+                    regroup_n += 1
+                    c.state = "MERGED"
+                    continue
+                if c.wander_pos is not None and t < c.join_at - 1:
+                    c.pos = c.wander_pos
+                else:
+                    c.pos = par.pos
+                keep.append(c)
+            joiners = keep
+
         E_src = np.zeros(ns)
         for g in seated:
-            L = emission_db(g.state, g.size, g.persona.emission_db)
+            L = emission_db(g.state, pres(g), g.persona.emission_db)
             if g.state in ("CO_CREATING", "SOCIALIZING") and g.last_db > LOMBARD_THRESHOLD_DB:
                 L += min(LOMBARD_CAP_DB, LOMBARD_SLOPE * (g.last_db - LOMBARD_THRESHOLD_DB))
             g.E = 10.0 ** (L / 10.0)
@@ -1128,14 +1487,15 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             L = 10.0 * math.log10(amb_E + fieldE[j] + max(0.0, E_src[j] - g.E))
             g.last_db = L
             excess = max(0.0, L - g.persona.noise_limit_db)
-            state_people[STATE_IDX[g.state], t] += g.size
-            persona_people[g.pidx, t] += g.size
-            exp_db_num[t] += L * g.size
-            exp_db_den[t] += g.size
-            item_exp_num[j] += L * g.size
-            item_exp_den[j] += g.size
-            p_expdb[g.pidx] += L * g.size
-            p_pmin[g.pidx] += g.size
+            gp = pres(g)
+            state_people[STATE_IDX[g.state], t] += gp
+            persona_people[g.pidx, t] += gp
+            exp_db_num[t] += L * gp
+            exp_db_den[t] += gp
+            item_exp_num[j] += L * gp
+            item_exp_den[j] += gp
+            p_expdb[g.pidx] += L * gp
+            p_pmin[g.pidx] += gp
             if L > 60.0:
                 over60[j] += 1
             if excess > 0:
@@ -1188,9 +1548,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         seated = nxt
         for g in searching:
             if g.search_start <= t:
-                state_people[STATE_IDX["SEARCHING"], t] += g.size
-                persona_people[g.pidx, t] += g.size
+                state_people[STATE_IDX["SEARCHING"], t] += pres(g)
+                persona_people[g.pidx, t] += pres(g)
                 log(t, g, "SEARCHING", -1, room_db[t], 0.0, None)
+        for c in joiners:
+            state_people[STATE_IDX["SEARCHING"], t] += c.size
+            persona_people[c.pidx, t] += c.size
         for g in in_flow:
             state_people[STATE_IDX[g.state], t] += g.size
             persona_people[g.pidx, t] += g.size
@@ -1270,5 +1633,23 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "item_chairs_in": item_chairs_in,
         "playback": pb,
         "traffic": traffic,
+        "menu_on": bool(ctx),
+        "dish_sold": dish_sold,
+        "dish_persona": dish_persona,
+        "diet_people": diet_people,
+        "diet_buy": diet_buy,
+        "diet_nomatch": diet_nomatch,
+        "diet_left": diet_left,
+        "diet_wait": np.where(diet_wait_den > 0, diet_wait_num / np.maximum(diet_wait_den, 1), np.nan),
+        "nomatch_reason": nomatch_reason,
+        "nomatch_left": nomatch_left,
+        "nomatch_snack": nomatch_snack,
+        "came_along": came_along,
+        "p_nofood": p_nofood,
+        "p_spend": np.where(p_buyers > 0, p_spend / np.maximum(p_buyers, 1), np.nan),
+        "revenue": revenue,
+        "split_groups": split_groups,
+        "parties": parties_n,
+        "regroup_min": regroup_sum / regroup_n if regroup_n else float("nan"),
         "telemetry": dict(tel) if tel is not None else None,
     }

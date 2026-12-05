@@ -134,10 +134,10 @@ def bht_room():
         {"id": "CU2", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 19.9, "y": 14.0,
          "rotation_deg": 90, "width_m": 1.2, "depth_m": 0.6, "queue_dir_deg": 0},
     ]
-    offers = [("main", "Menu 1", 35.5), ("main", "Menu 1", 35.5), ("special", "Special", 34.9),
-              ("pasta", "Pasta", 34.9), ("veg", "Menu 2 veg", 35.5), ("veg", "Menu 2 veg", 35.5)]
-    for i, (off, lab, x) in enumerate(offers):
-        f.append({"id": f"L{i + 1}", "type": "food_line", "label": lab, "offering": off,
+    offers = [("main", "Menu 1", 35.5, "A"), ("main", "Menu 1", 35.5, "A"), ("special", "Special", 34.9, "C"),
+              ("pasta", "Pasta", 34.9, "D"), ("veg", "Menu 2 veg", 35.5, "B"), ("veg", "Menu 2 veg", 35.5, "B")]
+    for i, (off, lab, x, slot) in enumerate(offers):
+        f.append({"id": f"L{i + 1}", "type": "food_line", "label": lab, "offering": off, "counter_slot": slot,
                   "x": x, "y": round(3.6 + 2.1 * i, 2), "width_m": 2.0, "depth_m": 1.0, "noise_db": 60.0,
                   "service_s_per_person": 24 if off in ("special", "pasta") else 21, "queue_capacity": 6,
                   "active_min": [180, 390]})
@@ -252,11 +252,11 @@ def tu_room():
         {"id": "TU2", "type": "station", "station_kind": "topup", "label": "Top-up", "x": 38.25, "y": 10.0,
          "width_m": 0.7, "depth_m": 0.5},
     ]
-    lines = [("L1", "Essen 1", "main", 12.0, 90), ("L2", "Essen 2", "main", 15.6, 90),
-             ("L3", "Essen 3", "main", 17.6, -90), ("L4", "Aktionsstand", "special", 21.7, 90),
-             ("L5", "Pastatheke", "pasta", 25.8, 90), ("L6", "Salatbar", "veg", 28.8, 90)]
-    for fid, lab, off, x, rot in lines:
-        f.append({"id": fid, "type": "food_line", "label": lab, "offering": off, "x": x, "y": 3.0,
+    lines = [("L1", "Essen 1", "main", 12.0, 90, "Essen 1"), ("L2", "Essen 2", "main", 15.6, 90, "Essen 2"),
+             ("L3", "Essen 3", "main", 17.6, -90, "Essen 3"), ("L4", "Aktionsstand", "special", 21.7, 90, "Aktion"),
+             ("L5", "Pastatheke", "pasta", 25.8, 90, "Pasta"), ("L6", "Aktionsstand 2", "veg", 28.8, 90, "Aktion 2")]
+    for fid, lab, off, x, rot, slot in lines:
+        f.append({"id": fid, "type": "food_line", "label": lab, "offering": off, "counter_slot": slot, "x": x, "y": 3.0,
                   "rotation_deg": rot, "width_m": 4.4, "depth_m": 1.0, "noise_db": 60.0,
                   "service_s_per_person": 24 if off in ("special", "pasta") else 20, "queue_capacity": 7,
                   "active_min": [180, 390]})

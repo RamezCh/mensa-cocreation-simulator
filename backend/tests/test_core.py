@@ -301,3 +301,110 @@ def test_seat_preferences_spread_people_out():
     ys = np.array([it.y_m for it in lay.items])
     used = r["item_groups"] > 0
     assert (ys[used] < 12).sum() > 5 and (ys[used] > 18).sum() > 5
+
+
+def load_menu(mid):
+    from app.schemas import Menu
+    return Menu(**json.loads((DATA / "menus" / f"{mid}.json").read_text(encoding="utf-8")))
+
+
+def menu_ctx(lid, mid, day):
+    from app.engine import build_menu_ctx
+    lay = load(lid)
+    prep = prepare(lay, 1.5, 390)
+    return prep, build_menu_ctx(load_menu(mid).days[day], prep.servers)
+
+
+def test_menu_parser_reads_studierendenwerk_json_ld():
+    from app import menu as M
+    graph = {"@graph": [{"@type": "Menu", "name": "Speiseplan vom 08.12.2026", "hasMenuSection": [
+        {"name": "Essen", "hasMenuItem": [
+            {"name": "Boulette vom Schwein", "description": "an Senfsauce Enthält: Senf.",
+             "offers": [{"price": "3.45"}, {"price": "6.90"}, {"price": "7.95"}]},
+            {"name": "Seelachs", "offers": [{"price": "3.45"}, {"price": "6.90"}, {"price": "7.95"}]},
+            {"name": "Milchreis mit Zimt, Zucker", "offers": [{"price": "1.75"}, {"price": "3.5"}, {"price": "4.05"}],
+             "suitableForDiet": "https://schema.org/VegetarianDiet"},
+            {"name": "1/2 Milchreis mit Zimt, Zucker", "offers": [{"price": "1.10"}, {"price": "2.2"}, {"price": "2.55"}]}]},
+        {"name": "Desserts", "hasMenuItem": [{"name": "Pudding", "offers": [{"price": "0.75"}, {"price": "1.5"}, {"price": "1.75"}]}]}]}]}
+    html = '<script type="application/ld+json">' + json.dumps(graph) + "</script>"
+    day = M.parse_stw_html(html)[0]
+    by = {d["name"]: d for d in day["dishes"]}
+    assert day["weekday"] == "Tuesday" and len(by) == 4
+    assert by["Boulette vom Schwein an Senfsauce"]["diet"] == "meat" and by["Boulette vom Schwein an Senfsauce"]["pork"]
+    assert by["Seelachs"]["diet"] == "fish" and not by["Seelachs"]["pork"]
+    half = by["1/2 Milchreis mit Zimt, Zucker"]
+    assert half["half_of"] == by["Milchreis mit Zimt, Zucker"]["dish_id"] and half["diet"] == "vegetarian"
+    assert half["portion"] == 0.5 and "sweet" in half["tags"]
+    assert M.eligible("halal_kosher", by["Seelachs"]) and not M.eligible("halal_kosher", by["Boulette vom Schwein an Senfsauce"])
+    assert not M.eligible("no_pork", by["Boulette vom Schwein an Senfsauce"]) and M.eligible("vegetarian", half)
+
+
+def test_counter_assignment_pairs_middles_and_hints():
+    prep, ctx = menu_ctx("bht_mensa", "bht_week_2026_12_07", 1)
+    assert ctx["slots"] == {"A": 2, "B": 2, "C": 1, "D": 1}
+    assert all(ctx["by_slot"][s] for s in "ABCD")
+    soup = ctx["dishes"][ctx["soup"]]
+    assert soup["category"] == "soup" and len(soup["counters"]) == 1
+    _, tu = menu_ctx("tu_mensa", "tu_week_2026_12_07", 0)
+    pasta = [d for d in tu["dishes"] if "Pasta" in d["counters"]]
+    assert any("pasta" in d["tags"] for d in pasta)
+
+
+def test_menu_choice_splits_groups_and_they_regroup_at_a_table():
+    prep, ctx = menu_ctx("bht_mensa", "bht_week_2026_12_07", 1)
+    r = run_seed(prep, PERSONAS, 7, demand_scale=prep.layout.demand_scale, record_playback=True, menu_ctx=ctx)
+    assert r["split_groups"] > 20 and r["parties"] >= 2 * r["split_groups"]
+    assert 0 < r["regroup_min"] < 15
+    assert r["dish_sold"].sum() > 300 and (r["dish_sold"] > 0).sum() >= 4
+    assert r["revenue"] > 500
+    pb = r["playback"]
+    parents = [g for g in pb["groups"] if g[5] >= 0]
+    assert parents and all(pb["groups"][g[5]][5] == -1 for g in parents)
+    for fr in pb["frames"]:
+        for k in range(0, len(fr), 6):
+            if fr[k + 4] >= 0:
+                assert bin(fr[k + 5]).count("1") <= pb["groups"][fr[k]][1]
+    assert pb["menu"]["by_slot"]["A"]
+
+
+def test_vegans_without_a_vegan_dish_find_nothing():
+    from app.schemas import MenuDay
+    prep, _ = menu_ctx("bht_mensa", "bht_week_2026_12_07", 0)
+    from app.engine import build_menu_ctx
+    meat_only = MenuDay(date="01.01.2027", dishes=[
+        {"dish_id": "d1", "name": "Schweinebraten", "category": "main", "diet": "meat", "pork": True,
+         "prices": {"student": 2.5, "staff": 5, "guest": 6}},
+        {"dish_id": "d2", "name": "Rindergulasch", "category": "main", "diet": "meat",
+         "prices": {"student": 2.5, "staff": 5, "guest": 6}}])
+    ctx = build_menu_ctx(meat_only, prep.servers)
+    vegans = [p.model_copy(update={"diet_mix": {"vegan": 1.0}, "no_match_leave_prob": 1.0}) for p in PERSONAS]
+    r = run_seed(prep, vegans, 3, demand_scale=prep.layout.demand_scale, menu_ctx=ctx)
+    assert r["dish_sold"].sum() == 0
+    assert r["nomatch_reason"][0] > 100 and r["nomatch_left"] > 50
+    assert r["diet_left"][4] > 50
+
+
+def test_budget_limits_what_people_buy():
+    prep, ctx = menu_ctx("tu_mensa", "tu_week_2026_12_07", 0)
+    poor = [p.model_copy(update={"max_spend_eur": 1.0, "no_match_leave_prob": 1.0}) for p in PERSONAS]
+    r = run_seed(prep, poor, 5, demand_scale=prep.layout.demand_scale, menu_ctx=ctx)
+    cheap = sum(n for i, n in enumerate(r["dish_sold"]) if ctx["price"][i, 0] <= 1.2)
+    assert all(ctx["price"][i, 0] <= 2.0 for i, n in enumerate(r["dish_sold"]) if n > 0)
+    assert cheap > 0.8 * r["dish_sold"].sum()
+    assert r["nomatch_reason"][1] > 100
+
+
+def test_menu_api_list_get_and_simulate(tmp_path):
+    c = TestClient(app)
+    menus = c.get("/api/menus").json()
+    ids = {m["menu_id"] for m in menus}
+    assert {"bht_week_2026_12_07", "tu_week_2026_12_07"} <= ids
+    m = c.get("/api/menus/bht_week_2026_12_07").json()
+    assert len(m["days"]) == 5
+    lay = json.loads((DATA / "layouts" / "bht_mensa.json").read_text())
+    res = c.post("/api/simulate", json={"layout": lay, "menu": m, "save_run": False,
+                                        "params": {"n_seeds": 2, "menu_day": 3, "telemetry": "none", "playback": False}}).json()
+    assert res["food"]["weekday"] == "Thursday"
+    assert res["kpis"]["left_nothing_suitable"]["mean"] is not None
+    assert sum(d["sold"] for d in res["food"]["dishes"]) > 0
+    assert {d["diet"] for d in res["food"]["diets"]} == {"anything", "no_pork", "halal_kosher", "vegetarian", "vegan"}

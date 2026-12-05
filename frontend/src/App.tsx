@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type LayoutSummary, type SimParams } from "./api";
 import Floorplan from "./components/Floorplan";
+import FoodResults from "./components/FoodResults";
+import MenuEditor from "./components/MenuEditor";
 import Inspector from "./components/Inspector";
 import LiveView from "./components/LiveView";
 import Palette from "./components/Palette";
@@ -8,11 +10,19 @@ import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
 import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
-import type { FurniturePreset, StaffProfile, Layout, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
+import type { FurniturePreset, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
 import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
 
-type Tab = "design" | "live" | "results" | "compare" | "personas";
-const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", personas: "Personas" };
+type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
+const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", menu: "Menu", personas: "Personas" };
+
+function pickMenuFor(layoutId: string, menus: MenuSummary[]): string | null {
+  const mensa = layoutId.startsWith("bht") ? "bht" : layoutId.startsWith("tu") ? "tu" : null;
+  if (!mensa) return null;
+  const mine = menus.filter((m) => m.mensa === mensa);
+  const saved = mine.filter((m) => m.source === "saved").sort((a, b) => b.menu_id.localeCompare(a.menu_id));
+  return (saved[0] ?? mine[0])?.menu_id ?? null;
+}
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
 export default function App() {
@@ -40,6 +50,10 @@ export default function App() {
   const [resultLayout, setResultLayout] = useState<Layout | null>(null);
   const [resultSel, setResultSel] = useState<Selection>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
+  const [menus, setMenus] = useState<MenuSummary[]>([]);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menuDay, setMenuDay] = useState(0);
   const [toast, setToast] = useState<{ text: string; kind: "ok" | "error" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +64,17 @@ export default function App() {
 
   const refreshLayouts = () => api.layouts().then(setLayouts);
   const refreshRuns = () => api.runs().then(setRuns);
+  const refreshMenus = () => api.menus().then((m) => { setMenus(m); return m; });
+
+  useEffect(() => {
+    if (!layout) return;
+    setMenuId(pickMenuFor(layout.layout_id, menus));
+  }, [layout?.layout_id, menus.length]);
+
+  useEffect(() => {
+    if (!menuId) { setMenu(null); return; }
+    api.menu(menuId).then((m) => { setMenu(m); setMenuDay((d) => Math.min(d, Math.max(0, m.days.length - 1))); }).catch(() => setMenu(null));
+  }, [menuId]);
 
   const openLayout = async (id: string) => {
     const l = await api.layout(id);
@@ -68,6 +93,7 @@ export default function App() {
         setLayouts(ls);
         setPersonas(ps);
         api.staff().then(setStaff).catch(() => setStaff([]));
+        refreshMenus().catch(() => setMenus([]));
         refreshRuns();
         if (ls.length) await openLayout((ls.find((l) => l.layout_id === "bht_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
@@ -181,7 +207,7 @@ export default function App() {
     if (validation && validation.n_errors > 0 && !confirm(`${validation.n_errors} validation error(s) (collisions / egress). Simulate anyway?`)) return;
     setRunning(true);
     try {
-      const r = await api.simulate(layout, params);
+      const r = await api.simulate(layout, { ...params, menu_day: menuDay }, menu);
       setResult(r);
       setResultLayout(clone(layout));
       setResultSel(null);
@@ -345,7 +371,7 @@ export default function App() {
           )}
         </div>
         <nav>
-          {(["design", "live", "results", "compare", "personas"] as Tab[]).map((t) => (
+          {(["design", "live", "results", "compare", "menu", "personas"] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? "on" : ""} onClick={() => { setTab(t); if (t === "compare") refreshRuns(); }}>
               {TAB_LABEL[t]}
             </button>
@@ -413,6 +439,20 @@ export default function App() {
                   </select>
                 </label>
               </div>
+              <div className="grid2">
+                <label className="num"><span>food served</span>
+                  <select value={menuId ?? ""} onChange={(e) => setMenuId(e.target.value || null)}>
+                    <option value="">fixed offering per counter</option>
+                    {menus.map((m) => <option key={m.menu_id} value={m.menu_id}>{m.name}</option>)}
+                  </select>
+                </label>
+                <label className="num"><span>day</span>
+                  <select value={menuDay} disabled={!menu} onChange={(e) => setMenuDay(parseInt(e.target.value))}>
+                    {(menu?.days ?? []).map((d, k) => <option key={k} value={k}>{d.weekday} {d.date}</option>)}
+                  </select>
+                </label>
+              </div>
+              {menu && <button className="link small" onClick={() => setTab("menu")}>See or edit what each counter serves →</button>}
               <label className="check">
                 <input type="checkbox" checked={params.ceiling_baffles ?? layout.room.ceiling_baffles}
                   onChange={(e) => setParams({ ...params, ceiling_baffles: e.target.checked })} /> Sound-absorbing ceiling panels
@@ -456,6 +496,7 @@ export default function App() {
               <div>
                 <h2>{result.layout_name}</h2>
                 <div className="muted small">
+                  {result.food ? <>Menu: {result.food.weekday} {result.food.date} · </> : null}
                   {result.n_seeds} seeds · γ<sub>eff</sub> {result.params.gamma_effective} {result.params.ceiling_baffles ? "(baffles)" : ""} · until {minToClock(result.params.end_minute)} ·
                   {" "}{round(result.kpis.visitors?.mean ?? 0, 0)} visitors/day (demand × {result.params.demand_scale ?? 1}) · computed in {result.runtime_s}s
                   {result.telemetry_file && <> · <a href={api.telemetryUrl(result.run_id)}>download telemetry ({result.telemetry_file.split(".").slice(1).join(".")})</a></>}
@@ -489,6 +530,7 @@ export default function App() {
                 </div>
                 {legend}
                 <TimeSeriesChart result={result} personas={personas} />
+                {result.food && <FoodResults food={result.food} personas={personas} personaKpis={result.persona_kpis} />}
               </section>
               <aside className="right">
                 {selectedItemMetrics && resultLayout ? (
@@ -507,7 +549,7 @@ export default function App() {
                       <tbody>
                         {Object.entries(result.servers).map(([fid, sv]) => (
                           <tr key={fid}>
-                            <td>{sv.label}{sv.offering ? <span className="muted small"> · {sv.offering}</span> : null}</td>
+                            <td>{sv.label}{sv.slot && result.food ? <span className="muted small"> · counter {sv.slot}</span> : sv.offering ? <span className="muted small"> · {sv.offering}</span> : null}</td>
                             <td className={sv.peak_queue > sv.queue_capacity ? "bad" : ""}>{sv.peak_queue} / {sv.queue_capacity}</td>
                             <td>{sv.mean_queue_lunch}</td>
                             <td>{sv.utilization_lunch_pct}</td>
@@ -568,6 +610,15 @@ export default function App() {
       )}
 
       {tab === "compare" && <main className="padded"><Scorecard runs={runs} refresh={refreshRuns} onOpen={openRun} /></main>}
+
+      {tab === "menu" && (
+        <main className="padded">
+          <MenuEditor menus={menus} menu={menu} day={menuDay} layout={layout} notify={notify}
+            onSelect={setMenuId} onDay={setMenuDay}
+            onSaved={async (m) => { await refreshMenus(); setMenuId(m.menu_id); setMenu(m); }}
+            onDeleted={async () => { const ms = await refreshMenus(); setMenuId(pickMenuFor(layout.layout_id, ms)); }} />
+        </main>
+      )}
 
       {tab === "personas" && (
         <main className="padded">

@@ -10,9 +10,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
+from . import menu as menu_lib
 from .runner import circularity_pct, run_simulation
-from .schemas import Layout, Persona, SimulationRequest, StaffProfile
+from .schemas import Layout, Menu, Persona, SimulationRequest, StaffProfile
 from .validation import validate_layout
 
 APP_DIR = Path(__file__).resolve().parent
@@ -26,7 +28,9 @@ PERSONAS_FILE = STORE_DIR / "personas.json"
 DEFAULT_STAFF = DATA_DIR / "staff.json"
 STAFF_FILE = STORE_DIR / "staff.json"
 PERSONA_SETS_DIR = STORE_DIR / "persona_sets"
-for d in (SAVED_DIR, RUNS_DIR, PERSONA_SETS_DIR):
+SAMPLE_MENUS_DIR = DATA_DIR / "menus"
+MENUS_DIR = STORE_DIR / "menus"
+for d in (SAVED_DIR, RUNS_DIR, PERSONA_SETS_DIR, MENUS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="TU Berlin Mensa Co-Creation Simulator", version="1.0.0")
@@ -202,6 +206,91 @@ def reset_personas():
     return load_personas()
 
 
+def _menu_summary(m: dict, source: str) -> dict:
+    return {"menu_id": m["menu_id"], "name": m.get("name") or m["menu_id"], "mensa": m.get("mensa"),
+            "source": source, "days": [{"date": d.get("date"), "weekday": d.get("weekday", "")} for d in m.get("days", [])]}
+
+
+@app.get("/api/menus")
+def list_menus():
+    out = {}
+    for d, src in ((SAMPLE_MENUS_DIR, "sample"), (MENUS_DIR, "saved")):
+        for p in sorted(d.glob("*.json")):
+            m = _read_json(p)
+            out[m["menu_id"]] = _menu_summary(m, src)
+    return list(out.values())
+
+
+@app.get("/api/menus/{menu_id}")
+def get_menu(menu_id: str):
+    _safe_id(menu_id)
+    for d in (MENUS_DIR, SAMPLE_MENUS_DIR):
+        p = d / f"{menu_id}.json"
+        if p.exists():
+            return _read_json(p)
+    raise HTTPException(404, f"menu '{menu_id}' not found")
+
+
+@app.put("/api/menus/{menu_id}")
+def save_menu(menu_id: str, menu: Menu):
+    _safe_id(menu_id)
+    if menu.menu_id != menu_id:
+        raise HTTPException(400, "menu_id in body must match URL")
+    _write_json(MENUS_DIR / f"{menu_id}.json", menu.model_dump(mode="json"))
+    return {"saved": menu_id}
+
+
+@app.delete("/api/menus/{menu_id}")
+def delete_menu(menu_id: str):
+    _safe_id(menu_id)
+    p = MENUS_DIR / f"{menu_id}.json"
+    if not p.exists():
+        raise HTTPException(404, "only saved or imported menus can be deleted")
+    p.unlink()
+    return {"deleted": menu_id}
+
+
+@app.post("/api/menus/import")
+def import_menu(body: Dict[str, str]):
+    key = (body.get("mensa") or "").lower()
+    url = body.get("url") or (menu_lib.KNOWN_MENSAS[key][1] if key in menu_lib.KNOWN_MENSAS else None)
+    if not url or not url.startswith("https://www.stw.berlin/"):
+        raise HTTPException(400, "give mensa 'bht' or 'tu', or a https://www.stw.berlin/... Mensa page URL")
+    try:
+        days = menu_lib.fetch_stw_menu(url)
+    except Exception as e:
+        raise HTTPException(502, f"could not load the menu from studierendenWERK: {e}")
+    if not days:
+        raise HTTPException(502, "the page loaded, but it contains no menu data")
+    name = menu_lib.KNOWN_MENSAS[key][0] if key in menu_lib.KNOWN_MENSAS else "Imported Mensa"
+    first = days[0]["date"].split(".")
+    stamp = "_".join(reversed(first)) if len(first) == 3 else "import"
+    mid = f"{key or 'mensa'}_imported_{stamp}"
+    obj = {"menu_id": mid, "name": f"{name}, from {days[0]['date']}", "mensa": key or None, "source_url": url, "days": days}
+    Menu.model_validate(obj)
+    _write_json(MENUS_DIR / f"{mid}.json", obj)
+    return obj
+
+
+class _PreviewReq(BaseModel):
+    layout: Layout
+    menu: Menu
+    day: int = 0
+
+
+@app.post("/api/menus/preview")
+def preview_menu(req: _PreviewReq):
+    from .engine import _server_specs, build_menu_ctx
+    if not req.menu.days:
+        return {"by_slot": {}, "counters": {}, "slots": {}}
+    day = req.menu.days[min(max(0, req.day), len(req.menu.days) - 1)]
+    ctx = build_menu_ctx(day, _server_specs(req.layout))
+    if not ctx:
+        return {"by_slot": {}, "counters": {}, "slots": {}}
+    return {"by_slot": ctx["by_slot"], "slots": ctx["slots"],
+            "counters": {d["dish_id"]: d["counters"] for d in ctx["dishes"]}}
+
+
 @app.post("/api/validate")
 def validate(layout: Layout):
     res = validate_layout(layout)
@@ -215,7 +304,8 @@ def simulate(req: SimulationRequest):
     if not req.layout.items:
         raise HTTPException(400, "layout has no furniture")
     staff = [s.model_dump() for s in req.staff] if req.staff else load_staff()
-    result = run_simulation(req.layout, personas, req.params, RUNS_DIR if req.save_run else None, staff=staff)
+    result = run_simulation(req.layout, personas, req.params, RUNS_DIR if req.save_run else None, staff=staff,
+                            menu=req.menu)
     if req.save_run:
         run_dir = RUNS_DIR / result["run_id"]
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -223,6 +313,8 @@ def simulate(req: SimulationRequest):
         if result.get("playback"):
             (run_dir / "playback.json").write_text(json.dumps(result["playback"]), encoding="utf-8")
         _write_json(run_dir / "staff.json", staff)
+        if req.menu is not None:
+            _write_json(run_dir / "menu.json", req.menu.model_dump(mode="json"))
         _write_json(run_dir / "layout.json", req.layout.model_dump(mode="json"))
         _write_json(run_dir / "personas.json", [p.model_dump(mode="json", exclude_none=True) for p in personas])
     return result

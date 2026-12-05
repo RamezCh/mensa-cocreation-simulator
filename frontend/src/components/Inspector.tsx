@@ -184,10 +184,17 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         </label>
       )}
       {f.type === "food_line" && (
-        <label>Offering (lines with the same offering are interchangeable)
+        <>
+        <label>Offering without a menu (lines with the same offering are interchangeable)
           <input list="offerings" value={f.offering ?? "main"} onChange={(e) => update({ ...f, offering: e.target.value })} />
           <datalist id="offerings"><option value="main" /><option value="veg" /><option value="special" /><option value="pasta" /></datalist>
         </label>
+        <label>Counter (with a real menu: lines with the same counter serve the same dishes)
+          <input list="counter-slots" value={f.counter_slot ?? ""} placeholder={f.offering ?? "main"}
+            onChange={(e) => update({ ...f, counter_slot: e.target.value || null })} />
+          <datalist id="counter-slots"><option value="A" /><option value="B" /><option value="C" /><option value="D" /><option value="Pasta" /><option value="Aktion" /></datalist>
+        </label>
+        </>
       )}
       {f.type === "station" && (
         <label>Station type

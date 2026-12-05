@@ -26,7 +26,7 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 0. *(if their card balance is too low)* **Top up the card** at one of the two top-up machines
 1. **Take a tray** at a tray cart
-2. **Food queue** at a food line (the one with the shortest queue for the dish they want)
+2. **Food queue** at the counter that serves the dish they chose (the shortest queue if two counters serve it)
 3. *(optional)* **Extras**: salad, dessert, coffee, croissants, or the salad/fruit/yoghurt/cake stop inside a cashier lane
 4. **Cashier**
 5. **Cutlery & napkins**
@@ -36,6 +36,8 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 9. **Exit**
 
 **Opening hours:** the Mensa opens at 08:00. **Before 11:00 there is no hot food**: people pick up croissants, pastries and coffee instead (tray → croissant counter → cashier → napkins). Hot food is served from 11:00. Coffee-only visitors skip the tray and the food queue.
+
+**Real menus and choosing a dish:** with a menu (see section 9b), every person picks their own dish. It has to fit their diet (vegan, vegetarian, halal / kosher, no pork or anything) and their budget, and it should be something they like. Friends who want dishes from different counters **split up**, each queues at their own counter and pays, and then they **meet again at a table**. The first one back finds a table big enough for everyone, the others walk over (some wander around for a minute looking for their friends). If someone finds nothing they want or can afford: alone, they leave the Mensa or buy a snack instead; in a group, they come along and sit with their friends without food. Soup is served at a counter, alone or next to a dish.
 
 **Self-service food counters:** people fill their own plates, so how long a counter takes depends on the visitor: how much they put on the plate (*plate size*) and how quickly they scoop (*scooping speed*). Hungry Bachelor students pile it high, staff know exactly what they want, and external guests take their time.
 
@@ -118,6 +120,7 @@ Click a message in the list under the plan to jump to the problem.
 | **How busy?** | visitor volume (the sample layouts come with a realistic value) | +25 % ≈ a busy exam week |
 | **repetitions (days)** | how many virtual days to play | 20 gives steady numbers; 4 is enough for a quick look |
 | **closes at** | 14:30 or 18:00 (open for study in the afternoon) | |
+| **food served / day** | a real menu and the weekday to simulate, or *fixed offering per counter* | BHT and TU load their own menu automatically; compare a meat-heavy day with a vegan day |
 | **Sound-absorbing ceiling panels** | makes the room less echoey | switch on/off and compare |
 | *Advanced settings* | random seed, absorption γ, telemetry file, live recording | usually leave as is |
 
@@ -155,6 +158,15 @@ The live view shows one simulated day. The numbers on **Results** are averages o
 - **Peak queue overflow**: the most people standing outside the marked queue areas, in walkways.
 
 Each number shows "± …": the range you can expect, because every simulated day is a bit different.
+
+### What people ate (below the chart, when a menu was used)
+- **Dish table**: how many of each dish were sold per day, its share, its diet and which counter served it.
+- **Counters**: what each counter served, how many people it served, its longest queue and how busy it was. A busy single counter next to an idle pair means the menu is badly spread over the counters: fix dishes to other counters in the **Menu** tab and run again.
+- **By diet**: for vegans, vegetarians, halal / kosher eaters, people avoiding pork and everyone else: how many found a meal, how many found nothing for them, how many left the Mensa, and how long they waited.
+- **Why people found nothing**: no dish for their diet, nothing within their budget, the queue was too long for every dish they would eat, or they didn't fancy any dish.
+- **Who ate what**: each persona against each dish, plus what they spent on average and how many left because nothing fit them.
+
+The **More KPIs** list adds *Left: nothing on the menu for them*, *Bought a snack instead of a meal*, *Came along with friends, no food*, *Groups that split up to buy food*, *Time until a split group is together again* and *Turnover*.
 
 ### The coloured floor plan
 Choose a question above the plan:
@@ -206,7 +218,7 @@ Change them or add your own:
    - **Comfort & needs**: how much noise they tolerate, how long they search for a seat or wait in a queue, whether they need a socket or whiteboard, their **plate size**, their **speed at counters & machines** and their **walking speed**.
    - **Card & money**: typical card balance, which price they pay (student, staff, guest), how likely they carry banknotes and how often they forget to top up.
    - **Where they like to sit**: weights for near the exit, near the entrance, near the food, quiet at the back, along a wall, sofas, anywhere.
-   - **Food choices**: which counters they prefer and how likely they are to grab extras.
+   - **Food: diet, budget and taste**: the mix of diets among this persona's visitors, how much they spend at most per lunch, how much a higher price puts them off, how much they like fast food, pasta, curry & asian, hearty, light & healthy, sweet mains and meat, how likely they take soup, how picky they are, and whether they leave or buy a snack when nothing fits. (Without a menu, the old weights per offering are used.) Also how likely they are to grab extras at the self-service stations.
 3. Press **Save personas**.
 
 **Nothing gets lost:**
@@ -215,6 +227,18 @@ Change them or add your own:
 - **Export / Import JSON** moves personas between computers or shares them with your team.
 - Every run remembers which personas it used, so old results stay reproducible.
 - **Reset to seed** brings back the original ten. Do this once if you saved personas with an older version of the app.
+
+## 9b. Menu: what the counters serve
+
+The **Menu** tab holds real Mensa menus from the studierendenWERK BERLIN website. A built-in week for BHT and for TU (Hardenbergstraße) is included; **⤓ Load current BHT menu** / **⤓ Load current TU menu** fetch the latest two weeks (this needs internet on the computer running the app).
+
+- **Day tabs** switch between the weekdays. The day you look at here is also the day the next run simulates.
+- **Counter cards** show which dishes each counter serves for this layout. At BHT the six counters form four: **A** (the two top counters), **B** (the two bottom counters), **C** and **D** (the two in the middle). Which counters belong together is set per food line in the Design tab (*Counter*).
+- **The dish table**: name, kind (main, special, soup, topping), diet (vegan, vegetarian, fish, meat), whether it contains pork, the three prices (students, staff, guests), popularity and tags (fast food, pasta, asian, hearty, healthy, sweet). All of it can be edited.
+- **Counter letters**: dashed = placed automatically (the most popular dishes go to the double counters, soup where it is quietest); click a letter to fix the dish to that counter, click again to release it.
+- **Save changes** keeps your edits; **Download JSON** exports the menu.
+
+The app reads diet labels from the website. Fish and pork are recognised from the dish name (Seelachs, Schwein, Speck, Currywurst, …). There is no halal label, so halal / kosher eaters choose vegan, vegetarian or fish dishes.
 
 ### Cashier staff
 
@@ -227,7 +251,10 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 - What happens to the lunch queues if BHT gets a fourth cashier? Add a cashier lane, run, then compare.
 - Where do the queues spill into the walkways at 12:15? Watch the live view, then check **How long are the queues?**
 - Do ceiling panels keep the master students studying after 11:00? Run with and without the panels.
-- Is the vegan line a bottleneck? Look for a red ring at Line 5.
+- Is the vegan dish a bottleneck? Run a day with only one vegan dish and look at **By diet** and **Counters**.
+- Thursday has duck leg and turkey: how many halal / kosher and vegetarian visitors find nothing, compared with a fully vegan Monday?
+- Which counter should get the fries or the burger? Fix it to another counter in the Menu tab and compare the queues.
+- What if prices rise by 50 cents? Edit the prices, run, and check *Found no dish within budget* and turnover.
 - How does an exam week feel? Raise **How busy?** by 25 %.
 
 ---
