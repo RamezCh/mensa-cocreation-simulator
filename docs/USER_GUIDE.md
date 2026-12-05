@@ -49,7 +49,7 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Where people sit:** each group picks a preference for this visit: near the exit, near the entrance, near the food, a quiet spot at the back, along a wall, the sofas, or just anywhere. Each persona has its own mix (professors prefer quiet corners, external guests stay near the entrance, the coffee crowd likes the sofas), so the whole hall gets used.
 
-**Movement:** in the live view people walk along real paths around tables and counters at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
+**Movement:** no furniture can be walked on: tables, chairs, stools, benches, sofas, counters, columns and stairs all block the floor. In the live view people walk along real paths through the aisles, keeping a little distance from table edges, at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
 
 **Chairs move:** every table shows its chairs. When a bigger group (3+) finds no table that is big enough, it often pulls one or two chairs over from free seats at nearby tables. In the live view those borrowed chairs turn orange and the table they came from has fewer chairs until the group leaves. Benches, sofas and the tall table's stools cannot be carried around (but a bench table can get an extra chair at its end).
 

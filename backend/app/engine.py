@@ -79,6 +79,8 @@ class PreparedLayout:
     extend_ok: np.ndarray = None
     near: list = None
     pref_scores: dict = None
+    router: "NavRouter" = None
+    nav: dict = None
 
 
 def seating_style(it) -> str:
@@ -164,9 +166,11 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     servers = _server_specs(layout)
     fld = AcousticField(layout, gamma, dynamic_points=[s["pos"] for s in servers])
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
+    nav = nav_grid(layout)
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
                           [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
-                          lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers))
+                          lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
+                          NavRouter(nav), nav)
 
 
 SERVER_DEFAULTS = {
@@ -274,6 +278,160 @@ NAV_CLEARANCE_M = 0.12
 NAV_WALKABLE_FEATURES = {"cashier_lane", "power_outlet", "zone", "window_wall", "entry_door"}
 
 
+class NavRouter:
+    EDGE_COST = 1.5
+    CACHE = 1500
+
+    def __init__(self, nav: dict):
+        from scipy import ndimage, sparse
+        self.x0, self.y0, self.cell, self.nx, self.ny = nav["x0"], nav["y0"], nav["cell"], nav["nx"], nav["ny"]
+        walk = np.array([[ch == "1" for ch in row] for row in nav["walk"]], dtype=bool)
+        lab, n = ndimage.label(walk)
+        if n == 0:
+            self.ok = False
+            return
+        self.ok = True
+        sizes = ndimage.sum(walk, lab, index=np.arange(1, n + 1))
+        main = lab == (int(np.argmax(sizes)) + 1)
+        self.main = main
+        _, (ii, jj) = ndimage.distance_transform_edt(~main, return_indices=True)
+        self.snap_idx = (ii * self.nx + jj).astype(np.int32)
+        clear = ndimage.binary_erosion(main, structure=np.ones((3, 3), dtype=bool))
+        ny, nx = main.shape
+        idx = np.arange(nx * ny).reshape(ny, nx)
+        rows, cols, wts = [], [], []
+        pen = np.where(clear, 0.0, self.EDGE_COST)
+        for dj, di, w in ((0, 1, 1.0), (1, 0, 1.0), (1, 1, math.sqrt(2)), (1, -1, math.sqrt(2))):
+            a = main[max(0, -dj):ny - max(0, dj), max(0, -di):nx - max(0, di)]
+            j0, j1 = max(0, dj), ny - max(0, -dj)
+            i0, i1 = max(0, di), nx - max(0, -di)
+            b = main[j0:j1, i0:i1]
+            ok = a & b
+            if dj and di:
+                ok &= main[max(0, -dj):ny - max(0, dj), i0:i1] & main[j0:j1, max(0, -di):nx - max(0, di)]
+            ia = idx[max(0, -dj):ny - max(0, dj), max(0, -di):nx - max(0, di)][ok]
+            ib = idx[j0:j1, i0:i1][ok]
+            pb_ = pen.ravel()[ib]
+            pa_ = pen.ravel()[ia]
+            rows += [ia, ib]
+            cols += [ib, ia]
+            wts += [w + pb_, w + pa_]
+        self.graph = sparse.csr_matrix((np.concatenate(wts), (np.concatenate(rows), np.concatenate(cols))),
+                                       shape=(nx * ny, nx * ny))
+        self.trees: Dict[int, np.ndarray] = {}
+        self.flat_main = main.ravel()
+
+    def cell_of(self, p) -> int:
+        i = min(self.nx - 1, max(0, int((p[0] - self.x0) / self.cell)))
+        j = min(self.ny - 1, max(0, int((p[1] - self.y0) / self.cell)))
+        return int(self.snap_idx[j, i])
+
+    def center(self, c: int):
+        return (self.x0 + (c % self.nx + 0.5) * self.cell, self.y0 + (c // self.nx + 0.5) * self.cell)
+
+    def clear_line(self, a, b) -> bool:
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        k = max(1, int(math.ceil(L / (self.cell * 0.5))))
+        f = np.linspace(0.0, 1.0, k + 1)
+        i = ((a[0] + (b[0] - a[0]) * f - self.x0) / self.cell).astype(int)
+        j = ((a[1] + (b[1] - a[1]) * f - self.y0) / self.cell).astype(int)
+        if (i < 0).any() or (j < 0).any() or (i >= self.nx).any() or (j >= self.ny).any():
+            return False
+        return bool(self.main[j, i].all())
+
+    def route(self, a, b) -> list:
+        if not self.ok or self.clear_line(a, b):
+            return [a, b]
+        from scipy.sparse import csgraph
+        s, t = self.cell_of(a), self.cell_of(b)
+        if s == t:
+            return [a, b]
+        if t in self.trees:
+            pred, root, frm = self.trees[t], t, s
+        elif s in self.trees:
+            pred, root, frm = self.trees[s], s, t
+        else:
+            if len(self.trees) >= self.CACHE:
+                self.trees.pop(next(iter(self.trees)))
+            _, pred = csgraph.dijkstra(self.graph, directed=False, indices=t, return_predecessors=True)
+            pred = pred.astype(np.int32)
+            self.trees[t] = pred
+            root, frm = t, s
+        cells = [frm]
+        c = frm
+        guard = 0
+        while c != root and guard < self.nx * self.ny:
+            c = int(pred[c])
+            if c < 0:
+                return [a, b]
+            cells.append(c)
+            guard += 1
+        if root == s:
+            cells.reverse()
+        pts = [self.center(c) for c in cells[::3]] + [self.center(cells[-1])]
+        return [a] + pts + [b]
+
+
+CHAIR_BLOCK_R = 0.2
+TRAFFIC_CELL_M = 0.5
+
+
+def traffic_grid_spec(layout: Layout) -> dict:
+    room = np.array(layout.room.vertices_m, dtype=float)
+    x0, y0 = room.min(axis=0)
+    x1, y1 = room.max(axis=0)
+    c = TRAFFIC_CELL_M
+    nx, ny = int(math.ceil((x1 - x0) / c)), int(math.ceil((y1 - y0) / c))
+    X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) * c, y0 + (np.arange(ny) + 0.5) * c)
+    inside = G.points_in_polygon(X.ravel(), Y.ravel(), room).reshape(ny, nx)
+    return {"x0": float(x0), "y0": float(y0), "cell": c, "nx": nx, "ny": ny, "inside": inside}
+CHAIR_OFFSET_M = 0.3
+
+
+def chair_spots(it, n: int) -> List[tuple]:
+    w, d = it.dimensions_m.width, it.dimensions_m.depth
+    local = []
+    if it.shape == "circle":
+        r = w / 2 + CHAIR_OFFSET_M
+        for k in range(n):
+            a = 2 * math.pi * k / n - math.pi / 2
+            local.append((r * math.cos(a), r * math.sin(a)))
+    else:
+        horiz = w >= d
+        L, D = (w, d) if horiz else (d, w)
+        per_side = max(1, int(L // 0.55))
+        ends = min(2, max(0, n - 2 * per_side))
+        side = n - ends
+        top = -(-side // 2)
+        bottom = side - top
+        for count, off in ((top, -(D / 2 + CHAIR_OFFSET_M)), (bottom, D / 2 + CHAIR_OFFSET_M)):
+            for i in range(count):
+                u = -L / 2 + L * (i + 0.5) / count
+                local.append((u, off) if horiz else (off, u))
+        for e in range(ends):
+            u = (1 if e == 0 else -1) * (L / 2 + CHAIR_OFFSET_M)
+            local.append((u, 0.0) if horiz else (0.0, u))
+    t = math.radians(it.rotation_deg)
+    c, s_ = math.cos(t), math.sin(t)
+    return [(it.x_m + x * c - y * s_, it.y_m + x * s_ + y * c) for x, y in local]
+
+
+def bench_polygons(it) -> List[np.ndarray]:
+    w, d = it.dimensions_m.width, it.dimensions_m.depth
+    horiz = w >= d
+    L, D = (w, d) if horiz else (d, w)
+    t = math.radians(it.rotation_deg)
+    c, s_ = math.cos(t), math.sin(t)
+    out = []
+    for sgn in (-1, 1):
+        y0_, y1_ = sgn * D / 2, sgn * (D / 2 + 0.5)
+        corners = [(-L / 2, y0_), (L / 2, y0_), (L / 2, y1_), (-L / 2, y1_)]
+        if not horiz:
+            corners = [(y, x) for x, y in corners]
+        out.append(np.array([(it.x_m + x * c - y * s_, it.y_m + x * s_ + y * c) for x, y in corners]))
+    return out
+
+
 def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
     room = np.array(layout.room.vertices_m, dtype=float)
     x0, y0 = room.min(axis=0)
@@ -288,13 +446,32 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
     walk = G.points_in_polygon(px, py, room)
     for dx, dy in offs[1:]:
         walk &= G.points_in_polygon(px + dx, py + dy, room)
+    h = cell / 2 + c
+    q = cell / 2
+    touch = [(0, 0), (h, 0), (-h, 0), (0, h), (0, -h), (h, h), (h, -h), (-h, h), (-h, -h),
+             (q, q), (q, -q), (-q, q), (-q, -q), (h, q), (h, -q), (-h, q), (-h, -q), (q, h), (-q, h), (q, -h), (-q, -h)]
     polys = [G.item_polygon(it) for it in layout.items]
+    for it in layout.items:
+        style = seating_style(it)
+        if style not in ("chairs", "stools", "benches"):
+            continue
+        n = max([m.seat_capacity for m in it.modes] or [0])
+        if n <= 0:
+            continue
+        if style == "benches":
+            polys += bench_polygons(it)
+            continue
+        for cx_, cy_ in chair_spots(it, n):
+            dx_ = np.maximum(np.abs(px - cx_) - cell / 2, 0.0)
+            dy_ = np.maximum(np.abs(py - cy_) - cell / 2, 0.0)
+            walk &= np.hypot(dx_, dy_) > CHAIR_BLOCK_R + c
     for f in layout.room.features:
         if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None):
             continue
         if f.type == "column":
-            r = (f.radius_m or 0.3) + c
-            walk &= np.hypot(px - f.x, py - f.y) > r
+            dx_ = np.maximum(np.abs(px - f.x) - cell / 2, 0.0)
+            dy_ = np.maximum(np.abs(py - f.y) - cell / 2, 0.0)
+            walk &= np.hypot(dx_, dy_) > (f.radius_m or 0.3) + c
             continue
         fp = G.feature_footprint(f, room)
         if fp is not None:
@@ -307,7 +484,7 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
             continue
         idx = np.nonzero(sel)[0]
         hit = np.zeros(len(idx), dtype=bool)
-        for dx, dy in offs:
+        for dx, dy in touch:
             hit |= G.points_in_polygon(px[idx] + dx, py[idx] + dy, poly)
         walk[idx[hit]] = False
     rows = walk.reshape(ny, nx)
@@ -654,7 +831,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     pref_D = max(1.0, 0.5 * float(np.hypot(*(room_v.max(axis=0) - room_v.min(axis=0)))))
     tg = fld.grid
     tgx0, tgy0, tcell, tnx, tny = tg["x0"], tg["y0"], tg["cell"], tg["nx"], tg["ny"]
-    traffic = np.zeros((P, tny, tnx))
+    rg = traffic_grid_spec(prep.layout)
+    rx0, ry0, rcell, rnx, rny = rg["x0"], rg["y0"], rg["cell"], rg["nx"], rg["ny"]
+    traffic = np.zeros((P, rny, rnx))
     last_xy: Dict[int, tuple] = {}
     pb = None
     if record_playback:
@@ -669,7 +848,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                            "turn": [round(sv["turn"][0], 3), round(sv["turn"][1], 3)]}
                           for sv in prep.servers],
               "staff": {},
-              "nav": nav_grid(prep.layout),
+              "nav": prep.nav or nav_grid(prep.layout),
               "noise_grid": {"x0": tgx0, "y0": tgy0, "cell": tcell, "nx": tnx, "ny": tny,
                              "inside": ["".join("1" if v else "0" for v in row) for row in ins.tolist()],
                              "every_min": NOISE_GRID_EVERY_MIN, "frames": []}}
@@ -1252,17 +1431,28 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         for g in seated:
             g.pos = (float(item_xy[g.item][0]), float(item_xy[g.item][1]))
 
+    router = prep.router
+
     def walk(a, b, people: int, per: int):
+        if router is not None and math.hypot(b[0] - a[0], b[1] - a[1]) > 0.6:
+            pts = router.route(a, b)
+            if len(pts) > 2:
+                for q in range(1, len(pts)):
+                    walk_seg(pts[q - 1], pts[q], people, per)
+                return
+        walk_seg(a, b, people, per)
+
+    def walk_seg(a, b, people: int, per: int):
         L = math.hypot(b[0] - a[0], b[1] - a[1])
         if L < 1e-6:
             return
-        k = int(math.ceil(L / (tcell * 0.5)))
-        w = people * (L / tcell) / (k + 1)
+        k = int(math.ceil(L / (rcell * 0.5)))
+        w = people * (L / rcell) / (k + 1)
         for s_ in range(k + 1):
             f_ = s_ / k
-            i_ = int((a[0] + (b[0] - a[0]) * f_ - tgx0) / tcell)
-            j_ = int((a[1] + (b[1] - a[1]) * f_ - tgy0) / tcell)
-            if 0 <= i_ < tnx and 0 <= j_ < tny:
+            i_ = int((a[0] + (b[0] - a[0]) * f_ - rx0) / rcell)
+            j_ = int((a[1] + (b[1] - a[1]) * f_ - ry0) / rcell)
+            if 0 <= i_ < rnx and 0 <= j_ < rny:
                 traffic[per, j_, i_] += w
 
     def track_traffic(t: int, per: int):

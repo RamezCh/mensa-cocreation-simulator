@@ -209,7 +209,7 @@ export default function Floorplan(p: Props) {
       if ((p.overlay === "traffic" || both) && g.traffic?.[p.period]) {
         const top = p95(g.traffic[p.period]);
         const vals = g.traffic[p.period].map((row) => row.map((v) => (v != null && v > (both ? 0.12 : 0.04) * top ? v : null)));
-        layers.push({ ...g, values: vals, opacity: 0.75,
+        layers.push({ ...g, ...(g.traffic_grid ?? {}), values: vals, opacity: 0.75,
           color: (v) => (both ? trafficOverlayRgba(Math.sqrt(Math.min(1, v / top))) : trafficRgb(Math.sqrt(Math.min(1, v / top)))) });
       }
     }

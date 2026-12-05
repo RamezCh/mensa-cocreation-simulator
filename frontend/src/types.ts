@@ -191,7 +191,7 @@ export interface SimResult {
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
   door_balks: number;
-  grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]>; traffic?: Record<string, (number | null)[][]> };
+  grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]>; traffic?: Record<string, (number | null)[][]>; traffic_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number } };
   validation: Validation;
   telemetry_file: string | null;
 }

@@ -17,7 +17,7 @@ warnings.filterwarnings("ignore", message="Mean of empty slice")
 
 from .acoustics import effective_gamma
 from . import menu as menu_lib
-from .engine import NOMATCH_REASONS, PERIODS, build_menu_ctx, prepare, run_seed
+from .engine import NOMATCH_REASONS, PERIODS, build_menu_ctx, prepare, run_seed, traffic_grid_spec
 from .schemas import ACTIVE_STATES, ALL_STATES, FLOW_STATES, Layout, Menu, Persona, SimulationParams
 from .validation import validate_layout
 
@@ -219,11 +219,13 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     for k in active_periods:
         grid["layers"][PERIODS[k][0]] = prep.field.grid_db(srcE[:, k])
     trf = mean_of("traffic")
-    inside = prep.field.grid["inside"]
+    rg = traffic_grid_spec(layout)
+    inside = rg["inside"]
+    grid["traffic_grid"] = {k: rg[k] for k in ("x0", "y0", "cell", "nx", "ny")}
     grid["traffic"] = {}
     for k in active_periods:
         hours = max(1e-9, (min(PERIODS[k][2], T) - PERIODS[k][1]) / 60.0)
-        lay = np.where(inside, trf[k] / hours, np.nan)
+        lay = np.where(inside, trf[k] / hours / rg["cell"], np.nan)
         grid["traffic"][PERIODS[k][0]] = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in lay]
 
     def pmean(key):

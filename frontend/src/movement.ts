@@ -5,16 +5,51 @@ export interface NavGrid {
   nx: number;
   ny: number;
   walk: Uint8Array;
+  main: Uint8Array;
+  clear: Uint8Array;
 }
 
 export type Pt = [number, number];
 
 export function makeNav(raw: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] }): NavGrid {
-  const walk = new Uint8Array(raw.nx * raw.ny);
+  const { nx, ny } = raw;
+  const walk = new Uint8Array(nx * ny);
   raw.walk.forEach((row, j) => {
-    for (let i = 0; i < raw.nx; i++) walk[j * raw.nx + i] = row.charCodeAt(i) === 49 ? 1 : 0;
+    for (let i = 0; i < nx; i++) walk[j * nx + i] = row.charCodeAt(i) === 49 ? 1 : 0;
   });
-  return { x0: raw.x0, y0: raw.y0, cell: raw.cell, nx: raw.nx, ny: raw.ny, walk };
+  const comp = new Int32Array(nx * ny).fill(-1);
+  let best = -1, bestN = 0, id = 0;
+  for (let c = 0; c < walk.length; c++) {
+    if (!walk[c] || comp[c] >= 0) continue;
+    let n = 0;
+    const st = [c];
+    comp[c] = id;
+    while (st.length) {
+      const q = st.pop()!;
+      n++;
+      const i = q % nx, j = (q / nx) | 0;
+      if (i > 0 && walk[q - 1] && comp[q - 1] < 0) { comp[q - 1] = id; st.push(q - 1); }
+      if (i < nx - 1 && walk[q + 1] && comp[q + 1] < 0) { comp[q + 1] = id; st.push(q + 1); }
+      if (j > 0 && walk[q - nx] && comp[q - nx] < 0) { comp[q - nx] = id; st.push(q - nx); }
+      if (j < ny - 1 && walk[q + nx] && comp[q + nx] < 0) { comp[q + nx] = id; st.push(q + nx); }
+    }
+    if (n > bestN) { bestN = n; best = id; }
+    id++;
+  }
+  const main = new Uint8Array(nx * ny);
+  for (let c = 0; c < main.length; c++) main[c] = comp[c] === best ? 1 : 0;
+  const clear = new Uint8Array(nx * ny);
+  for (let j = 1; j < ny - 1; j++)
+    for (let i = 1; i < nx - 1; i++) {
+      const c = j * nx + i;
+      if (!main[c]) continue;
+      let ok = 1;
+      for (let dj = -1; dj <= 1 && ok; dj++)
+        for (let di = -1; di <= 1; di++)
+          if (!walk[c + dj * nx + di]) { ok = 0; break; }
+      clear[c] = ok;
+    }
+  return { x0: raw.x0, y0: raw.y0, cell: raw.cell, nx, ny, walk: main, main, clear };
 }
 
 export function cellOf(g: NavGrid, x: number, y: number): number {
@@ -53,12 +88,14 @@ export function nearestFree(g: NavGrid, start: number, taken?: Set<number>, maxR
   return start;
 }
 
-export function lineOfSight(g: NavGrid, a: Pt, b: Pt): boolean {
+export function lineOfSight(g: NavGrid, a: Pt, b: Pt, grid: Uint8Array = g.walk): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const steps = Math.max(1, Math.ceil(L / (g.cell * 0.5)));
-  for (let s = 1; s < steps; s++) {
+  const steps = Math.max(1, Math.ceil(L / (g.cell * 0.25)));
+  for (let s = 0; s <= steps; s++) {
     const f = s / steps;
-    if (!isWalkable(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)) return false;
+    const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
+    const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((y - g.y0) / g.cell);
+    if (i < 0 || j < 0 || i >= g.nx || j >= g.ny || !grid[j * g.nx + i]) return false;
   }
   return true;
 }
@@ -100,6 +137,7 @@ class Heap {
 }
 
 const SQ2 = Math.SQRT2;
+const EDGE_COST = 1.5;
 
 function astar(g: NavGrid, s: number, t: number): number[] | null {
   const N = g.nx * g.ny;
@@ -130,7 +168,7 @@ function astar(g: NavGrid, s: number, t: number): number[] | null {
         const n = j * g.nx + i;
         if (!g.walk[n] || closed[n]) continue;
         if (di && dj && (!g.walk[cj * g.nx + i] || !g.walk[j * g.nx + ci])) continue;
-        const ng = gs[c] + (di && dj ? SQ2 : 1);
+        const ng = gs[c] + (di && dj ? SQ2 : 1) + (g.clear[n] ? 0 : EDGE_COST);
         if (ng < gs[n]) {
           gs[n] = ng;
           from[n] = c;
@@ -152,19 +190,29 @@ export class PathFinder {
   constructor(private g: NavGrid) {}
 
   path(a: Pt, b: Pt): Pt[] {
-    if (lineOfSight(this.g, a, b)) return [a, b];
-    const s = nearestFree(this.g, cellOf(this.g, a[0], a[1]));
-    const t = nearestFree(this.g, cellOf(this.g, b[0], b[1]));
+    const g = this.g;
+    const aFree = isWalkable(g, a[0], a[1]), bFree = isWalkable(g, b[0], b[1]);
+    if (aFree && bFree && lineOfSight(g, a, b, g.clear)) return [a, b];
+    const s = nearestFree(g, cellOf(g, a[0], a[1]));
+    const t = nearestFree(g, cellOf(g, b[0], b[1]));
     const key = `${s}|${t}`;
     let mid = this.cache.get(key);
     if (!mid) {
-      const cells = astar(this.g, s, t);
-      mid = cells ? this.smooth(cells.map((c) => cellCenter(this.g, c))) : [];
+      const cells = s === t ? [s] : astar(g, s, t);
+      mid = cells ? this.smooth(cells.map((c) => cellCenter(g, c))) : [cellCenter(g, s), cellCenter(g, t)];
       if (this.cache.size > 20000) this.cache.clear();
       this.cache.set(key, mid);
     }
-    if (!mid.length) return [a, b];
-    return [a, ...mid.slice(1, -1), b];
+    const out: Pt[] = [a];
+    let body = mid;
+    if (aFree && body.length > 1 && lineOfSight(g, a, body[1], g.clear)) body = body.slice(1);
+    if (bFree && body.length > 1 && lineOfSight(g, body[body.length - 2], b, g.clear)) body = body.slice(0, -1);
+    for (const p of body) {
+      const last = out[out.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-6) out.push(p);
+    }
+    out.push(b);
+    return out;
   }
 
   private smooth(pts: Pt[]): Pt[] {
@@ -173,7 +221,12 @@ export class PathFinder {
     let i = 0;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
-      while (j > i + 1 && !lineOfSight(this.g, pts[i], pts[j])) j--;
+      while (j > i + 1 && !lineOfSight(this.g, pts[i], pts[j], this.g.clear)) j--;
+      if (j === i + 1) {
+        let k = Math.min(pts.length - 1, i + 6);
+        while (k > i + 1 && !lineOfSight(this.g, pts[i], pts[k])) k--;
+        j = k;
+      }
       out.push(pts[j]);
       i = j;
     }

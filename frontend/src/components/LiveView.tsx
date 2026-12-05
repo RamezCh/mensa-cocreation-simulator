@@ -133,17 +133,22 @@ export default function LiveView({ result, layout, personas }: Props) {
   const trafficLayer = useMemo<HeatLayer | null>(() => {
     if (!pb || (heatMode !== "traffic" && heatMode !== "both") || !frames.length) return null;
     const xs = room.map((v) => v[0]), ys = room.map((v) => v[1]);
-    const cell = 1, x0 = Math.min(...xs), y0 = Math.min(...ys);
-    const nx = Math.ceil(Math.max(...xs) - x0), ny = Math.ceil(Math.max(...ys) - y0);
+    const cell = 0.5, x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const nx = Math.ceil((Math.max(...xs) - x0) / cell), ny = Math.ceil((Math.max(...ys) - y0) / cell);
     const acc = Array.from({ length: ny }, () => new Array<number>(nx).fill(0));
-    const add = (a: [number, number], b: [number, number], n: number) => {
+    const seg = (a: Pt, b: Pt, n: number) => {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (L < 1e-6) return;
-      const k = Math.ceil(L / 0.5), w = (n * L) / (k + 1);
+      const k = Math.ceil(L / (cell * 0.5)), w = (n * L) / (k + 1);
       for (let s = 0; s <= k; s++) {
-        const i = Math.floor(a[0] + ((b[0] - a[0]) * s) / k - x0), j = Math.floor(a[1] + ((b[1] - a[1]) * s) / k - y0);
+        const i = Math.floor((a[0] + ((b[0] - a[0]) * s) / k - x0) / cell), j = Math.floor((a[1] + ((b[1] - a[1]) * s) / k - y0) / cell);
         if (i >= 0 && i < nx && j >= 0 && j < ny) acc[j][i] += w;
       }
+    };
+    const add = (a: Pt, b: Pt, n: number) => {
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) return;
+      const p = finder ? finder.path(a, b) : [a, b];
+      for (let q = 1; q < p.length; q++) seg(p[q - 1], p[q], n);
     };
     const center = (e: Entry): [number, number] => (e.item >= 0 && layout.items[e.item] ? [layout.items[e.item].x_m, layout.items[e.item].y_m] : [e.x, e.y]);
     for (let m = Math.max(1, mNow - TRAFFIC_WINDOW_MIN + 1); m <= mNow; m++) {
@@ -166,7 +171,7 @@ export default function LiveView({ result, layout, personas }: Props) {
     const tr = (v: number) => Math.sqrt(Math.min(1, v / top));
     return { x0, y0, cell, nx, ny, values, opacity: 0.7, color: (v: number) => (both ? trafficOverlayRgba(tr(v)) : trafficRgb(tr(v))) };
 
-  }, [pb, frames, mNow, heatMode, layout]);
+  }, [pb, frames, mNow, heatMode, layout, finder]);
   const noiseLayer = useMemo<HeatLayer | null>(() => {
     const ng = pb?.noise_grid;
     if (!ng || (heatMode !== "noise" && heatMode !== "both") || !ng.frames.length) return null;
