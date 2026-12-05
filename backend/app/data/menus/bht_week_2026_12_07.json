@@ -1,0 +1,596 @@
+{
+ "menu_id": "bht_week_2026_12_07",
+ "name": "Mensa BHT Luxemburger Straße, week of 07.12.2026",
+ "mensa": "bht",
+ "source_url": "https://www.stw.berlin/mensen/einrichtungen/berliner-hochschule-f%C3%BCr-technik/mensa-bht.html",
+ "days": [
+  {
+   "date": "07.12.2026",
+   "weekday": "Monday",
+   "dishes": [
+    {
+     "dish_id": "karotten_ingwer_suppe_mit_kokosmilch",
+     "name": "Karotten-Ingwer Suppe mit Kokosmilch",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [
+      "asian"
+     ],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "fusili_mit_spinatsauce_tomaten_und_gerosteten_wa",
+     "name": "Fusili mit Spinatsauce, Tomaten und gerösteten Walnüssen",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "kartoffelpfanne_mit_karotten_sonnenblumenkernen_",
+     "name": "Kartoffelpfanne mit Karotten, Sonnenblumenkernen und Schnittlauch Dip",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.65,
+      "staff": 5.3,
+      "guest": 6.1
+     },
+     "tags": [
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "5_tomaten_weizen_ballchen_in_tomatensauce",
+     "name": "5 Tomaten-Weizen-Bällchen in Tomatensauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.95,
+      "staff": 3.9,
+      "guest": 4.5
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "polenta_mit_champignonsauce_und_petersilie",
+     "name": "Polenta mit Champignonsauce und Petersilie",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "08.12.2026",
+   "weekday": "Tuesday",
+   "dishes": [
+    {
+     "dish_id": "tomatensuppe",
+     "name": "Tomatensuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pho_ga_huhnersuppe_mit_mie_nudeln_und_koriander",
+     "name": "Pho Ga - Hühnersuppe mit Mie Nudeln und Koriander",
+     "category": "special",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 3.95,
+      "staff": 4.35,
+      "guest": 4.75
+     },
+     "tags": [
+      "pasta",
+      "asian"
+     ],
+     "popularity": 1.3,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "luk_chin_schweineboulette_mit_chili_und_limette_",
+     "name": "Luk Chin - Schweineboulette mit Chili und Limette mit Pilzsauce",
+     "category": "main",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 2.45,
+      "staff": 4.9,
+      "guest": 5.65
+     },
+     "tags": [
+      "junk",
+      "asian",
+      "hearty"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "dinkelpfanne_mit_spinat_karotte_rauchertofu_und_",
+     "name": "Dinkelpfanne mit Spinat, Karotte, Räuchertofu und Cashews",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.45,
+      "staff": 4.9,
+      "guest": 5.65
+     },
+     "tags": [
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "eine_wirsingkohlroulade_mit_schweinefleischfullu",
+     "name": "Eine Wirsingkohlroulade mit Schweinefleischfüllung und Pilzsauce",
+     "category": "main",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 2.15,
+      "staff": 4.3,
+      "guest": 4.95
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 1.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "rotes_kartoffel_curry_mit_linsen_und_paprika",
+     "name": "Rotes Kartoffel Curry mit Linsen und Paprika",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "asian",
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "09.12.2026",
+   "weekday": "Wednesday",
+   "dishes": [
+    {
+     "dish_id": "pilzsuppe",
+     "name": "Pilzsuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pad_thai_nudeln_mit_gemuse_tofu_und_sojasauce",
+     "name": "Pad Thai - Nudeln mit Gemüse, Tofu und Sojasauce",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta",
+      "asian",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "sukartoffelauflauf_mit_kase",
+     "name": "Süßkartoffelauflauf mit Käse",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 2.45,
+      "staff": 4.9,
+      "guest": 5.65
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "2_pilzschnitzel_in_kurbsikernpanade_mit_rote_bet",
+     "name": "2 Pilzschnitzel in Kürbsikernpanade mit Rote Bete Sauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.15,
+      "staff": 4.3,
+      "guest": 4.95
+     },
+     "tags": [
+      "junk",
+      "hearty"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "sahniger_milchreis_mit_zimt_zucker_und_apfelmus",
+     "name": "Sahniger Milchreis mit Zimt, Zucker und Apfelmus",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.85,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "halbe_portion_sahniger_milchreis_mit_zimt_zucker",
+     "name": "Halbe Portion sahniger Milchreis mit Zimt, Zucker und Apfelmus",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.1,
+      "staff": 2.2,
+      "guest": 2.55
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.3,
+     "portion": 0.5,
+     "half_of": "sahniger_milchreis_mit_zimt_zucker_und_apfelmus",
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "10.12.2026",
+   "weekday": "Thursday",
+   "dishes": [
+    {
+     "dish_id": "kartoffelcremesuppe",
+     "name": "Kartoffelcremesuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "sellerie_burger_mit_taboule_und_baba_ghanoush_im",
+     "name": "Sellerie Burger mit Taboulé und Baba Ghanoush im Brioche Bun",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 3.95,
+      "staff": 4.35,
+      "guest": 4.75
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pommes_frites",
+     "name": "Pommes frites",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.45,
+      "staff": 1.6,
+      "guest": 1.75
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 0.63,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "turkey_tikka_masala_putenstreifen_in_currysauce",
+     "name": "Turkey Tikka Masala - Putenstreifen in Currysauce",
+     "category": "main",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 3.85,
+      "staff": 7.7,
+      "guest": 8.85
+     },
+     "tags": [
+      "asian"
+     ],
+     "popularity": 1.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "gemuse_paella",
+     "name": "Gemüse Paella",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.95,
+      "staff": 3.9,
+      "guest": 4.5
+     },
+     "tags": [
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "schwarze_bohnen_mit_kartoffeln_koriander_und_lim",
+     "name": "Schwarze Bohnen mit Kartoffeln, Koriander und Limette",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "11.12.2026",
+   "weekday": "Friday",
+   "dishes": [
+    {
+     "dish_id": "pilzbruhe_mit_liebstockel_und_schnittlauch",
+     "name": "Pilzbrühe mit Liebstöckel und Schnittlauch",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "gnocchi_mit_artischocken_und_salbeibutter",
+     "name": "Gnocchi mit Artischocken und Salbeibutter",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 3.95,
+      "staff": 4.35,
+      "guest": 4.75
+     },
+     "tags": [
+      "pasta"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "3_fischstabchen_mit_apfel_zwiebel_dip",
+     "name": "3 Fischstäbchen mit Apfel-Zwiebel-Dip",
+     "category": "main",
+     "diet": "fish",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 5.9,
+      "guest": 6.8
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "5_linsen_falafel_mit_tahinedip",
+     "name": "5 Linsen Falafel mit Tahinedip",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.15,
+      "staff": 4.3,
+      "guest": 4.95
+     },
+     "tags": [
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "mujadara_linsenreis_mit_karamellisierten_zwiebel",
+     "name": "Mujadara - Linsenreis mit karamellisierten Zwiebeln und Gurkendip",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.95,
+      "staff": 3.9,
+      "guest": 4.5
+     },
+     "tags": [
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "schwarze_bohnen_mit_kartoffeln_koriander_und_lim",
+     "name": "Schwarze Bohnen mit Kartoffeln, Koriander und Limette",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  }
+ ]
+}

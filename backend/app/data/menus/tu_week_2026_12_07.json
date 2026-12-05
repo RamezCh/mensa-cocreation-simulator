@@ -1,0 +1,926 @@
+{
+ "menu_id": "tu_week_2026_12_07",
+ "name": "Mensa TU Hardenbergstraße, week of 07.12.2026",
+ "mensa": "tu",
+ "source_url": "https://www.stw.berlin/mensen/einrichtungen/technische-universit%C3%A4t-berlin/mensa-tu-hardenbergstra%C3%9Fe.html",
+ "days": [
+  {
+   "date": "07.12.2026",
+   "weekday": "Monday",
+   "dishes": [
+    {
+     "dish_id": "tomatensuppe_mit_basilikum",
+     "name": "Tomatensuppe mit Basilikum",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pizza_margherita_mit_basilikum",
+     "name": "Pizza Margherita mit Basilikum",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "gebratenes_gemuse_aus_dem_wok_mit_glasnudeln_und",
+     "name": "Gebratenes Gemüse aus dem Wok mit Glasnudeln und Koriander",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "pasta",
+      "asian",
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hausgemachte_pasta_mit_tomatensauce_getrockneten",
+     "name": "Hausgemachte Pasta mit Tomatensauce, getrockneten Tomaten, Oliven und Basilikum",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "veganer_kase",
+     "name": "Veganer Käse",
+     "category": "extra",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 0.85,
+      "guest": 0.9
+     },
+     "tags": [],
+     "popularity": 0.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "brokkoli_nuss_ecke_an_curry_dip",
+     "name": "Brokkoli-Nuss-Ecke an Curry Dip",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.45,
+      "staff": 4.9,
+      "guest": 5.65
+     },
+     "tags": [
+      "asian",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "reispfanne_mit_zucchini_paprika_und_kurkuma",
+     "name": "Reispfanne mit Zucchini, Paprika und Kurkuma",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "soja_milch_reis_mit_zucker_zimt_und_erdbeersauce",
+     "name": "Soja-Milch-Reis mit Zucker, Zimt und Erdbeersauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "sweet",
+      "asian"
+     ],
+     "popularity": 0.85,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "5_gemuse_reis_ballchen_an_bunter_sojasauce",
+     "name": "5 Gemüse-Reis-Bällchen an bunter Sojasauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.55,
+      "staff": 3.1,
+      "guest": 3.55
+     },
+     "tags": [
+      "junk",
+      "asian"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "1_2_soja_milch_reis_mit_zucker_zimt_und_erdbeers",
+     "name": "1/2 Soja-Milch-Reis mit Zucker, Zimt und Erdbeersauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.1,
+      "staff": 2.2,
+      "guest": 2.55
+     },
+     "tags": [
+      "sweet",
+      "asian"
+     ],
+     "popularity": 0.3,
+     "portion": 0.5,
+     "half_of": "soja_milch_reis_mit_zucker_zimt_und_erdbeersauce",
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "08.12.2026",
+   "weekday": "Tuesday",
+   "dishes": [
+    {
+     "dish_id": "maiscremesuppe",
+     "name": "Maiscremesuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "flammkuchen_mit_speck",
+     "name": "Flammkuchen mit Speck",
+     "category": "special",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "loaded_fries_pommes_mit_chili_sin_carne",
+     "name": "Loaded Fries - Pommes mit Chili sin Carne",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 3.95,
+      "staff": 4.35,
+      "guest": 4.75
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hausgemachte_pasta_mit_brokkolisauce",
+     "name": "Hausgemachte Pasta mit Brokkolisauce",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hartkase_gerieben",
+     "name": "Hartkäse gerieben",
+     "category": "extra",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 0.85,
+      "guest": 0.9
+     },
+     "tags": [],
+     "popularity": 0.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "boulette_vom_schwein_und_rind_an_senfsauce_mit_m",
+     "name": "Boulette vom Schwein und Rind an Senfsauce mit Majoran",
+     "category": "main",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 3.45,
+      "staff": 6.9,
+      "guest": 7.95
+     },
+     "tags": [
+      "junk",
+      "hearty"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "paprikaschote_mit_gemusefullung_an_tomatensauce",
+     "name": "Paprikaschote mit Gemüsefüllung an Tomatensauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.45,
+      "staff": 4.9,
+      "guest": 5.65
+     },
+     "tags": [
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "kartoffelcurry_mit_kokosmlich_ingwer_und_zitrone",
+     "name": "Kartoffelcurry mit Kokosmlich, Ingwer und Zitronengras",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "asian",
+      "hearty"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "vanillegriebrei_mit_sauerkirschsauce",
+     "name": "Vanillegrießbrei mit Sauerkirschsauce",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.85,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "1_2_vanillegriebrei_mit_sauerkirschsauce",
+     "name": "1/2 Vanillegrießbrei mit Sauerkirschsauce",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.1,
+      "staff": 2.2,
+      "guest": 2.55
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.3,
+     "portion": 0.5,
+     "half_of": "vanillegriebrei_mit_sauerkirschsauce",
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "09.12.2026",
+   "weekday": "Wednesday",
+   "dishes": [
+    {
+     "dish_id": "kohlrabisuppe",
+     "name": "Kohlrabisuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pizza_mit_champignons_und_roten_zwiebeln",
+     "name": "Pizza mit Champignons und roten Zwiebeln",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 5.95,
+      "staff": 6.55,
+      "guest": 7.15
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "gnocchi_mit_gemuse_in_kasesauce",
+     "name": "Gnocchi mit Gemüse in Käsesauce",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "pasta",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hausgemachte_pasta_mit_paprikasauce_tofu_und_tom",
+     "name": "Hausgemachte Pasta mit Paprikasauce, Tofu und Tomaten",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta",
+      "healthy"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hartkase_gerieben",
+     "name": "Hartkäse gerieben",
+     "category": "extra",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 0.85,
+      "guest": 0.9
+     },
+     "tags": [],
+     "popularity": 0.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hackrolle_aus_weizeneiwei_mit_tomate_gefullt_an_",
+     "name": "Hackrolle aus Weizeneiweiß mit Tomate gefüllt an Hot-Chili-Dip",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.15,
+      "staff": 4.3,
+      "guest": 4.95
+     },
+     "tags": [],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "auberginen_reis_auflauf_mit_kase_uberbacken",
+     "name": "Auberginen-Reis-Auflauf mit Käse überbacken",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "hearty"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "germknodel_mit_pflaumenmusfullung_mohnzucker_und",
+     "name": "Germknödel mit Pflaumenmusfüllung, Mohnzucker und Vanillesauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.85,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "fruchtecurry_mit_sojawurfel_kurkuma_und_ingwer",
+     "name": "Früchtecurry mit Sojawürfel, Kurkuma und Ingwer",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.55,
+      "staff": 3.1,
+      "guest": 3.55
+     },
+     "tags": [
+      "asian"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "10.12.2026",
+   "weekday": "Thursday",
+   "dishes": [
+    {
+     "dish_id": "romanescocremesuppe",
+     "name": "Romanescocremesuppe",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "currywurst_mit_pommes_frites_und_coleslaw",
+     "name": "Currywurst mit Pommes frites und Coleslaw",
+     "category": "special",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 6.95,
+      "staff": 7.65,
+      "guest": 8.35
+     },
+     "tags": [
+      "junk",
+      "asian"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "flammkuchen_mit_speck",
+     "name": "Flammkuchen mit Speck",
+     "category": "special",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.6,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hausgemachte_pasta_mit_sojabolognese",
+     "name": "Hausgemachte Pasta mit Sojabolognese",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta",
+      "asian"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pommes_frites",
+     "name": "Pommes frites",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.45,
+      "staff": 1.6,
+      "guest": 1.75
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 0.63,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hartkase_gerieben",
+     "name": "Hartkäse gerieben",
+     "category": "extra",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 0.85,
+      "guest": 0.9
+     },
+     "tags": [],
+     "popularity": 0.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "marinierter_schweinekamm_an_rosmarinsauce",
+     "name": "Marinierter Schweinekamm an Rosmarinsauce",
+     "category": "main",
+     "diet": "meat",
+     "pork": true,
+     "prices": {
+      "student": 2.15,
+      "staff": 4.3,
+      "guest": 4.95
+     },
+     "tags": [],
+     "popularity": 1.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "weie_bohnen_eintopf_mit_rubchen_kartoffeln_und_r",
+     "name": "Weiße Bohnen-Eintopf mit Rübchen, Kartoffeln und Rosmarin",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "hearty",
+      "healthy"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "zwei_gebackene_falafel_bagel_an_kokos_mango_sauc",
+     "name": "Zwei gebackene Falafel-Bagel an Kokos-Mango-Sauce",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "junk",
+      "asian"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "sahniger_milchreis_mit_zimt_zucker_und_waldbeere",
+     "name": "Sahniger Milchreis mit Zimt, Zucker und Waldbeerensauce",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.85,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "1_2_sahniger_milchreis_mit_zimt_zucker_und_waldb",
+     "name": "1/2 Sahniger Milchreis mit Zimt, Zucker und Waldbeerensauce",
+     "category": "main",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 1.1,
+      "staff": 2.2,
+      "guest": 2.55
+     },
+     "tags": [
+      "sweet"
+     ],
+     "popularity": 0.3,
+     "portion": 0.5,
+     "half_of": "sahniger_milchreis_mit_zimt_zucker_und_waldbeere",
+     "counters": []
+    }
+   ]
+  },
+  {
+   "date": "11.12.2026",
+   "weekday": "Friday",
+   "dishes": [
+    {
+     "dish_id": "kurbissuppe_mit_kokosmilch_und_ingwer",
+     "name": "Kürbissuppe mit Kokosmilch und Ingwer",
+     "category": "soup",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 1.5,
+      "guest": 1.75
+     },
+     "tags": [
+      "asian"
+     ],
+     "popularity": 0.15,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "tom_kha_thailandische_kokossuppe_mit_reis_und_so",
+     "name": "Tom Kha - Thailändische Kokossuppe mit Reis und Sojastreifen",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "asian"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "pizza_margherita_mit_basilikum",
+     "name": "Pizza Margherita mit Basilikum",
+     "category": "special",
+     "diet": "vegetarian",
+     "pork": false,
+     "prices": {
+      "student": 4.95,
+      "staff": 5.45,
+      "guest": 5.95
+     },
+     "tags": [
+      "junk"
+     ],
+     "popularity": 1.8,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hausgemachte_pasta_mit_waldpilzsauce",
+     "name": "Hausgemachte Pasta mit Waldpilzsauce",
+     "category": "special",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 2.95,
+      "staff": 3.25,
+      "guest": 3.55
+     },
+     "tags": [
+      "pasta"
+     ],
+     "popularity": 1.5,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "hartkase_gerieben",
+     "name": "Hartkäse gerieben",
+     "category": "extra",
+     "diet": "meat",
+     "pork": false,
+     "prices": {
+      "student": 0.75,
+      "staff": 0.85,
+      "guest": 0.9
+     },
+     "tags": [],
+     "popularity": 0.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "seelachs_in_tomaten_krauter_marinade_an_zitronen",
+     "name": "Seelachs in Tomaten-Kräuter-Marinade an Zitronen-Oliven Sauce",
+     "category": "main",
+     "diet": "fish",
+     "pork": false,
+     "prices": {
+      "student": 3.45,
+      "staff": 6.9,
+      "guest": 7.95
+     },
+     "tags": [],
+     "popularity": 1.0,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    },
+    {
+     "dish_id": "kartoffel_kurbiscurry_mit_kokosmlich_ingwer_und_",
+     "name": "Kartoffel-Kürbiscurry mit Kokosmlich, Ingwer und Zitronengras",
+     "category": "main",
+     "diet": "vegan",
+     "pork": false,
+     "prices": {
+      "student": 1.75,
+      "staff": 3.5,
+      "guest": 4.05
+     },
+     "tags": [
+      "asian",
+      "hearty"
+     ],
+     "popularity": 1.2,
+     "portion": 1.0,
+     "half_of": null,
+     "counters": []
+    }
+   ]
+  }
+ ]
+}
