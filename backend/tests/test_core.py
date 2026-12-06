@@ -432,3 +432,23 @@ def test_seating_style_tables_get_chairs_and_seats_are_sat_on():
             lab = it.label.lower()
             if "table" in lab and max(m.seat_capacity for m in it.modes) > 0:
                 assert seating_style(it) in ("chairs", "benches", "stools"), it.label
+
+
+def test_no_furniture_is_walkable_floor():
+    from app import geometry as G
+    from app.engine import nav_grid
+    for lid in ("bht_mensa", "tu_mensa"):
+        lay = load(lid)
+        nav = nav_grid(lay)
+        walk = np.array([[c == "1" for c in row] for row in nav["walk"]])
+        x0, y0, cell = nav["x0"], nav["y0"], nav["cell"]
+        for it in lay.items:
+            poly = G.item_polygon(it)
+            xs = np.linspace(poly[:, 0].min(), poly[:, 0].max(), 15)
+            ys = np.linspace(poly[:, 1].min(), poly[:, 1].max(), 15)
+            X, Y = np.meshgrid(xs, ys)
+            m = G.points_in_polygon(X.ravel(), Y.ravel(), poly)
+            for x, y in zip(X.ravel()[m], Y.ravel()[m]):
+                i, j = int((x - x0) / cell), int((y - y0) / cell)
+                if 0 <= j < walk.shape[0] and 0 <= i < walk.shape[1]:
+                    assert not walk[j, i], (lid, it.label, x, y)

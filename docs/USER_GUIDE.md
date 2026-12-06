@@ -2,6 +2,8 @@
 
 This guide is for everyone: architects, students, Mensa staff, decision makers. No programming knowledge needed.
 
+**Contents:** [1 What is this](#1-what-is-this-in-one-paragraph) · [2 Starting the app](#2-starting-the-app) · [3 How a visit works](#3-how-a-visit-works) · [4 Design](#4-design-drawing-your-mensa) · [5 Running a simulation](#5-running-a-simulation-simulate-a-day-right-panel) · [6 Live view](#6-live-view-watch-and-replay-the-day) · [7 Results](#7-results-the-numbers) · [8 Compare](#8-compare-which-layout-is-better) · [9 Personas](#9-personas-who-visits-the-mensa) · [10 Menu](#10-menu-what-the-counters-serve) · [11 Good questions to try](#11-good-questions-to-try) · [12 Good to know](#12-good-to-know)
+
 ---
 
 ## 1. What is this, in one paragraph?
@@ -16,7 +18,7 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 2. Open **http://127.0.0.1:8000** in your browser.
 3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: TU Mensa or one of the two concept layouts.
 
-The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts** and **Personas**.
+The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts**, **Menu** and **Personas**. For BHT and TU, this week's menu is loaded automatically.
 
 ---
 
@@ -230,7 +232,7 @@ Change them or add your own:
 - Every run remembers which personas it used, so old results stay reproducible.
 - **Reset to seed** brings back the original ten. Do this once if you saved personas with an older version of the app.
 
-## 9b. Menu: what the counters serve
+## 10. Menu: what the counters serve
 
 The **Menu** tab holds real Mensa menus from the studierendenWERK BERLIN website. A built-in week for BHT and for TU (Hardenbergstraße) is included; **⤓ Load current BHT menu** / **⤓ Load current TU menu** fetch the latest two weeks (this needs internet on the computer running the app).
 
@@ -248,7 +250,7 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 ---
 
-## 10. Good questions to try
+## 11. Good questions to try
 
 - What happens to the lunch queues if BHT gets a fourth cashier? Add a cashier lane, run, then compare.
 - Where do the queues spill into the walkways at 12:15? Watch the live view, then check **How long are the queues?**
@@ -261,8 +263,17 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 ---
 
-## 11. Good to know
+## 12. Good to know
 
-- The **BHT and TU layouts** were traced from floor plans. The room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description: there are no doors (you come up the entrance stairs and leave down the exit stairs), you arrive at the top of the entrance stairs facing the food counters, with three tray stacks right beside you and croissants & coffee just under the stairs, lifts on the top wall above the entrance stairs, the three cashier lanes between the two staircases with a tray cart at the start of each lane on its upper side, the long tray & dish return line with Restmüll right before the exit stairs, with the queue standing in the gap between them, the food counters to the right on the east wall, yoghurt / cake / crème / water refill before the bottom lane, two cutlery & napkin spots after the cashiers, with a card top-up machine just above the upper one and just below the lower one (room for three people in between), and a tall wooden table for about 20 people in the middle. Exact positions, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
+- The **BHT and TU layouts** were traced from floor plans: the room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description:
+  - There are no doors: you come up the entrance stairs and leave down the exit stairs.
+  - At the top of the entrance stairs you face the food counters; three tray stacks are right beside you, croissants & coffee just under the stairs, the lifts on the top wall above them.
+  - Six food counters on the east wall: two pairs with the same dishes and two different ones in the middle.
+  - Three cashier lanes between the two staircases, each with a tray cart at its start; yoghurt, cake, crème and water before the bottom lane.
+  - After the cashiers: two cutlery & napkin spots, with a card top-up machine just above the upper one and just below the lower one.
+  - A tall white table for about 20 people in the middle of the hall.
+  - The long tray & dish return with Restmüll right before the exit stairs; its queue stands in the gap between them.
+
+  Exact positions, the furniture and the serving speeds are estimates. If you know better, correct them in the editor and save. The technical documentation lists exactly what is estimated.
 - The app simulates **one floor**. Galleries and upper rooms are not included.
 - It is a **model**: use it to compare options ("A is better than B"), not to predict exact minutes.

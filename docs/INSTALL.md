@@ -162,3 +162,23 @@ backend/storage/
 
 - **Update:** `git pull` (or download the new ZIP), then start the script as usual; it rebuilds what changed. Your `backend/storage/` data is kept.
 - **Uninstall:** delete the project folder. Nothing is installed system-wide apart from Python and Node themselves.
+
+## 8. Updating the screenshots
+
+The images in the README live in `docs/screenshots/`. A script recreates all of them from a fresh simulation, so they always match the current version:
+
+1. Install the screenshot tool once (inside the backend's virtual environment, or any Python ≥ 3.10):
+
+   ```bash
+   pip install playwright
+   python -m playwright install chromium
+   ```
+
+2. Start the app as usual (`start.ps1` / `start.sh`) and leave it running.
+3. In a second terminal, from the project folder:
+
+   ```bash
+   python backend/scripts/take_screenshots.py
+   ```
+
+It runs a simulation of the BHT and the TU Mensa (about 30 seconds each) and saves `design.png`, `live_view.png`, `live_heatmap.png`, `results_traffic.png`, `food_results.png`, `menu.png`, `personas.png` and `tu_live_view.png`. Options: `--url` if the app runs on another address, `--out` for another folder. Then commit the images.

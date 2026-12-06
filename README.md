@@ -1,97 +1,152 @@
-# TU Berlin / BHT Mensa Co-Creation Space & Acoustic Layout Simulator
+# Mensa Co-Creation Simulator
 
-An interactive 2D floor-plan editor with a Monte Carlo simulation of visitors, queues and noise, and a **live view** that shows the simulated people moving through the Mensa minute by minute. Use it to test how a university Mensa could work as a multi-purpose co-creation space. It ships with **layouts of the BHT Mensa and the TU Mensa traced from their floor plans** (counters and furniture estimated) plus two concept layouts.
+**Test a new Mensa layout before moving a single table.**
 
-Every visitor follows the real journey: **tray → food queue → cashier → cutlery & napkins → find a seat → eat / study / talk → return the tray → exit**. Hot food starts at 11:00; before that, the Mensa sells croissants, pastries and coffee. Visitors are Bachelor and Master students, PhDs, staff, professors and external guests.
+Draw a university Mensa (the room, the counters, the tables) and the simulator plays a full opening day in it, many times over. Hundreds of virtual students, PhDs, staff, professors and guests arrive, queue, pay, look for a seat, eat, study or talk, and leave. You watch one of those days live on the floor plan and get the numbers behind it: **how long people queue, whether they find a seat, how loud it is where they sit, and who leaves because of it.**
 
-*Built in a 2-day hackathon.*
+It ships with the **BHT Mensa** and the **TU Mensa (Hardenbergstraße)**, traced from their floor plans, and uses the **real menus** from the studierendenWERK BERLIN website.
 
-- **Installing it?** Follow the **[Installation & setup guide](docs/INSTALL.md)**: prerequisites per OS, one-command start, developer setup and troubleshooting.
-- **Not technical?** Start with the **[User guide](docs/USER_GUIDE.md)**: what the app does, how to build a layout, run a simulation and read the results.
-- **Developer / data scientist?** See the **[Technical documentation](docs/TECHNICAL.md)** for the architecture, the model equations, schemas, API, data sources and assumptions.
+![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20Vite-0f6fde) ![tests](https://img.shields.io/badge/tests-33%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
 
-![stack](https://img.shields.io/badge/backend-FastAPI%20%2B%20NumPy%2FSciPy-0f6fde) ![stack](https://img.shields.io/badge/frontend-React%20%2B%20Vite%20%2B%20TypeScript-0f6fde)
+![Live view of the BHT Mensa at the 12:25 lunch peak](docs/screenshots/live_view.png)
+
+---
+
+## Contents
+
+- [Why](#why)
+- [What it does](#what-it-does)
+- [Screenshots](#screenshots)
+- [Quick start](#quick-start)
+- [How it works in 60 seconds](#how-it-works-in-60-seconds)
+- [Documentation](#documentation)
+- [Project structure](#project-structure)
+- [Development](#development)
+- [Status and limitations](#status-and-limitations)
+
+---
+
+## Why
+
+University Mensas are full for two hours and half-empty the rest of the day. Turning them into places where people can also **study and work together** sounds simple, but every change has side effects: a quiet corner takes seats away from the lunch peak, a co-creation zone makes the hall louder, a different counter layout moves the queues. The simulator makes those trade-offs visible and comparable, so a co-creation workshop can argue with numbers instead of guesses.
+
+## What it does
+
+| | |
+|---|---|
+| 🗺️ **Design** | Draw any room shape; place tables, sofas, phone pods, dividers, counters, cashiers, self-service stations, stairs and lifts. Live checks for collisions, a 1.2 m fire-escape aisle and power outlets. |
+| 🚶 **Realistic visitors** | 10 editable personas with arrival times (lecture breaks), group sizes, activities, noise tolerance, patience, walking speed, card balance, diet, budget and taste. |
+| 🍽️ **The real journey** | Card top-up → tray → food counter → extras → cashier → cutlery → seat → eat / study / talk → tray return → exit. Croissants before 11:00, hot food after. |
+| 🥗 **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
+| 🔊 **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups whose tolerance is exceeded for too long leave. |
+| ▶️ **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles, traffic and noise heatmaps. |
+| 📊 **Results** | Waits, balking, seat use, noise, early exits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Compare layouts side by side. |
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Live view: one dot per person, borrowed chairs in orange, cashiers on duty](docs/screenshots/live_view.png) | ![Live view with the traffic + noise heatmap](docs/screenshots/live_heatmap.png) |
-| **Live view** at the 12:30 lunch peak (BHT Mensa) | **Traffic + noise** heatmap during the replay |
-| ![Results: where people walk](docs/screenshots/results_traffic.png) | ![Design: the BHT Mensa layout in the editor](docs/screenshots/design.png) |
-| **Results**: where people walk, averaged over all simulated days | **Design**: the layout editor |
+| ![Layout editor](docs/screenshots/design.png) | ![Traffic and noise heatmap](docs/screenshots/live_heatmap.png) |
+| **Design:** the BHT Mensa in the layout editor | **Live heatmap:** walking routes and noise at the lunch peak |
+| ![Where people walk](docs/screenshots/results_traffic.png) | ![What people ate](docs/screenshots/food_results.png) |
+| **Results:** where people walk, averaged over 20 simulated days | **Food results:** sales per dish and counter, outcomes per diet |
+| ![Menu tab](docs/screenshots/menu.png) | ![TU Mensa live view](docs/screenshots/tu_live_view.png) |
+| **Menu:** the real menu of the day placed on the counters | **TU Mensa** with its four round islands |
 
 ## Quick start
 
-> Full step-by-step instructions and troubleshooting are in [docs/INSTALL.md](docs/INSTALL.md).
-
-**Requirements:** Python ≥ 3.10 and Node.js ≥ 18 (Node is only needed to build the frontend once).
-
-### Windows (PowerShell)
+**You need:** Python ≥ 3.10 and Node.js ≥ 18. Detailed steps per operating system: [docs/INSTALL.md](docs/INSTALL.md).
 
 ```powershell
-cd tu-mensa-traffic-simulation
+# Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-### macOS / Linux
-
 ```bash
-cd tu-mensa-traffic-simulation
+# macOS / Linux
 bash start.sh
 ```
 
-Then open **http://127.0.0.1:8000**. The first start creates `backend/.venv`, installs the Python packages, builds the frontend into `frontend/dist`, and starts one server that hosts both the API and the UI.
+Then open **http://127.0.0.1:8000**.
 
-**After `git pull`, just run the script again.** It notices on its own when the frontend code or `requirements.txt` changed since your last start and rebuilds / reinstalls only then (`frontend/dist` is not in git, so an old build would otherwise keep showing the old version). `-Rebuild` / `--rebuild` forces a rebuild anyway.
+The first start sets everything up (Python environment, packages, frontend build) and takes a few minutes; later starts take seconds. **After `git pull`, run the script again**: it rebuilds only what changed.
 
-**Still looks different from someone else's copy?** Layouts, personas and cashier profiles you saved in the app live in `backend/storage/` (not in git) and are used instead of the shipped samples with the same name. The script prints a note when that's the case. Start with `-Fresh` (PowerShell) or `--fresh` (bash) to move your saved files into a `backend/storage-backup-<date>` folder and use the shipped versions; nothing is deleted. In the app, **Reset to seed** in the Personas tab does the same for personas only.
+| Start option | PowerShell | bash |
+|---|---|---|
+| Force a frontend rebuild | `-Rebuild` | `--rebuild` |
+| Use the shipped samples instead of your saved layouts / personas (yours are moved to a backup folder, nothing is deleted) | `-Fresh` | `--fresh` |
+| Another port | `-Port 8080` | `8080` |
 
-Four sample layouts load on first launch: the approximate **BHT Mensa** and **TU Mensa** layouts, plus the two concept layouts (baseline grid vs zoned hub). To compare the concept pair, go to **Design**, press **Run simulation**, switch to the other sample and run again, then open **Compare**.
+**First steps in the app:** the BHT Mensa opens with this week's menu → press **▶ Run simulation** → watch **2 · Live view** → read **3 · Results**. Change something (a cashier, a quiet zone, the menu), run again, and open **Compare layouts**.
 
-### Development mode (hot reload)
+## How it works in 60 seconds
 
-Use two terminals:
+```mermaid
+flowchart LR
+  A[Layout<br/>room · furniture · counters] --> S
+  B[Personas<br/>who · when · what · how picky] --> S
+  C[Menu of the day<br/>dishes · prices · diets] --> S
+  S[Simulate one day<br/>minute by minute] -->|repeat 20×| K[KPIs with<br/>95 % confidence]
+  S --> R[Replay of one day<br/>+ heatmaps]
+```
+
+- **Time** runs in one-minute steps from 08:00 to 14:30 (or 18:00).
+- **Visitors** are generated at random from the personas: how many come, when, in which group, doing what.
+- **Counters and cashiers** are queues; service times depend on the counter, the person and the cashier on duty.
+- **Seats** are chosen by a score: right size, power or whiteboard if needed, quiet enough, preferred area.
+- **Sound** spreads through the room every minute; people leave if it stays above their limit for too long.
+- **The same day is simulated 20 times** with different random numbers; results are averages with confidence intervals. Two layouts compared with the same settings get the same visitors, so differences come from the layout, not from luck.
+
+Everything is explained in detail, including what is random and what is not, in the [technical documentation](docs/TECHNICAL.md).
+
+## Documentation
+
+| Document | For whom | What's inside |
+|---|---|---|
+| [User guide](docs/USER_GUIDE.md) | everyone, no programming needed | what the app does, drawing a layout, running and replaying a day, reading the results, personas, menus |
+| [Installation guide](docs/INSTALL.md) | anyone setting it up | prerequisites per OS, start options, developer setup, troubleshooting, updating screenshots |
+| [Technical documentation](docs/TECHNICAL.md) | developers, data scientists, reviewers | architecture, every mechanic and formula, what is random, walkable floor and seating rules, validation status, performance, API, limitations, reviewer Q&A |
+
+## Project structure
+
+```
+backend/
+  app/            FastAPI app and the simulation (engine, acoustics, menus, validation, runner)
+  app/data/       seed personas, cashier profiles, furniture presets, 4 sample layouts, 2 menu weeks
+  scripts/        build_samples.py (regenerate samples), take_screenshots.py (README images)
+  tests/          33 automated tests
+frontend/
+  src/            React app: editor, live view, results, menu and persona editors, path finding
+docs/             user guide, installation guide, technical documentation, screenshots
+start.ps1 · start.sh   one-command setup and start
+```
+
+## Development
 
 ```bash
-# terminal 1 – API on :8000
+# terminal 1: API with hot reload on :8000
 cd backend
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
-# terminal 2 – UI on :5173 (proxies /api to :8000)
+# terminal 2: UI with hot reload on :5173 (calls the API on :8000)
 cd frontend
 npm install
 npm run dev
 ```
 
-Interactive API docs (Swagger) are at http://127.0.0.1:8000/docs.
+- **Tests:** `cd backend && python -m pytest -q`
+- **API documentation:** http://127.0.0.1:8000/docs
+- **Regenerate sample layouts:** `cd backend && python scripts/build_samples.py`
+- **Update the README screenshots:** start the app, then `python backend/scripts/take_screenshots.py` (needs `pip install playwright` and `python -m playwright install chromium` once)
 
-### Tests
+> **OneDrive:** `frontend/node_modules` and `backend/.venv` are large and slow down syncing. Exclude them from sync or keep the project outside OneDrive.
 
-```bash
-cd backend && python -m pytest -q
-```
+## Status and limitations
 
-The tests cover geometry, collision, daisy-chain power, egress blocking, distance decay and barrier attenuation, determinism and people conservation in the engine, the zoning effect, the visitor journey order, croissants before / hot food after 11:00, the live-view recording, and an API round-trip.
+- The model is **verified** by automated tests but **not yet calibrated** against counts from the real Mensas. Persona numbers, service times and noise levels are informed estimates. Use it to **compare options under the same assumptions**; absolute numbers will improve with survey, door-count and till data. A survey to collect that data is prepared.
+- Walking time between counters doesn't delay anyone in the simulation (it is shown in the replay only), and queues don't physically block aisles.
+- Layout details marked as estimated (exact counter positions, number of lifts, service times) can be corrected in the editor.
 
-> **OneDrive note:** this folder sits inside OneDrive. `frontend/node_modules` (~70 MB) and `backend/.venv` can make syncing slow. Consider excluding them from sync, or keep the project in a folder OneDrive doesn't sync.
-
----
-
-## What you can model
-
-- **The room**: any shape, entry doors, stairs (entrance / exit), elevators, columns, power outlets, windows and decorative floor zones (drawing only).
-- **The service**: tray carts, food lines (interchangeable lines share an offering), cashier lanes (with salad / dessert side stations), cutlery & napkins, a croissant & pastry counter for the morning, self-service stations (coffee, cake, dessert, yoghurt, fruit, salad, soup, water refill), the tray / dish return.
-- **The furniture**: tables of every shape (square 6-seaters, round, 2-seaters, long tables), sofas, armchairs, acoustic dividers, phone pods, custom furniture with time-based modes.
-- **Chairs**: every table shows its chairs; bigger groups pull chairs over from nearby tables when no table is big enough.
-- **Staff & speeds**: cashier profiles that differ in speed, drawn per day; self-service food counters where plate size and speed set the pace; personas with their own walking speed.
-- **Real menus**: the current studierendenWERK menus for BHT and TU (imported from the Mensa website, built-in sample week included) decide what each counter serves. Every visitor picks a dish by diet (vegan, vegetarian, halal / kosher, no pork, anything), budget and taste; friends split up to buy at different counters and meet again at their table; people who find nothing leave, buy a snack or just come along. Results per dish, counter and diet.
-- **Card payment**: every visitor has a card balance; two top-up machines (banknotes only) after the cashiers where people queue before buying, or after being sent back from the cashier.
-- **Not everyone buys or returns something**: people who only study or read leave directly, some bring their own lunch, and half of the snack buyers have nothing to return.
-- **Realistic movement**: people walk along paths around furniture, queue in single straight lines (beside the cashier lanes, along the tray return), never overlap, and spread over the hall according to where they like to sit.
-- **The people**: 10 editable personas (Bachelor, Master, PhD, staff, professor, external, coffee break) with arrival times, group sizes, activities, noise tolerance, food choices and queue patience, saved on the server and as named sets.
-- **Conditions**: sound-absorbing ceiling panels, opening hours (to 14:30 or 18:00), visitor volume.
-- **Live view / replay**: play one simulated day on the floor plan, from real time up to 15 minutes per second, or jump to any time: one dot per person coloured by journey step or persona, a traffic heatmap (last 15 minutes), a live noise map, or both combined, tables coloured by how loud it is, a live headcount per step.
-- **Results**: occupancy, traffic heatmap (where people walk and queue), noise map, traffic + noise combined, early exits, queues and waits, balking, time-series charts, and a side-by-side scorecard of saved runs.
+The full list, with consequences and how to relax each assumption, is in [TECHNICAL.md §22](docs/TECHNICAL.md#22-assumptions-and-limitations).
