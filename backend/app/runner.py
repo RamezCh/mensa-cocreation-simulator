@@ -72,6 +72,8 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "chairs_borrowed": float(res["chairs_moved"]),
         "brought_own_food": float(res["own_food"]),
         "groups_pulling_up_chairs": float(res["borrow_groups"]),
+        "groups_joining_tables": float(res["join_groups"]),
+        "tables_per_joined_group": float(res["join_tables"] / res["join_groups"]) if res["join_groups"] else 0.0,
         "mean_room_db": float(op.mean()),
         "mean_lunch_room_db": float(lunch_db.mean()),
         "peak_room_db": float(op.max()),

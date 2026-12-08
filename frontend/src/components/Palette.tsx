@@ -93,6 +93,7 @@ export default function Palette(p: Props) {
             {flag("circular_repo_item", "Circular repo item")}
             {flag("is_moveable", "Moveable")}
             {flag("daisy_chain", "Daisy-chain power")}
+            {flag("joinable", "Joinable")}
           </div>
           <label>Acoustic loss (dB, only counts if height ≥ 1.4 m)
             <input type="number" step={1} min={0} max={40} value={props.acoustic_loss_db}

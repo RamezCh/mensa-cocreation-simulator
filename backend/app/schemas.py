@@ -103,6 +103,7 @@ class ItemProperties(_Loose):
     acoustic_loss_db: float = 0.0
     circular_repo_item: bool = False
     daisy_chain: bool = False
+    joinable: bool = False
 
 
 class Mode(_Loose):
@@ -123,6 +124,7 @@ class Item(_Loose):
     properties: ItemProperties = Field(default_factory=ItemProperties)
     modes: List[Mode] = Field(default_factory=list)
     seating: Optional[Literal["chairs", "benches", "stools", "none"]] = None
+    chairs_one_side: bool = False
     color: Optional[str] = None
 
 

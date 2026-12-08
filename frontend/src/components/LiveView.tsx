@@ -129,6 +129,34 @@ export default function LiveView({ result, layout, personas }: Props) {
     }
     return ex;
   }, [pb, mNow, layout]);
+  const joinsByGroup = useMemo(() => {
+    const out = new Map<number, { t0: number; t1: number; items: number[] }[]>();
+    for (const [t0, t1, gi, ...its] of pb?.table_joins ?? []) {
+      const l = out.get(gi) ?? [];
+      l.push({ t0, t1, items: its });
+      out.set(gi, l);
+    }
+    return out;
+  }, [pb]);
+  const joinedAt = (gi: number, m: number) => joinsByGroup.get(gi)?.find((j) => j.t0 <= m && m < j.t1)?.items;
+  const joinedBoxes = useMemo(() => {
+    const out: [number, number, number, number][] = [];
+    for (const [t0, t1, , ...its] of pb?.table_joins ?? []) {
+      if (t0 > mNow || mNow >= t1) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const i of its) {
+        const it = layout.items[i];
+        if (!it) continue;
+        const a = (it.rotation_deg * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+        const hw = (it.dimensions_m.width * c + it.dimensions_m.depth * s) / 2;
+        const hd = (it.dimensions_m.width * s + it.dimensions_m.depth * c) / 2;
+        x0 = Math.min(x0, it.x_m - hw); x1 = Math.max(x1, it.x_m + hw);
+        y0 = Math.min(y0, it.y_m - hd); y1 = Math.max(y1, it.y_m + hd);
+      }
+      if (Number.isFinite(x0)) out.push([x0, y0, x1, y1]);
+    }
+    return out;
+  }, [pb, mNow, layout]);
   const room = layout.room.vertices_m;
   const trafficLayer = useMemo<HeatLayer | null>(() => {
     if (!pb || (heatMode !== "traffic" && heatMode !== "both") || !frames.length) return null;
@@ -208,8 +236,11 @@ export default function LiveView({ result, layout, personas }: Props) {
         }
         const bits = seatBits(e.extra);
         const it = items[e.item];
+        const cluster = joinedAt(gi, m);
         const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
-        const spots = seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
+        const spots = cluster
+          ? cluster.flatMap((i) => (items[i] ? chairSpots(items[i], Math.max(1, seatsNow(items[i], m, ex?.[i] ?? 0))) : []))
+          : seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
         const here = bits.length ? bits.length : size;
         for (let k = 0; k < here; k++) {
           const b = bits[k] ?? k;
@@ -356,7 +387,7 @@ export default function LiveView({ result, layout, personas }: Props) {
         <div className="plan-wrap">
           <Floorplan layout={liveLayout} selection={null} onSelect={() => {}} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveDots={dots} liveDb={showNoise ? dbNow : null}
-            heatLayers={[noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l)} chairExtra={chairExtra} />
+            heatLayers={[noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l)} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
@@ -408,6 +439,9 @@ export default function LiveView({ result, layout, personas }: Props) {
               ))}
             </ul>
           </>
+        )}
+        {joinedBoxes.length > 0 && (
+          <p className="muted small"><i className="joined-swatch" /> {joinedBoxes.length} groups sitting at tables pushed together right now (dashed blue outline).</p>
         )}
         {chairExtra.some((v) => v > 0) && (
           <p className="muted small"><i className="chair-swatch" /> {chairExtra.filter((v) => v > 0).reduce((a, b) => a + b, 0)} chairs pulled up to other tables right now (orange).</p>

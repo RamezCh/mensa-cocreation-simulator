@@ -61,6 +61,7 @@ export interface ItemProperties {
   acoustic_loss_db: number;
   circular_repo_item: boolean;
   daisy_chain?: boolean;
+  joinable?: boolean;
 }
 
 export interface Item {
@@ -74,6 +75,7 @@ export interface Item {
   properties: ItemProperties;
   modes: Mode[];
   seating?: "chairs" | "benches" | "stools" | "none";
+  chairs_one_side?: boolean;
   color?: string;
 }
 
@@ -84,6 +86,7 @@ export interface Layout {
   room: Room;
   items: Item[];
   demand_scale?: number;
+  default_menu?: string;
 }
 
 export interface FurniturePreset {
@@ -315,6 +318,7 @@ export interface Playback {
   servers: { fid: string; kind: string; station_kind: string | null; label: string; front?: [number, number]; qdir?: [number, number]; row?: number; turn?: [number, number] }[];
   nav?: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] };
   chair_moves?: [number, number, number][];
+  table_joins?: number[][];
   staff?: Record<string, { name: string; time_factor: number; color?: string }>;
   noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
 }

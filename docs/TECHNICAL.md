@@ -24,7 +24,7 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 9. [Service points and queues](#9-service-points-and-queues)
 10. [Payment: card balance and top-up machines](#10-payment-card-balance-and-top-up-machines)
 11. [Food: real menus, dish choice, groups that split up](#11-food-real-menus-dish-choice-groups-that-split-up)
-12. [Seats: choosing a table, chairs, borrowing chairs](#12-seats-choosing-a-table-chairs-borrowing-chairs)
+12. [Seats: choosing a table, chairs, borrowing chairs, pushing tables together](#12-seats-choosing-a-table-chairs-borrowing-chairs-pushing-tables-together)
 13. [Acoustics: how loud it is and who leaves because of it](#13-acoustics-how-loud-it-is-and-who-leaves-because-of-it)
 14. [Movement, positions and the live view](#14-movement-positions-and-the-live-view)
 
@@ -58,7 +58,7 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 | **Outputs** | Waiting times, balking, seat use, noise levels, early exits due to noise, sales per dish and counter, outcomes per persona and diet, traffic and noise heatmaps, a minute-by-minute replay. |
 | **Built with** | Python (FastAPI, NumPy, SciPy, Pydantic) and TypeScript (React, Vite, SVG). No database, no external services needed at run time. |
 | **Speed** | ~0.25–0.6 s per simulated day for a 1,100-visitor Mensa; 20 replications in 6–14 s on a laptop. |
-| **Trust level** | Verified (33 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
+| **Trust level** | Verified (34 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
 
 ## 2. System architecture
 
@@ -110,7 +110,7 @@ backend/
   app/data/       seed personas, staff, furniture presets, room templates, 4 sample layouts, 2 menu weeks
   scripts/        build_samples.py regenerates presets, templates and sample layouts
   storage/        created at run time: saved layouts, personas, menus, runs (not in git)
-  tests/          test_core.py (33 tests)
+  tests/          test_core.py (34 tests)
 frontend/
   src/            App.tsx, api.ts, types.ts, util.ts, movement.ts, components/
 start.ps1 / start.sh   one-command setup, rebuild on change, run
@@ -195,7 +195,7 @@ The walkable grid has 0.3 m cells. A cell is walkable only if **all** of these h
 2. **No part** of the cell, grown by the 0.12 m clearance, touches any item footprint (tables, sofas, armchairs, benches, pods, dividers …). The test samples 21 points on and around the cell, so a cell half-covered by a table edge is blocked.
 3. It doesn't touch any **chair or stool** (at the same positions the editor draws, for the item's largest seat count) or **bench strip**.
 4. It doesn't touch a column, a counter, a station, a tray cart, a stair, a lift or the dish return.
-5. **Cashier lanes** are the one exception: a lane where people queue *inside* (TU's booth design) stays walkable; a lane with the queue beside it (BHT) is blocked, because that is where trays slide.
+5. **Cashier lanes** are the one exception: a lane where people queue *inside* (a booth design) stays walkable; a lane with the queue beside it (BHT, TU) is blocked, because that is where trays slide.
 6. It belongs to the **largest connected walkable area**. Small pockets enclosed by furniture (a gap between chairs, the inside of a sofa corner) are removed, so nobody is ever routed into a place they can't get out of.
 
 A test (`test_no_furniture_is_walkable_floor`) samples 15 × 15 points inside every item of the BHT and TU layouts: none falls on a walkable cell.
@@ -344,7 +344,7 @@ Prices: with a menu, each person's own dish (+ soup) at their price group's pric
 
 ### 11.1 Where the menus come from
 
-The studierendenWERK BERLIN Mensa pages embed the next two weeks as schema.org JSON-LD (`Menu → hasMenuSection → hasMenuItem → offers, suitableForDiet`). `menu.parse_stw_html` reads that block; no browser, PDF parsing or HTML scraping library is needed. `POST /api/menus/import {"mensa": "bht" | "tu"}` fetches the page from the machine running the backend. Two weeks (BHT and TU Hardenbergstraße, 07.–11.12.2026) ship with the app, so it works offline. If the website changes its format, the import fails with a clear message and the built-in weeks keep working.
+The studierendenWERK BERLIN Mensa pages embed the next two weeks as schema.org JSON-LD (`Menu → hasMenuSection → hasMenuItem → offers, suitableForDiet`). `menu.parse_stw_html` reads that block; no browser, PDF parsing or HTML scraping library is needed. `POST /api/menus/import {"mensa": "bht" | "tu"}` fetches the page from the machine running the backend. Two weeks (BHT and TU Hardenbergstraße, 07.–11.12.2026) ship with the app, so it works offline. The TU cafeteria is not on the website: its menu (`tu_cafeteria_board`) was typed in from the chalkboards in the photos, with every dish pinned to its counter (`counters`). A layout can name its menu in `default_menu`; the app opens that one first. If the website changes its format, the import fails with a clear message and the built-in weeks keep working.
 
 ### 11.2 What is derived per dish
 
@@ -413,7 +413,7 @@ flowchart LR
 
 KPIs: `groups_split_up`, `regroup_delay_min`.
 
-## 12. Seats: choosing a table, chairs, borrowing chairs
+## 12. Seats: choosing a table, chairs, borrowing chairs, pushing tables together
 
 **Candidates** for a group are tables whose current mode allows the group's task and has enough free seats for all members (strangers may share a table). Tables louder than the persona's noise limit + 8 dB are not considered.
 
@@ -428,6 +428,16 @@ KPIs: `groups_split_up`, `regroup_delay_min`.
 - **Mode switches** (e.g. study → dining at 11:00): occupants keep their seats; newcomers see the new capacity. A group whose next activity isn't allowed at its table searches again.
 
 **Borrowing chairs:** a group of 3+ that finds no table large enough tries (probability 0.8) to pull up chairs. It picks a table that allows its task, has at least one free seat and is at most 2 seats short, and takes the missing chairs from free seats at tables with movable chairs within 6 m (nearest first). Capacities change accordingly until the group leaves. The replay draws moved chairs in orange.
+
+**Pushing tables together:** items with `properties.joinable` are small tables that a party can combine. Two joinable rectangles count as touching (`engine.join_neighbours`, computed once per run) when their bounding boxes are at most 0.3 m apart and share at least 0.4 m of edge. A group of 2+ that finds no single table with enough free seats first tries this, before borrowing chairs:
+
+1. Start tables: joinable, empty, not already pushed together, allowing the task and quiet enough; tried in order of utility.
+2. Grow the cluster over touching tables that meet the same conditions, always adding the neighbour with the highest utility, until the seats cover the group (at most 6 tables).
+3. The group sits across the cluster: members fill the first table's chairs, then the next table's. All tables in the cluster are blocked for others until the group leaves (nobody sits down at a stranger's pushed-together table), even if a chair stays empty; occupancy and seat utilisation count only the people.
+
+No random number is drawn, so layouts without joinable tables get exactly the same random stream as before. The replay lists every join in `table_joins` (`[start, end, group, tables…]`) and draws a dashed outline around the cluster. KPIs: *groups pushing tables together* and *tables per joined group*.
+
+`chairs_one_side` on an item puts all its chairs on the item's "top" long side (local −y); rotate by 180° for the other side. The TU cafeteria's 1.2 × 0.6 m tables use it: two face to face form a 4-seat block, as in the photos.
 
 ## 13. Acoustics: how loud it is and who leaves because of it
 
@@ -461,7 +471,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 | `nav` | the walkable grid (§5.2) |
 | `servers`, `entrances`, `exits` | queue fronts and directions, stair landings |
 | `item_db`, `noise_grid` | sound level per table every minute, sound field on the 1 m grid every 2 minutes |
-| `staff`, `chair_moves`, `menu` | cashier on each lane, borrowed chairs, today's dishes per counter |
+| `staff`, `chair_moves`, `table_joins`, `menu` | cashier on each lane, borrowed chairs, tables pushed together, today's dishes per counter |
 
 **Animation** (`LiveView.tsx`, `movement.ts`):
 
@@ -543,7 +553,7 @@ Every KPI is computed per simulated day, then summarised over the *n* replicatio
 | Card top-ups, turned away (no cash), sent back to top up | counts of people |
 | Left: nothing on the menu for them; no dish for diet / in budget / appealing; snack instead; came along without food | counts (menu runs) |
 | Groups split up; time until together again | counts; minutes |
-| Chairs borrowed, groups pulling up chairs | counts |
+| Chairs borrowed, groups pulling up chairs; groups pushing tables together, tables per joined group | counts; mean |
 | Circularity | % of furniture marked as reused |
 | Per persona | served %, balked %, left for noise %, mean wait, mean spend, left because nothing fit |
 | Per service point | people served, peak and mean queue, utilisation |
@@ -561,13 +571,13 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 ## 17. Verification, validation and calibration status
 
-**Verification (does the code do what the model says?)** – 33 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
+**Verification (does the code do what the model says?)** – 34 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
 
 | Area | What is tested |
 |---|---|
 | Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, egress blocked by a wall of tables, round-table collisions, sample layouts valid |
 | Engine invariants | **determinism** (same seed → same result) and **conservation of people** (everyone who arrives ends in exactly one final state) |
-| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, cashier speed and portion size change service times, card top-ups |
+| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups |
 | Menus | parser on real JSON-LD structure, diet / pork / fish / half portions, counter placement, groups split and regroup, vegans without a vegan dish find nothing, budgets limit purchases, menu API |
 | Output | playback frames consistent, heatmap grids, seating style rules, no furniture on walkable floor, API round-trip |
 
@@ -589,7 +599,7 @@ Until then, **relative comparisons** (layout A vs B with the same assumptions an
 |---|---|---|---|
 | Concept layouts (30 × 10 m) | ~300 | ~0.06 s | ~1.5 s |
 | BHT (36 × 25 m) with menu | ~1,100 | ~0.5 s | ~10 s |
-| TU (46.5 × 29.8 m) with menu | ~1,300 | ~0.6 s | ~13 s |
+| TU cafeteria (12.9 × 8.1 m) with menu | ~300 | ~0.1 s | ~2 s |
 
 - **Cost drivers:** the number of groups present (seat search scores all tables: O(groups × tables) per minute), the acoustic matrix product (O(sources × listeners) per minute), dish choice (O(people × dishes)). Preparation (acoustic matrices, walkable grid, router) is done once per run.
 - **Memory:** the playback is 1–1.5 MB of JSON; router caches up to 1,500 shortest-path trees (≈ 40 kB each for BHT).
@@ -672,7 +682,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
-| **TU Mensa** (`tu_mensa`) | Traced from the TU Hardenbergstraße ground-floor plan: serving block with island counters, cashier booths, lobby with stairs and lifts, dining hall with four round islands |
+| **TU Mensa Cafeteria** (`tu_mensa`) | Room 070 and its covered terrace traced from the 1:100 floor plan (102 m², glass façade with rounded corners), counter and seating from the 3D model and photos: one counter along the kitchen, one cashier, 24 joinable 2-seat tables (48 seats) and 12 places on the terrace |
 | **Baseline grid** (`baseline_grid`) | Concept: 30 × 10 m hall, 26 fixed tables, no zoning, no service flow |
 | **Zoned hub** (`zoned_hub`) | Concept: same hall with a quiet zone (window desks, dividers, phone pods), a co-creation zone (whiteboard islands, flip-top tables) and a dining zone; 93 % reused furniture |
 
@@ -680,35 +690,35 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 
 | | BHT | TU |
 |---|---|---|
-| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | serving block, island counters, cashier booths, lobby with stairs and lifts, four round islands, long tables, façade row |
-| **From photos** | wooden tables with chairs and benches, Chesterfield sofas, long white tall table with bar stools, grey wall banquette | – |
+| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | room outline with the rounded glass corners, the column at the north glass, the east vestibule door, the terrace door, the terrace (dotted area) with the spiral staircase (scale 1:100, checked against the stated 102.43 m²) |
+| **From photos** | wooden tables with chairs and benches, Chesterfield sofas, long white tall table with bar stools, grey wall banquette | counter order (trays, warm counter, cold display, coffee machine, cashier), tray trolleys, 1.2 × 0.6 m tables with two chairs on one side set face to face and pushed into rows, the wooden terrace enclosure with its gate, chalkboard dishes and prices |
 | **From a student's description** | entrance and exit stairs (no doors), tray stacks by the arrival landing, croissants & coffee under the entrance stairs, lifts on the top wall, 6 food counters (two pairs + two middle), 3 cashier lanes with tray carts, yoghurt / cake / crème / water before the bottom lane, two cutlery spots and two top-up machines after the cashiers, the tall table in the centre, the dish return with Restmüll before the exit stairs | – |
-| **Estimated** | which staircase is entrance / exit, number of lifts, exact positions of counters, lanes, stations and furniture, service times | scale (~30 px/m from the grid), the hall's east end, which counter serves what, number of cashiers, stations, service times |
+| **Estimated** | which staircase is entrance / exit, number of lifts, exact positions of counters, lanes, stations and furniture, service times | kitchen depth (from the 3D model), exact table positions, where the terrace gate is, how much terrace furniture fits (kept to what leaves a 1.2 m way out past the staircase), whether the meat dishes contain pork, service times |
 
 ### 21.3 Reference results
 
-Default personas and settings, 20 replications, base seed 42; BHT and TU with the built-in menu (Monday 07.12.2026). Values are means; ± is the 95 % CI half-width.
+Default personas and settings, 20 replications, base seed 42; BHT with the built-in menu (Monday 07.12.2026), TU with the chalkboard menu. Values are means; ± is the 95 % CI half-width.
 
 | KPI | Baseline grid | Zoned hub | BHT | TU |
 |---|---|---|---|---|
-| Seats | 124 | 102 | 274 | 358 |
-| Visitors / day | 305 | 305 | ~1,100 | ~1,290 |
-| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 3.4 % ± 0.5 |
-| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 18.4 % |
-| Morning studiers (Master) leaving for noise | 85 % | 33 % | 97 % | 96 % |
-| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 67.1 dB ± 0.1 |
-| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 3.4 / 6.6 min |
-| Longest queues | – | – | the 3 cashiers (~18–22 people) | counter Essen 1 (~24) |
-| Peak queue overflow | – | – | 36 ± 8 people | 19 ± 2 people |
-| Meals / breakfasts sold | – | – | ~705 / ~93 | ~838 / ~112 |
-| Groups that split up to buy food | – | – | ~190 | ~240 |
-| Turnover | – | – | ~2,350 € | ~2,770 € |
+| Seats | 124 | 102 | 274 | 60 |
+| Visitors / day | 305 | 305 | ~1,100 | ~305 |
+| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 9.3 % ± 1.9 |
+| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 10.6 % |
+| Morning studiers (Master) leaving for noise | 85 % | 33 % | 97 % | 88 % |
+| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 64.8 dB ± 0.4 |
+| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 2.9 / 5.4 min |
+| Longest queues | – | – | the 3 cashiers (~18–22 people) | warm counter (~12), cashier (~10) |
+| Peak queue overflow | – | – | 36 ± 8 people | 6 ± 3 people |
+| Meals / breakfasts sold | – | – | ~705 / ~93 | ~73 / 0 (+ ~94 snacks) |
+| Groups that split up to buy food | – | – | ~190 | ~6 |
+| Turnover | – | – | ~2,350 € | ~466 € |
 | Circularity | 0 % | 93 % | 8 % | 0 % |
 
 **Reading the results:**
 - The zoned hub's dividers and quiet zone keep most morning studiers in when lunch starts and make the hall ~4.5 dB quieter, at the cost of fewer seats (more balking).
 - At BHT the three cashiers are the bottleneck at the 12:15 lecture break.
-- At TU every counter has a single line, so the most popular dish builds the longest queue.
+- The TU cafeteria is small and full at lunch: 9 % of visitors find no seat. About 23 parties a day push small tables together (2.1 tables on average) and about 5 pull up a chair. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
 - In both real Mensas the morning studiers and professors are the groups most often driven out by noise: the main argument for acoustic zoning.
 
 ## 22. Assumptions and limitations
@@ -717,7 +727,8 @@ Default personas and settings, 20 replications, base seed 42; BHT and TU with th
 |---|---|---|
 | Walking between service points takes no time in the engine; queues don't block aisles | waits slightly underestimated in large halls; crowding in aisles shows only as an overflow count | add walking time from route lengths (the router already computes them) |
 | One-minute resolution | no sub-minute ordering effects | finer ticks are possible but slower |
-| Each group sits at one table; groups don't join adjacent tables | large groups balk or borrow chairs instead | table-joining rule |
+| Only tables marked joinable and already touching are combined; furniture is never dragged across the room | parties at spread-out tables borrow chairs or balk | allow moving free tables within a radius |
+| The terrace is part of the same acoustic room as the cafeteria | the terrace is a bit too loud and indoor noise reaches it without the glass façade in between | separate acoustic zones per polygon part |
 | Sound from item centres, 2D barrier test, no diffraction over barriers, no explicit reflections (folded into γ) | local levels near barriers approximate | image-source model or measured transfer functions |
 | Lombard effect uses the previous minute's level | avoids an implicit equation; lags by one minute | fixed-point iteration per minute |
 | Persona numbers, emission levels, service times are estimates | absolute KPIs uncertain | calibration plan in §17 |
@@ -732,7 +743,7 @@ Default personas and settings, 20 replications, base seed 42; BHT and TU with th
 Choosing between layout and service options for a Mensa that should also work as a study and co-creation space: where to put quiet zones, how many cashiers, which counter serves what, how many seats of which type. Success means a layout that keeps balking and waits low at the lunch peak *and* keeps studiers from leaving because of noise, at similar seat counts and cost. The tool makes those trade-offs visible before anything is moved.
 
 **How do you know the results are right?**
-We separate three questions. *Verification:* 33 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
+We separate three questions. *Verification:* 34 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
 
 **What exactly is random, and could a lucky draw make layout A look better than B?**
 §15 lists every random draw. Each replication uses its own seed, and two layouts run with the same base seed get **identical visitors** (common random numbers), so arrival luck cancels out. Remaining randomness (service times, choices) is averaged over 20+ replications and shown as 95 % confidence intervals. If two intervals overlap heavily, the difference isn't meaningful; run more replications.

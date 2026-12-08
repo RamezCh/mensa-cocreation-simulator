@@ -53,6 +53,13 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
           <option value="none">people sit on it (sofa, armchair, bench, pod)</option>
         </select>
       </label>
+      {seatingStyle(item) === "chairs" && item.shape !== "circle" && (
+        <label className="check">
+          <input type="checkbox" checked={!!item.chairs_one_side}
+            onChange={(e) => update({ ...item, chairs_one_side: e.target.checked || undefined })} />
+          All chairs on one side (turn the table 180° for the other side)
+        </label>
+      )}
       <div className="grid2">
         <Num label="x (m)" value={item.x_m} step={0.5} onChange={(v) => update({ ...item, x_m: v })} />
         <Num label="y (m)" value={item.y_m} step={0.5} onChange={(v) => update({ ...item, y_m: v })} />
@@ -73,6 +80,7 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
         {([
           ["has_power", "Power"],
           ["daisy_chain", "Daisy-chain power"],
+          ["joinable", "Joinable (groups push touching tables together)"],
           ["has_writable_surface", "Writable surface"],
           ["is_call_pod", "Call pod (enclosure)"],
           ["circular_repo_item", "Circular repository item"],

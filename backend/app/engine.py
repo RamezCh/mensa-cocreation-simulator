@@ -31,6 +31,9 @@ BORROW_MIN_GROUP = 3
 BORROW_PROB = 0.8
 MAX_EXTRA_CHAIRS = 2
 BORROW_RADIUS_M = 6.0
+JOIN_GAP_M = 0.3
+JOIN_OVERLAP_M = 0.4
+JOIN_MAX_TABLES = 6
 SELF_SCOOP_STATIONS = {"bakery", "salad", "soup", "yoghurt", "fruit", "dessert"}
 DEFAULT_STAFF = [{"staff_id": "AVERAGE", "name": "Average speed", "time_factor": 1.0, "weight": 1.0}]
 SELF_SERVICE_SPEED_KINDS = SELF_SCOOP_STATIONS | {"cutlery", "topup"}
@@ -81,6 +84,7 @@ class PreparedLayout:
     pref_scores: dict = None
     router: "NavRouter" = None
     nav: dict = None
+    join_adj: list = None
 
 
 def seating_style(it) -> str:
@@ -164,6 +168,7 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
         d = np.hypot(pos[:, 0] - pos[i, 0], pos[:, 1] - pos[i, 1])
         idx = [k for k in np.argsort(d) if k != i and d[k] <= BORROW_RADIUS_M]
         near.append(idx)
+    join_adj = join_neighbours(items)
     servers = _server_specs(layout)
     fld = AcousticField(layout, gamma, dynamic_points=[s["pos"] for s in servers])
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
@@ -171,7 +176,33 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
                           [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
-                          NavRouter(nav), nav)
+                          NavRouter(nav), nav, join_adj)
+
+
+def join_neighbours(items) -> List[List[int]]:
+    boxes = []
+    for it in items:
+        if not it.properties.joinable or it.shape == "circle":
+            boxes.append(None)
+            continue
+        c = G.rect_corners(it.x_m, it.y_m, it.dimensions_m.width, it.dimensions_m.depth, it.rotation_deg)
+        boxes.append((c[:, 0].min(), c[:, 1].min(), c[:, 0].max(), c[:, 1].max()))
+    out = [[] for _ in items]
+    for i, a in enumerate(boxes):
+        if a is None:
+            continue
+        for k in range(i + 1, len(items)):
+            b = boxes[k]
+            if b is None:
+                continue
+            gx = max(a[0], b[0]) - min(a[2], b[2])
+            gy = max(a[1], b[1]) - min(a[3], b[3])
+            side_x = 0 <= gx <= JOIN_GAP_M and -gy >= JOIN_OVERLAP_M
+            side_y = 0 <= gy <= JOIN_GAP_M and -gx >= JOIN_OVERLAP_M
+            if side_x or side_y:
+                out[i].append(k)
+                out[k].append(i)
+    return out
 
 
 SERVER_DEFAULTS = {
@@ -401,9 +432,9 @@ def chair_spots(it, n: int) -> List[tuple]:
         horiz = w >= d
         L, D = (w, d) if horiz else (d, w)
         per_side = max(1, int(L // 0.55))
-        ends = min(2, max(0, n - 2 * per_side))
+        ends = 0 if it.chairs_one_side else min(2, max(0, n - 2 * per_side))
         side = n - ends
-        top = -(-side // 2)
+        top = side if it.chairs_one_side else -(-side // 2)
         bottom = side - top
         for count, off in ((top, -(D / 2 + CHAIR_OFFSET_M)), (bottom, D / 2 + CHAIR_OFFSET_M)):
             for i in range(count):
@@ -570,6 +601,8 @@ class Group:
     back_to_cashier: bool = False
     after: Optional[tuple] = None
     borrowed: list = field(default_factory=list)
+    joined: list = field(default_factory=list)
+    join_ref: Optional[list] = None
     ent: int = 0
     ext: int = 0
     parent: Optional["Group"] = None
@@ -760,8 +793,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     occ = np.zeros(n, dtype=int)
     extra = np.zeros(n, dtype=int)
     seat_mask = [0] * n
+    blocked = np.zeros(n, dtype=bool)
     chairs_moved = 0
     borrow_groups = 0
+    join_groups = 0
+    join_tables = 0
     item_chairs_in = np.zeros(n)
     field_prev = np.full(n, amb_db)
     searching: List[Group] = []
@@ -842,7 +878,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), -1] for g in groups],
               "frames": [], "item_db": [],
               "entrances": entrances, "exits": exits,
-              "chair_moves": [],
+              "chair_moves": [], "table_joins": [],
               "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"],
                            "front": [round(sv["front"][0], 2), round(sv["front"][1], 2)],
                            "qdir": [round(sv["qdir"][0], 3), round(sv["qdir"][1], 3)], "row": sv["row"],
@@ -1257,6 +1293,19 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         return bits
 
     def leave_seat(g: Group, t: int):
+        if g.joined:
+            for k, nk in g.joined:
+                occ[k] -= nk
+                blocked[k] = False
+                seat_mask[k] = 0
+            g.joined = []
+            if g.join_ref is not None:
+                g.join_ref[1] = t
+                g.join_ref = None
+            g.seats = 0
+            g.last_item = g.item
+            g.item = -1
+            return
         seat_mask[g.item] &= ~g.seats
         g.seats = 0
         occ[g.item] -= g.size
@@ -1270,7 +1319,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
     def try_borrow(g: Group, t: int, task: int, cap_t: np.ndarray):
         nonlocal chairs_moved, borrow_groups
         free = cap_t - occ
-        cand = (prep.allowed[task, :, t] & prep.extend_ok & (prep.cap[:, t] > 0) & (free >= 1) & (free < g.size)
+        cand = (prep.allowed[task, :, t] & ~blocked & prep.extend_ok & (prep.cap[:, t] > 0) & (free >= 1) & (free < g.size)
                 & (g.size - free + np.maximum(extra, 0) <= MAX_EXTRA_CHAIRS)
                 & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
         if not cand.any():
@@ -1284,7 +1333,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             plan, got = [], 0
             for k in prep.near[j]:
                 fk = int(cap_t[k] - occ[k])
-                if prep.lend_ok[k] and fk > 0:
+                if prep.lend_ok[k] and fk > 0 and not blocked[k]:
                     take = min(fk, need - got)
                     plan.append((int(k), take))
                     got += take
@@ -1299,6 +1348,49 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 borrow_groups += 1
                 item_chairs_in[j] += need
                 return int(j)
+        return -1
+
+    def try_join(g: Group, t: int, task: int, cap_t: np.ndarray):
+        nonlocal join_groups, join_tables
+        if not prep.join_adj:
+            return -1
+        okt = (prep.allowed[task, :, t] & ~blocked & (occ == 0) & (cap_t > 0)
+               & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
+        cand = okt & np.array([bool(a) for a in prep.join_adj])
+        if not cand.any():
+            return -1
+        u = utility(g, t)
+        u[~cand] = -np.inf
+        for j in np.argsort(-u):
+            if not np.isfinite(u[j]):
+                break
+            cluster, got, frontier = [int(j)], int(cap_t[j]), list(prep.join_adj[j])
+            while got < g.size and frontier and len(cluster) < JOIN_MAX_TABLES:
+                frontier = [k for k in frontier if okt[k] and k not in cluster]
+                if not frontier:
+                    break
+                k = max(frontier, key=lambda q: u[q] if np.isfinite(u[q]) else -1e9)
+                cluster.append(int(k))
+                got += int(cap_t[k])
+                frontier += [q for q in prep.join_adj[k] if q not in cluster]
+            if got < g.size:
+                continue
+            left, bits_off, parts = g.size, 0, []
+            for k in cluster:
+                nk = min(left, int(cap_t[k]))
+                occ[k] += nk
+                left -= nk
+                blocked[k] = True
+                seat_mask[k] = (1 << int(cap_t[k])) - 1
+                parts.append((k, nk))
+            g.joined = parts
+            g.seats = (1 << g.size) - 1
+            join_groups += 1
+            join_tables += len(cluster)
+            if pb is not None:
+                g.join_ref = [t, T, g.pb] + cluster
+                pb["table_joins"].append(g.join_ref)
+            return int(j)
         return -1
 
     def depart(g: Group, t: int, final: str):
@@ -1589,7 +1681,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     continue
                 task = g.steps[g.step][0]
                 cap_t = np.maximum(0, prep.cap[:, t] + extra)
-                ok = (prep.allowed[task, :, t]
+                ok = (prep.allowed[task, :, t] & ~blocked
                       & (cap_t - occ >= g.size)
                       & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
                 j = -1
@@ -1597,8 +1689,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     u = utility(g, t)
                     u[~ok] = -np.inf
                     j = int(np.argmax(u))
-                elif g.size >= BORROW_MIN_GROUP and rng.random() < BORROW_PROB:
-                    j = try_borrow(g, t, task, cap_t)
+                else:
+                    if g.size >= 2:
+                        j = try_join(g, t, task, cap_t)
+                    if j < 0 and g.size >= BORROW_MIN_GROUP and rng.random() < BORROW_PROB:
+                        j = try_borrow(g, t, task, cap_t)
                 if j >= 0:
                     u_j = utility(g, t)[j] if not ok.any() else u[j]
                     g.item, g.utility = j, float(u_j)
@@ -1606,8 +1701,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     g.remaining = g.steps[g.step][1]
                     g.last_db = float(field_prev[j])
                     g.seated_ever = True
-                    g.seats = take_seats(j, g.size, int(cap_t[j]))
-                    occ[j] += g.size
+                    if not g.joined:
+                        g.seats = take_seats(j, g.size, int(cap_t[j]))
+                        occ[j] += g.size
                     item_groups[j] += 1
                     if g.state == "EATING":
                         eat_starts[t] += pres(g)
@@ -1821,6 +1917,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "p_forgot": p_forgot,
         "topup_people": float(sum(topups)),
         "borrow_groups": borrow_groups,
+        "join_groups": join_groups,
+        "join_tables": join_tables,
         "item_chairs_in": item_chairs_in,
         "playback": pb,
         "traffic": traffic,

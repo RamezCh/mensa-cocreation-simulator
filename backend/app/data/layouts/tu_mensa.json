@@ -1,231 +1,191 @@
 {
   "layout_id": "tu_mensa",
-  "name": "TU Mensa (from floor plan, EG)",
-  "description": "Traced from the TU Mensa ground-floor plan: island counters (Essen 1-3, Aktionsstand, Pastatheke, Salatbar) and a row of six cashiers in the serving block, entrance stairs and lifts in the east lobby, dining hall with four round islands in a wave (4-seat tables inside, curved bench on one side), long tables between the islands, a table row along the facade, exit stairs and dish return. Scale and the hall's east end are estimates.",
-  "demand_scale": 4.2,
+  "name": "TU Mensa Cafeteria (room 070 + terrace, from floor plan and photos)",
+  "description": "Traced from the 1:100 floor plan of room 070 (102 m2, glass facade with rounded corners, one concrete column at the north glass) and the covered terrace south-west of it (the dotted area on the plan, with the spiral staircase down to the street). The kitchen behind the counter, the back corridor and store room 070A are left out. Ways in: the glass vestibule on the east side and the gate in the wooden terrace enclosure; the terrace door connects terrace and cafeteria. One serving counter along the kitchen, walked from east to west: trays and plates, warm counter with the chalkboard dishes, cold display with salads and snacks, self-service coffee machine, cashier at the west end. Cutlery on the kitchen wall and tray trolleys by the terrace door. Inside: 24 small tables with two chairs on one side, set face to face in pairs and pushed into rows (48 seats); a party that does not fit one table takes the free touching tables next to it. Terrace: a wooden table with benches, a round table and a red standing table (12 places), placed so every table keeps a 1.2 m way out past the spiral staircase. Counter, kitchen depth and furniture positions are estimated from the photos and the 3D model.",
+  "demand_scale": 1.0,
+  "default_menu": "tu_cafeteria_board",
   "room": {
     "shape": "custom_polygon",
     "vertices_m": [
       [
-        8.3,
-        0
+        1.96,
+        1.17
       ],
       [
-        32.7,
-        0
+        2.05,
+        0.72
       ],
       [
-        32.7,
-        4.0
+        2.3,
+        0.34
       ],
       [
-        38.5,
-        4.0
+        2.68,
+        0.09
       ],
       [
-        38.5,
-        11.8
+        3.13,
+        0.0
       ],
       [
-        46.5,
-        11.8
+        11.29,
+        0.0
       ],
       [
-        46.5,
-        29.8
+        11.74,
+        0.09
       ],
       [
-        0,
-        29.8
+        12.12,
+        0.34
       ],
       [
-        0,
-        11.8
+        12.37,
+        0.72
       ],
       [
-        8.3,
-        11.8
+        12.46,
+        1.17
+      ],
+      [
+        12.46,
+        3.59
+      ],
+      [
+        13.5,
+        3.59
+      ],
+      [
+        13.75,
+        3.85
+      ],
+      [
+        13.75,
+        5.97
+      ],
+      [
+        14.85,
+        5.97
+      ],
+      [
+        14.85,
+        8.11
+      ],
+      [
+        12.0,
+        8.11
+      ],
+      [
+        12.0,
+        6.4
+      ],
+      [
+        5.4,
+        6.4
+      ],
+      [
+        5.4,
+        8.09
+      ],
+      [
+        5.36,
+        8.09
+      ],
+      [
+        5.36,
+        8.65
+      ],
+      [
+        7.0,
+        8.65
+      ],
+      [
+        7.0,
+        14.94
+      ],
+      [
+        0.01,
+        14.94
+      ],
+      [
+        0.01,
+        8.65
+      ],
+      [
+        4.33,
+        8.65
+      ],
+      [
+        4.33,
+        8.09
+      ],
+      [
+        3.13,
+        8.09
+      ],
+      [
+        2.68,
+        8.0
+      ],
+      [
+        2.3,
+        7.75
+      ],
+      [
+        2.05,
+        7.37
+      ],
+      [
+        1.96,
+        6.92
       ]
     ],
-    "ceiling_height_m": 5.0,
+    "ceiling_height_m": 3.0,
     "ambient_db": 45.0,
     "absorption_gamma": 1.5,
     "ceiling_baffles": false,
     "features": [
       {
-        "id": "ST_IN",
-        "type": "stairs",
-        "role": "entrance",
-        "label": "Stairs (entrance lobby)",
-        "x": 35.0,
-        "y": 7.4,
-        "width_m": 3.3,
-        "depth_m": 3.3
-      },
-      {
-        "id": "ST_OUT",
-        "type": "stairs",
-        "role": "exit",
-        "label": "Stairs down (exit)",
-        "x": 35.8,
-        "y": 13.6,
-        "width_m": 4.4,
-        "depth_m": 1.4
-      },
-      {
-        "id": "EL1",
-        "type": "elevator",
-        "label": "Lifts",
-        "x": 37.6,
-        "y": 5.4,
-        "width_m": 1.6,
-        "depth_m": 2.2
-      },
-      {
         "id": "D1",
         "type": "entry_door",
-        "label": "West lobby",
-        "x": 6.3,
-        "y": 11.8,
-        "width_m": 3.0
+        "label": "Main door (glass vestibule, east)",
+        "x": 14.85,
+        "y": 7.04,
+        "width_m": 2.1
       },
       {
-        "id": "TR0",
-        "type": "tray_station",
-        "label": "Trays & cutlery",
-        "x": 31.6,
-        "y": 9.5
-      },
-      {
-        "id": "DR1",
-        "type": "dish_return",
-        "label": "Dish return conveyor",
-        "x": 42.5,
-        "y": 12.2,
-        "width_m": 4.0,
-        "depth_m": 0.8,
-        "noise_db": 66.0,
-        "service_s_per_person": 3
-      },
-      {
-        "id": "S1",
-        "type": "station",
-        "station_kind": "bakery",
-        "label": "Croissants & pastries",
-        "x": 32.3,
-        "y": 1.2
-      },
-      {
-        "id": "S2",
-        "type": "station",
-        "station_kind": "coffee",
-        "label": "Coffee bar",
-        "x": 30.6,
-        "y": 0.4
-      },
-      {
-        "id": "S3",
-        "type": "station",
-        "station_kind": "dessert",
-        "label": "Desserts",
-        "x": 8.7,
-        "y": 1.5
-      },
-      {
-        "id": "S4",
-        "type": "station",
-        "station_kind": "soup",
-        "label": "Soups",
-        "x": 8.7,
-        "y": 3.5
-      },
-      {
-        "id": "S5",
-        "type": "station",
-        "station_kind": "yoghurt",
-        "label": "Yoghurt & fruit",
-        "x": 8.7,
-        "y": 5.5
-      },
-      {
-        "id": "S6",
-        "type": "station",
-        "station_kind": "cake",
-        "label": "Cake",
-        "x": 32.3,
-        "y": 3.0
-      },
-      {
-        "id": "S7",
-        "type": "station",
-        "station_kind": "water",
-        "label": "Water refill",
-        "x": 46.1,
-        "y": 18.0
-      },
-      {
-        "id": "CU1",
-        "type": "station",
-        "station_kind": "cutlery",
-        "label": "Cutlery & napkins",
-        "x": 14.8,
-        "y": 12.8,
-        "rotation_deg": 0,
-        "width_m": 1.4,
-        "depth_m": 0.6
-      },
-      {
-        "id": "CU2",
-        "type": "station",
-        "station_kind": "cutlery",
-        "label": "Cutlery & napkins",
-        "x": 21.8,
-        "y": 12.8,
-        "rotation_deg": 0,
-        "width_m": 1.4,
-        "depth_m": 0.6
+        "id": "D2",
+        "type": "entry_door",
+        "label": "Terrace gate (wooden enclosure, from the covered walkway)",
+        "x": 2.71,
+        "y": 8.65,
+        "width_m": 1.4
       },
       {
         "id": "TR1",
         "type": "tray_station",
-        "label": "Trays",
-        "x": 31.6,
-        "y": 6.0
-      },
-      {
-        "id": "TU1",
-        "type": "station",
-        "station_kind": "topup",
-        "label": "Top-up",
-        "x": 38.25,
-        "y": 9.0,
-        "width_m": 0.7,
-        "depth_m": 0.5
-      },
-      {
-        "id": "TU2",
-        "type": "station",
-        "station_kind": "topup",
-        "label": "Top-up",
-        "x": 38.25,
-        "y": 10.0,
-        "width_m": 0.7,
+        "label": "Trays & plates",
+        "x": 11.74,
+        "y": 6.0,
+        "width_m": 0.5,
         "depth_m": 0.5
       },
       {
         "id": "L1",
         "type": "food_line",
-        "label": "Essen 1",
+        "label": "Warme Theke (chalkboard dishes)",
         "offering": "main",
-        "counter_slot": "Essen 1",
-        "x": 12.0,
-        "y": 3.0,
-        "rotation_deg": 90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
-        "service_s_per_person": 20,
-        "queue_capacity": 7,
+        "counter_slot": "Warm",
+        "x": 10.41,
+        "y": 6.0,
+        "rotation_deg": 0,
+        "width_m": 2.1,
+        "depth_m": 0.8,
+        "noise_db": 58.0,
+        "service_s_per_person": 26,
+        "queue_capacity": 8,
+        "queue_dir_deg": 0,
+        "queue_side_deg": 270,
         "active_min": [
           180,
           390
@@ -234,256 +194,146 @@
       {
         "id": "L2",
         "type": "food_line",
-        "label": "Essen 2",
-        "offering": "main",
-        "counter_slot": "Essen 2",
-        "x": 15.6,
-        "y": 3.0,
-        "rotation_deg": 90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
-        "service_s_per_person": 20,
-        "queue_capacity": 7,
-        "active_min": [
-          180,
-          390
-        ]
-      },
-      {
-        "id": "L3",
-        "type": "food_line",
-        "label": "Essen 3",
-        "offering": "main",
-        "counter_slot": "Essen 3",
-        "x": 17.6,
-        "y": 3.0,
-        "rotation_deg": -90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
-        "service_s_per_person": 20,
-        "queue_capacity": 7,
-        "active_min": [
-          180,
-          390
-        ]
-      },
-      {
-        "id": "L4",
-        "type": "food_line",
-        "label": "Aktionsstand",
-        "offering": "special",
-        "counter_slot": "Aktion",
-        "x": 21.7,
-        "y": 3.0,
-        "rotation_deg": 90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
-        "service_s_per_person": 24,
-        "queue_capacity": 7,
-        "active_min": [
-          180,
-          390
-        ]
-      },
-      {
-        "id": "L5",
-        "type": "food_line",
-        "label": "Pastatheke",
-        "offering": "pasta",
-        "counter_slot": "Pasta",
-        "x": 25.8,
-        "y": 3.0,
-        "rotation_deg": 90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
-        "service_s_per_person": 24,
-        "queue_capacity": 7,
-        "active_min": [
-          180,
-          390
-        ]
-      },
-      {
-        "id": "L6",
-        "type": "food_line",
-        "label": "Aktionsstand 2",
+        "label": "Kalte Theke (display: salads & snacks)",
         "offering": "veg",
-        "counter_slot": "Aktion 2",
-        "x": 28.8,
-        "y": 3.0,
-        "rotation_deg": 90,
-        "width_m": 4.4,
-        "depth_m": 1.0,
-        "noise_db": 60.0,
+        "counter_slot": "Kalt",
+        "x": 8.26,
+        "y": 6.0,
+        "rotation_deg": 0,
+        "width_m": 2.0,
+        "depth_m": 0.8,
+        "noise_db": 56.0,
         "service_s_per_person": 20,
-        "queue_capacity": 7,
+        "queue_capacity": 5,
+        "queue_dir_deg": 0,
+        "queue_side_deg": 270,
         "active_min": [
           180,
           390
         ]
+      },
+      {
+        "id": "S1",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee machine (self-service)",
+        "x": 6.91,
+        "y": 6.0,
+        "rotation_deg": 0,
+        "width_m": 0.6,
+        "depth_m": 0.6,
+        "queue_dir_deg": 270
       },
       {
         "id": "K1",
         "type": "cashier_lane",
-        "label": "Kasse 1",
-        "x": 11.2,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
-        "rotation_deg": 0,
+        "label": "Kasse (plexiglass, end of counter)",
+        "x": 5.98,
+        "y": 6.0,
+        "width_m": 0.8,
+        "length_m": 1.15,
+        "rotation_deg": 90,
         "side_station": false,
         "service_s_per_person": 18,
-        "queue_capacity": 5
+        "queue_capacity": 7,
+        "queue_side_deg": 270,
+        "queue_row_people": 3,
+        "queue_turn_deg": 270
       },
       {
-        "id": "K2",
-        "type": "cashier_lane",
-        "label": "Kasse 2",
-        "x": 13.6,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
+        "id": "CU1",
+        "type": "station",
+        "station_kind": "cutlery",
+        "label": "Cutlery & napkins",
+        "x": 5.18,
+        "y": 7.0,
+        "rotation_deg": 90,
+        "width_m": 0.8,
+        "depth_m": 0.4,
+        "queue_dir_deg": 180
+      },
+      {
+        "id": "DR1",
+        "type": "dish_return",
+        "label": "Tray trolleys (dish return)",
+        "x": 3.31,
+        "y": 7.75,
         "rotation_deg": 0,
-        "side_station": false,
-        "service_s_per_person": 18,
-        "queue_capacity": 5
+        "width_m": 1.6,
+        "depth_m": 0.6,
+        "noise_db": 64.0,
+        "service_s_per_person": 4,
+        "queue_capacity": 4,
+        "queue_dir_deg": 0,
+        "queue_side_deg": 270
       },
       {
-        "id": "K3",
-        "type": "cashier_lane",
-        "label": "Kasse 3",
-        "x": 16.0,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
-        "rotation_deg": 0,
-        "side_station": false,
-        "service_s_per_person": 18,
-        "queue_capacity": 5
+        "id": "C1",
+        "type": "column",
+        "label": "Concrete column",
+        "x": 7.21,
+        "y": 0.44,
+        "radius_m": 0.3
       },
       {
-        "id": "K4",
-        "type": "cashier_lane",
-        "label": "Kasse 4",
-        "x": 18.4,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
-        "rotation_deg": 0,
-        "side_station": false,
-        "service_s_per_person": 18,
-        "queue_capacity": 5
+        "id": "C2",
+        "type": "column",
+        "label": "Spiral staircase (to street level)",
+        "x": 4.21,
+        "y": 12.61,
+        "radius_m": 1.43
       },
       {
-        "id": "K5",
-        "type": "cashier_lane",
-        "label": "Kasse 5",
-        "x": 20.8,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
-        "rotation_deg": 0,
-        "side_station": false,
-        "service_s_per_person": 18,
-        "queue_capacity": 5
+        "id": "W1",
+        "type": "window_wall",
+        "label": "Glass facade (north)",
+        "x1": 3.13,
+        "y1": 0.0,
+        "x2": 11.29,
+        "y2": 0.0
       },
       {
-        "id": "K6",
-        "type": "cashier_lane",
-        "label": "Kasse 6",
-        "x": 23.6,
-        "y": 9.4,
-        "width_m": 1.2,
-        "length_m": 3.6,
-        "rotation_deg": 0,
-        "side_station": false,
-        "service_s_per_person": 18,
-        "queue_capacity": 5
+        "id": "W2",
+        "type": "window_wall",
+        "label": "Glass facade (west)",
+        "x1": 1.96,
+        "y1": 1.17,
+        "x2": 1.96,
+        "y2": 6.92
       },
       {
-        "id": "Z1",
-        "type": "zone",
-        "label": "Round island",
-        "x": 10.8,
-        "y": 18.7,
-        "radius_m": 5.0
-      },
-      {
-        "id": "Z2",
-        "type": "zone",
-        "label": "Round island",
-        "x": 21.5,
-        "y": 22.7,
-        "radius_m": 5.0
-      },
-      {
-        "id": "Z3",
-        "type": "zone",
-        "label": "Round island",
-        "x": 32.0,
-        "y": 18.5,
-        "radius_m": 5.0
-      },
-      {
-        "id": "Z4",
-        "type": "zone",
-        "label": "Round island",
-        "x": 41.0,
-        "y": 22.6,
-        "radius_m": 5.0
+        "id": "W3",
+        "type": "window_wall",
+        "label": "Glass facade (east)",
+        "x1": 12.46,
+        "y1": 1.17,
+        "x2": 12.46,
+        "y2": 3.59
       },
       {
         "id": "P1",
         "type": "power_outlet",
-        "x": 0,
-        "y": 16
+        "x": 1.96,
+        "y": 3.0
       },
       {
         "id": "P2",
         "type": "power_outlet",
-        "x": 0,
-        "y": 24
-      },
-      {
-        "id": "P3",
-        "type": "power_outlet",
-        "x": 10,
-        "y": 29.8
-      },
-      {
-        "id": "P4",
-        "type": "power_outlet",
-        "x": 22,
-        "y": 29.8
-      },
-      {
-        "id": "P5",
-        "type": "power_outlet",
-        "x": 34,
-        "y": 29.8
-      },
-      {
-        "id": "P6",
-        "type": "power_outlet",
-        "x": 46.5,
-        "y": 26
+        "x": 12.46,
+        "y": 2.4
       }
     ]
   },
   "items": [
     {
       "id": "item_01",
-      "label": "Island table (4 seats)",
-      "x_m": 9.700000000000001,
-      "y_m": 15.4,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 2.96,
+      "y_m": 0.95,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -493,7 +343,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -502,7 +353,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -511,17 +362,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_02",
-      "label": "Island table (4 seats)",
-      "x_m": 11.9,
-      "y_m": 15.4,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 2.96,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -531,7 +385,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -540,7 +395,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -549,17 +404,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_03",
-      "label": "Island table (4 seats)",
-      "x_m": 7.500000000000001,
-      "y_m": 17.4,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 4.16,
+      "y_m": 0.95,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -569,7 +427,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -578,7 +437,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -587,17 +446,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_04",
-      "label": "Island table (4 seats)",
-      "x_m": 9.700000000000001,
-      "y_m": 17.4,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 4.16,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -607,7 +469,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -616,7 +479,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -625,17 +488,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_05",
-      "label": "Island table (4 seats)",
-      "x_m": 11.9,
-      "y_m": 17.4,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 5.96,
+      "y_m": 0.95,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -645,7 +511,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -654,7 +521,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -663,17 +530,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_06",
-      "label": "Island table (4 seats)",
-      "x_m": 14.100000000000001,
-      "y_m": 17.4,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 5.96,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -683,7 +553,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -692,7 +563,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -701,17 +572,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_07",
-      "label": "Island table (4 seats)",
-      "x_m": 7.500000000000001,
-      "y_m": 19.5,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 8.46,
+      "y_m": 0.95,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -721,7 +595,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -730,7 +605,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -739,17 +614,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_08",
-      "label": "Island table (4 seats)",
-      "x_m": 9.700000000000001,
-      "y_m": 19.5,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 8.46,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -759,7 +637,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -768,7 +647,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -777,17 +656,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_09",
-      "label": "Island table (4 seats)",
-      "x_m": 11.9,
-      "y_m": 19.5,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 9.66,
+      "y_m": 0.95,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -797,7 +679,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -806,7 +689,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -815,17 +698,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_10",
-      "label": "Island table (4 seats)",
-      "x_m": 14.100000000000001,
-      "y_m": 19.5,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 9.66,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -835,7 +721,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -844,7 +731,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -853,18 +740,21 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_11",
-      "label": "Curved island bench",
-      "x_m": 14.27,
-      "y_m": 21.41,
-      "rotation_deg": 128,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 11.41,
+      "y_m": 0.95,
+      "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.75,
+        "width": 1.2,
         "depth": 0.6,
-        "height": 0.8
+        "height": 0.75
       },
       "properties": {
         "is_moveable": true,
@@ -873,7 +763,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -882,26 +773,30 @@
             0,
             600
           ],
-          "seat_capacity": 3,
+          "seat_capacity": 2,
           "allowed_tasks": [
+            "solo_study",
+            "group_work",
             "eat",
-            "socialize",
-            "solo_study"
+            "call",
+            "socialize"
           ]
         }
       ],
-      "seating": "none"
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_12",
-      "label": "Curved island bench",
-      "x_m": 12.73,
-      "y_m": 22.65,
-      "rotation_deg": 154,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 11.41,
+      "y_m": 1.55,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.75,
+        "width": 1.2,
         "depth": 0.6,
-        "height": 0.8
+        "height": 0.75
       },
       "properties": {
         "is_moveable": true,
@@ -910,7 +805,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -919,26 +815,30 @@
             0,
             600
           ],
-          "seat_capacity": 3,
+          "seat_capacity": 2,
           "allowed_tasks": [
+            "solo_study",
+            "group_work",
             "eat",
-            "socialize",
-            "solo_study"
+            "call",
+            "socialize"
           ]
         }
       ],
-      "seating": "none"
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_13",
-      "label": "Curved island bench",
-      "x_m": 10.8,
-      "y_m": 23.1,
-      "rotation_deg": 180,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 2.96,
+      "y_m": 3.3,
+      "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.75,
+        "width": 1.2,
         "depth": 0.6,
-        "height": 0.8
+        "height": 0.75
       },
       "properties": {
         "is_moveable": true,
@@ -947,7 +847,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -956,26 +857,30 @@
             0,
             600
           ],
-          "seat_capacity": 3,
+          "seat_capacity": 2,
           "allowed_tasks": [
+            "solo_study",
+            "group_work",
             "eat",
-            "socialize",
-            "solo_study"
+            "call",
+            "socialize"
           ]
         }
       ],
-      "seating": "none"
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_14",
-      "label": "Curved island bench",
-      "x_m": 8.87,
-      "y_m": 22.65,
-      "rotation_deg": 206,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 2.96,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.75,
+        "width": 1.2,
         "depth": 0.6,
-        "height": 0.8
+        "height": 0.75
       },
       "properties": {
         "is_moveable": true,
@@ -984,7 +889,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -993,26 +899,30 @@
             0,
             600
           ],
-          "seat_capacity": 3,
+          "seat_capacity": 2,
           "allowed_tasks": [
+            "solo_study",
+            "group_work",
             "eat",
-            "socialize",
-            "solo_study"
+            "call",
+            "socialize"
           ]
         }
       ],
-      "seating": "none"
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_15",
-      "label": "Curved island bench",
-      "x_m": 7.33,
-      "y_m": 21.41,
-      "rotation_deg": 232,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 4.16,
+      "y_m": 3.3,
+      "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.75,
+        "width": 1.2,
         "depth": 0.6,
-        "height": 0.8
+        "height": 0.75
       },
       "properties": {
         "is_moveable": true,
@@ -1021,7 +931,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1030,25 +941,29 @@
             0,
             600
           ],
-          "seat_capacity": 3,
+          "seat_capacity": 2,
           "allowed_tasks": [
+            "solo_study",
+            "group_work",
             "eat",
-            "socialize",
-            "solo_study"
+            "call",
+            "socialize"
           ]
         }
       ],
-      "seating": "none"
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_16",
-      "label": "Island table (4 seats)",
-      "x_m": 20.4,
-      "y_m": 26.0,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 4.16,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1058,7 +973,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1067,7 +983,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1076,17 +992,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_17",
-      "label": "Island table (4 seats)",
-      "x_m": 22.6,
-      "y_m": 26.0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 5.56,
+      "y_m": 3.3,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1096,7 +1015,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1105,7 +1025,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1114,17 +1034,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_18",
-      "label": "Island table (4 seats)",
-      "x_m": 18.2,
-      "y_m": 24.0,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 5.56,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1134,7 +1057,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1143,7 +1067,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1152,17 +1076,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_19",
-      "label": "Island table (4 seats)",
-      "x_m": 20.4,
-      "y_m": 24.0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 7.81,
+      "y_m": 3.3,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1172,7 +1099,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1181,7 +1109,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1190,17 +1118,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_20",
-      "label": "Island table (4 seats)",
-      "x_m": 22.6,
-      "y_m": 24.0,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 7.81,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1210,7 +1141,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1219,7 +1151,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1228,17 +1160,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_21",
-      "label": "Island table (4 seats)",
-      "x_m": 24.8,
-      "y_m": 24.0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 9.01,
+      "y_m": 3.3,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1248,7 +1183,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1257,7 +1193,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1266,17 +1202,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_22",
-      "label": "Island table (4 seats)",
-      "x_m": 18.2,
-      "y_m": 21.9,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 9.01,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1286,7 +1225,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1295,7 +1235,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1304,17 +1244,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_23",
-      "label": "Island table (4 seats)",
-      "x_m": 20.4,
-      "y_m": 21.9,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 10.81,
+      "y_m": 3.3,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1324,7 +1267,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1333,7 +1277,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1342,17 +1286,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_24",
-      "label": "Island table (4 seats)",
-      "x_m": 22.6,
-      "y_m": 21.9,
-      "rotation_deg": 0,
+      "label": "Cafeteria table, 2 chairs (blue frame)",
+      "x_m": 10.81,
+      "y_m": 3.9,
+      "rotation_deg": 180,
       "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
+        "width": 1.2,
+        "depth": 0.6,
         "height": 0.75
       },
       "properties": {
@@ -1362,7 +1309,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false
+        "daisy_chain": false,
+        "joinable": true
       },
       "modes": [
         {
@@ -1371,7 +1319,7 @@
             0,
             600
           ],
-          "seat_capacity": 4,
+          "seat_capacity": 2,
           "allowed_tasks": [
             "solo_study",
             "group_work",
@@ -1380,1791 +1328,20 @@
             "socialize"
           ]
         }
-      ]
+      ],
+      "chairs_one_side": true,
+      "seating": "chairs",
+      "color": "#6f93b8"
     },
     {
       "id": "item_25",
-      "label": "Island table (4 seats)",
-      "x_m": 24.8,
-      "y_m": 21.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_26",
-      "label": "Curved island bench",
-      "x_m": 24.97,
-      "y_m": 19.99,
-      "rotation_deg": 52,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_27",
-      "label": "Curved island bench",
-      "x_m": 23.43,
-      "y_m": 18.75,
-      "rotation_deg": 26,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_28",
-      "label": "Curved island bench",
-      "x_m": 21.5,
-      "y_m": 18.3,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_29",
-      "label": "Curved island bench",
-      "x_m": 19.57,
-      "y_m": 18.75,
-      "rotation_deg": -26,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_30",
-      "label": "Curved island bench",
-      "x_m": 18.03,
-      "y_m": 19.99,
-      "rotation_deg": -52,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_31",
-      "label": "Island table (4 seats)",
-      "x_m": 30.9,
-      "y_m": 15.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_32",
-      "label": "Island table (4 seats)",
-      "x_m": 33.1,
-      "y_m": 15.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_33",
-      "label": "Island table (4 seats)",
-      "x_m": 28.7,
-      "y_m": 17.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_34",
-      "label": "Island table (4 seats)",
-      "x_m": 30.9,
-      "y_m": 17.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_35",
-      "label": "Island table (4 seats)",
-      "x_m": 33.1,
-      "y_m": 17.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_36",
-      "label": "Island table (4 seats)",
-      "x_m": 35.3,
-      "y_m": 17.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_37",
-      "label": "Island table (4 seats)",
-      "x_m": 28.7,
-      "y_m": 19.3,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_38",
-      "label": "Island table (4 seats)",
-      "x_m": 30.9,
-      "y_m": 19.3,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_39",
-      "label": "Island table (4 seats)",
-      "x_m": 33.1,
-      "y_m": 19.3,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_40",
-      "label": "Island table (4 seats)",
-      "x_m": 35.3,
-      "y_m": 19.3,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_41",
-      "label": "Curved island bench",
-      "x_m": 35.47,
-      "y_m": 21.21,
-      "rotation_deg": 128,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_42",
-      "label": "Curved island bench",
-      "x_m": 33.93,
-      "y_m": 22.45,
-      "rotation_deg": 154,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_43",
-      "label": "Curved island bench",
-      "x_m": 32.0,
-      "y_m": 22.9,
-      "rotation_deg": 180,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_44",
-      "label": "Curved island bench",
-      "x_m": 30.07,
-      "y_m": 22.45,
-      "rotation_deg": 206,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_45",
-      "label": "Curved island bench",
-      "x_m": 28.53,
-      "y_m": 21.21,
-      "rotation_deg": 232,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_46",
-      "label": "Island table (4 seats)",
-      "x_m": 39.9,
-      "y_m": 25.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_47",
-      "label": "Island table (4 seats)",
-      "x_m": 42.1,
-      "y_m": 25.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_48",
-      "label": "Island table (4 seats)",
-      "x_m": 37.7,
-      "y_m": 23.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_49",
-      "label": "Island table (4 seats)",
-      "x_m": 39.9,
-      "y_m": 23.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_50",
-      "label": "Island table (4 seats)",
-      "x_m": 42.1,
-      "y_m": 23.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_51",
-      "label": "Island table (4 seats)",
-      "x_m": 44.3,
-      "y_m": 23.9,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_52",
-      "label": "Island table (4 seats)",
-      "x_m": 37.7,
-      "y_m": 21.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_53",
-      "label": "Island table (4 seats)",
-      "x_m": 39.9,
-      "y_m": 21.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_54",
-      "label": "Island table (4 seats)",
-      "x_m": 42.1,
-      "y_m": 21.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_55",
-      "label": "Island table (4 seats)",
-      "x_m": 44.3,
-      "y_m": 21.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.4,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_56",
-      "label": "Curved island bench",
-      "x_m": 44.47,
-      "y_m": 19.89,
-      "rotation_deg": 52,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_57",
-      "label": "Curved island bench",
-      "x_m": 42.93,
-      "y_m": 18.65,
-      "rotation_deg": 26,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_58",
-      "label": "Curved island bench",
-      "x_m": 41.0,
-      "y_m": 18.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_59",
-      "label": "Curved island bench",
-      "x_m": 39.07,
-      "y_m": 18.65,
-      "rotation_deg": -26,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_60",
-      "label": "Curved island bench",
-      "x_m": 37.53,
-      "y_m": 19.89,
-      "rotation_deg": -52,
-      "dimensions_m": {
-        "width": 1.75,
-        "depth": 0.6,
-        "height": 0.8
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 3,
-          "allowed_tasks": [
-            "eat",
-            "socialize",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none"
-    },
-    {
-      "id": "item_61",
-      "label": "Long table (8 seats)",
-      "x_m": 19.3,
-      "y_m": 15.6,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 3.2,
-        "depth": 0.9,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 8,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_62",
-      "label": "Long table (8 seats)",
-      "x_m": 23.6,
-      "y_m": 15.6,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 3.2,
-        "depth": 0.9,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 8,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_63",
-      "label": "Round Table (4 seats)",
-      "x_m": 1.8,
-      "y_m": 16.4,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_64",
-      "label": "Round Table (4 seats)",
-      "x_m": 4.4,
-      "y_m": 17.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_65",
-      "label": "Round Table (4 seats)",
-      "x_m": 38.3,
-      "y_m": 15.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_66",
-      "label": "Round Table (4 seats)",
-      "x_m": 28.6,
-      "y_m": 25.0,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_67",
-      "label": "Round Table (4 seats)",
-      "x_m": 32.0,
-      "y_m": 25.2,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_68",
-      "label": "Round Table (4 seats)",
-      "x_m": 35.4,
-      "y_m": 25.0,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 1.2,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "shape": "circle",
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_69",
-      "label": "Two-Seat Table",
-      "x_m": 1.0,
-      "y_m": 13.2,
+      "label": "Terrace table with benches",
+      "x_m": 0.96,
+      "y_m": 10.3,
       "rotation_deg": 90,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_70",
-      "label": "Two-Seat Table",
-      "x_m": 2.4,
-      "y_m": 13.2,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_71",
-      "label": "Two-Seat Table",
-      "x_m": 3.8,
-      "y_m": 13.2,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 2,
-          "allowed_tasks": [
-            "solo_study",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_72",
-      "label": "Square Table (6 seats)",
-      "x_m": 2.4,
-      "y_m": 22.6,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 1.5,
-        "depth": 1.5,
+        "width": 2.0,
+        "depth": 0.8,
         "height": 0.75
       },
       "properties": {
@@ -3185,24 +1362,25 @@
           ],
           "seat_capacity": 6,
           "allowed_tasks": [
-            "solo_study",
-            "group_work",
             "eat",
-            "call",
-            "socialize"
+            "socialize",
+            "group_work",
+            "call"
           ]
         }
-      ]
+      ],
+      "seating": "benches",
+      "color": "#b07a4a"
     },
     {
-      "id": "item_73",
-      "label": "Two-Seat Table",
-      "x_m": 2.4,
-      "y_m": 25.4,
+      "id": "item_26",
+      "label": "Round terrace table",
+      "x_m": 0.96,
+      "y_m": 13.9,
       "rotation_deg": 0,
       "dimensions_m": {
-        "width": 0.8,
-        "depth": 0.7,
+        "width": 1.2,
+        "depth": 1.2,
         "height": 0.75
       },
       "properties": {
@@ -3214,6 +1392,47 @@
         "circular_repo_item": false,
         "daisy_chain": false
       },
+      "shape": "circle",
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            600
+          ],
+          "seat_capacity": 4,
+          "allowed_tasks": [
+            "solo_study",
+            "group_work",
+            "eat",
+            "call",
+            "socialize"
+          ]
+        }
+      ],
+      "color": "#b07a4a"
+    },
+    {
+      "id": "item_27",
+      "label": "Red standing table (terrace)",
+      "x_m": 6.26,
+      "y_m": 9.6,
+      "rotation_deg": 0,
+      "dimensions_m": {
+        "width": 0.7,
+        "depth": 0.7,
+        "height": 1.1
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "shape": "circle",
       "modes": [
         {
           "name": "all_day",
@@ -3223,773 +1442,14 @@
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
-            "solo_study",
             "eat",
-            "call",
-            "socialize"
+            "socialize",
+            "call"
           ]
         }
-      ]
-    },
-    {
-      "id": "item_74",
-      "label": "Facade table",
-      "x_m": 1.3,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_75",
-      "label": "Facade table",
-      "x_m": 3.5,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_76",
-      "label": "Facade table",
-      "x_m": 5.7,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_77",
-      "label": "Facade table",
-      "x_m": 7.9,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_78",
-      "label": "Facade table",
-      "x_m": 10.1,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_79",
-      "label": "Facade table",
-      "x_m": 16.9,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_80",
-      "label": "Facade table",
-      "x_m": 19.1,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_81",
-      "label": "Facade table",
-      "x_m": 21.3,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_82",
-      "label": "Facade table",
-      "x_m": 23.5,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_83",
-      "label": "Facade table",
-      "x_m": 25.7,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_84",
-      "label": "Facade table",
-      "x_m": 27.9,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_85",
-      "label": "Facade table",
-      "x_m": 30.1,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_86",
-      "label": "Facade table",
-      "x_m": 32.3,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_87",
-      "label": "Facade table",
-      "x_m": 34.5,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_88",
-      "label": "Facade table",
-      "x_m": 36.7,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_89",
-      "label": "Facade table",
-      "x_m": 38.9,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_90",
-      "label": "Facade table",
-      "x_m": 41.1,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_91",
-      "label": "Facade table",
-      "x_m": 43.3,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_92",
-      "label": "Facade table",
-      "x_m": 45.5,
-      "y_m": 28.6,
-      "rotation_deg": 90,
-      "dimensions_m": {
-        "width": 1.6,
-        "depth": 0.8,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": true,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 4,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "item_93",
-      "label": "Long table (8 seats)",
-      "x_m": 13.5,
-      "y_m": 28.8,
-      "rotation_deg": 0,
-      "dimensions_m": {
-        "width": 3.2,
-        "depth": 0.9,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": false,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 8,
-          "allowed_tasks": [
-            "solo_study",
-            "group_work",
-            "eat",
-            "call",
-            "socialize"
-          ]
-        }
-      ]
+      ],
+      "seating": "stools",
+      "color": "#c8102e"
     }
   ]
 }

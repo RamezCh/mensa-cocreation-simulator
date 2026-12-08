@@ -162,7 +162,34 @@ def test_tu_real_layout_valid_and_runs():
     assert prep.flow_enabled
     r = run_seed(prep, PERSONAS, 2)
     assert r["meals_sold"] > 0
-    assert any(f.type == "zone" for f in lay.room.features)
+    kinds = [f.type for f in lay.room.features]
+    assert kinds.count("entry_door") == 2 and kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
+    area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
+                         zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
+    assert 110 < area < 130
+    small = [it for it in lay.items if it.properties.joinable]
+    assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
+    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 60
+
+
+def test_parties_push_small_tables_together():
+    from app.engine import join_neighbours, chair_spots
+    lay = load("tu_mensa")
+    adj = join_neighbours(lay.items)
+    small = [i for i, it in enumerate(lay.items) if it.properties.joinable]
+    assert all(adj[i] for i in small) and not any(adj[i] for i, it in enumerate(lay.items) if not it.properties.joinable)
+    it = lay.items[small[0]]
+    assert all(y < it.y_m for _, y in chair_spots(it, 2))
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 3, demand_scale=lay.demand_scale, record_playback=True)
+    assert r["join_groups"] > 5 and r["join_tables"] >= 2 * r["join_groups"]
+    joins = r["playback"]["table_joins"]
+    assert joins and all(t1 > t0 and len(its) >= 2 for t0, t1, _, *its in joins)
+    busy = {}
+    for t0, t1, _, *its in joins:
+        for i in its:
+            assert all(t1 <= a or b <= t0 for a, b in busy.get(i, [])), "a table was joined twice at once"
+            busy.setdefault(i, []).append((t0, t1))
 
 
 def test_persona_sets_roundtrip():
@@ -345,9 +372,10 @@ def test_counter_assignment_pairs_middles_and_hints():
     assert all(ctx["by_slot"][s] for s in "ABCD")
     soup = ctx["dishes"][ctx["soup"]]
     assert soup["category"] == "soup" and len(soup["counters"]) == 1
-    _, tu = menu_ctx("tu_mensa", "tu_week_2026_12_07", 0)
-    pasta = [d for d in tu["dishes"] if "Pasta" in d["counters"]]
-    assert any("pasta" in d["tags"] for d in pasta)
+    _, tu = menu_ctx("tu_mensa", "tu_cafeteria_board", 0)
+    assert tu["slots"] == {"Warm": 1, "Kalt": 1}
+    salad = next(d for d in tu["dishes"] if "Salate" in d["name"])
+    assert salad["counters"] == ["Kalt"]
 
 
 def test_menu_choice_splits_groups_and_they_regroup_at_a_table():
@@ -385,7 +413,7 @@ def test_vegans_without_a_vegan_dish_find_nothing():
 
 
 def test_budget_limits_what_people_buy():
-    prep, ctx = menu_ctx("tu_mensa", "tu_week_2026_12_07", 0)
+    prep, ctx = menu_ctx("bht_mensa", "bht_week_2026_12_07", 0)
     poor = [p.model_copy(update={"max_spend_eur": 1.0, "no_match_leave_prob": 1.0}) for p in PERSONAS]
     r = run_seed(prep, poor, 5, demand_scale=prep.layout.demand_scale, menu_ctx=ctx)
     cheap = sum(n for i, n in enumerate(r["dish_sold"]) if ctx["price"][i, 0] <= 1.2)

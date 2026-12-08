@@ -16,7 +16,7 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 
 1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
-3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: TU Mensa or one of the two concept layouts.
+3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: the TU Mensa Cafeteria or one of the two concept layouts.
 
 The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts**, **Menu** and **Personas**. For BHT and TU, this week's menu is loaded automatically.
 
@@ -56,6 +56,8 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 **Who sits where:** tables get chairs around them (or benches on their long sides, or stools at a high table), and people sit on the chairs, never on the table. Sofas, armchairs, benches and phone pods are seats themselves: they are drawn with a backrest and one cushion per seat, and people sit on the cushions. The app guesses the type from the name; select an item and use **Seating** in the right panel to set it yourself.
 
 **Chairs move:** every table shows its chairs. When a bigger group (3+) finds no table that is big enough, it often pulls one or two chairs over from free seats at nearby tables. In the live view those borrowed chairs turn orange and the table they came from has fewer chairs until the group leaves. Benches, sofas and the tall table's stools cannot be carried around (but a bench table can get an extra chair at its end).
+
+**Tables are pushed together:** small tables marked **Joinable** (the TU cafeteria's 2-seat tables) are used one by one by people alone or in pairs. A party that does not fit one table takes the free tables that touch it (up to six) and sits together. The live view draws a dashed blue outline around tables that are pushed together right now. Select a table and tick **Joinable** in the right panel to allow this; tick **All chairs on one side** for a table with its chairs along one long side only (turn it 180° for the other side).
 
 People give up and leave if the queue looks too long, if they find no seat within a few minutes, or if it stays too loud for them at their table.
 
@@ -124,7 +126,7 @@ Click a message in the list under the plan to jump to the problem.
 | **How busy?** | visitor volume (the sample layouts come with a realistic value) | +25 % ≈ a busy exam week |
 | **repetitions (days)** | how many virtual days to play | 20 gives steady numbers; 4 is enough for a quick look |
 | **closes at** | 14:30 or 18:00 (open for study in the afternoon) | |
-| **food served / day** | a real menu and the weekday to simulate, or *fixed offering per counter* | BHT and TU load their own menu automatically; compare a meat-heavy day with a vegan day |
+| **food served / day** | a real menu and the weekday to simulate, or *fixed offering per counter* | BHT and TU load their own menu automatically (TU: the cafeteria chalkboard); compare a meat-heavy day with a vegan day |
 | **Sound-absorbing ceiling panels** | makes the room less echoey | switch on/off and compare |
 | *Advanced settings* | random seed, absorption γ, telemetry file, live recording | usually leave as is |
 
@@ -234,7 +236,7 @@ Change them or add your own:
 
 ## 10. Menu: what the counters serve
 
-The **Menu** tab holds real Mensa menus from the studierendenWERK BERLIN website. A built-in week for BHT and for TU (Hardenbergstraße) is included; **⤓ Load current BHT menu** / **⤓ Load current TU menu** fetch the latest two weeks (this needs internet on the computer running the app).
+The **Menu** tab holds real Mensa menus from the studierendenWERK BERLIN website. A built-in week for BHT and for TU Hardenbergstraße is included, plus the TU cafeteria's chalkboard dishes (from photos, December 2026); **⤓ Load current BHT menu** / **⤓ Load current TU menu** fetch the latest two weeks (this needs internet on the computer running the app).
 
 - **Day tabs** switch between the weekdays. The day you look at here is also the day the next run simulates.
 - **Counter cards** show which dishes each counter serves for this layout. At BHT the six counters form four: **A** (the two top counters), **B** (the two bottom counters), **C** and **D** (the two in the middle). Which counters belong together is set per food line in the Design tab (*Counter*).
@@ -265,7 +267,17 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 ## 12. Good to know
 
-- The **BHT and TU layouts** were traced from floor plans: the room outline, columns, staircases and lifts follow the plans. At BHT the serving area follows a student's description:
+- The **TU Mensa Cafeteria** (room 070) follows the 1:100 floor plan, the 3D model and photos:
+  - Only the public area is drawn: the kitchen behind the counter, the back corridor and store room 070A are left out.
+  - You come in through the glass vestibule on the east side.
+  - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
+  - Cutlery on the kitchen wall, tray trolleys in the south-west corner by the terrace door.
+  - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
+  - The covered terrace south-west of the cafeteria (the dotted area on the plan) with the spiral staircase down to the street: a wooden table with benches, a round table and a red standing table (12 places). You get there through the terrace door or the gate in the wooden enclosure, which is also a way in and out.
+  - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
+
+  Kitchen depth, counter order and table positions are estimated from the photos.
+- The **BHT layout** was traced from its floor plan: the room outline, columns, staircases and lifts follow the plan. The serving area follows a student's description:
   - There are no doors: you come up the entrance stairs and leave down the exit stairs.
   - At the top of the entrance stairs you face the food counters; three tray stacks are right beside you, croissants & coffee just under the stairs, the lifts on the top wall above them.
   - Six food counters on the east wall: two pairs with the same dishes and two different ones in the middle.

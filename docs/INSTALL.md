@@ -181,4 +181,4 @@ The images in the README live in `docs/screenshots/`. A script recreates all of 
    python backend/scripts/take_screenshots.py
    ```
 
-It runs a simulation of the BHT and the TU Mensa (about 30 seconds each) and saves `design.png`, `live_view.png`, `live_heatmap.png`, `results_traffic.png`, `food_results.png`, `menu.png`, `personas.png` and `tu_live_view.png`. Options: `--url` if the app runs on another address, `--out` for another folder. Then commit the images.
+It runs a simulation of the BHT Mensa and the TU Mensa Cafeteria (about 30 seconds each) and saves `design.png`, `live_view.png`, `live_heatmap.png`, `results_traffic.png`, `food_results.png`, `menu.png`, `personas.png` and `tu_live_view.png`. Options: `--url` if the app runs on another address, `--out` for another folder. Then commit the images.

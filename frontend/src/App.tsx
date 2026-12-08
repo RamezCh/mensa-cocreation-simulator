@@ -16,7 +16,8 @@ import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, p95, PERSO
 type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
 const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", menu: "Menu", personas: "Personas" };
 
-function pickMenuFor(layoutId: string, menus: MenuSummary[]): string | null {
+function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string): string | null {
+  if (preferred && menus.some((m) => m.menu_id === preferred)) return preferred;
   const mensa = layoutId.startsWith("bht") ? "bht" : layoutId.startsWith("tu") ? "tu" : null;
   if (!mensa) return null;
   const mine = menus.filter((m) => m.mensa === mensa);
@@ -68,7 +69,7 @@ export default function App() {
 
   useEffect(() => {
     if (!layout) return;
-    setMenuId(pickMenuFor(layout.layout_id, menus));
+    setMenuId(pickMenuFor(layout.layout_id, menus, layout.default_menu));
   }, [layout?.layout_id, menus.length]);
 
   useEffect(() => {
@@ -616,7 +617,7 @@ export default function App() {
           <MenuEditor menus={menus} menu={menu} day={menuDay} layout={layout} notify={notify}
             onSelect={setMenuId} onDay={setMenuDay}
             onSaved={async (m) => { await refreshMenus(); setMenuId(m.menu_id); setMenu(m); }}
-            onDeleted={async () => { const ms = await refreshMenus(); setMenuId(pickMenuFor(layout.layout_id, ms)); }} />
+            onDeleted={async () => { const ms = await refreshMenus(); setMenuId(pickMenuFor(layout.layout_id, ms, layout.default_menu)); }} />
         </main>
       )}
 

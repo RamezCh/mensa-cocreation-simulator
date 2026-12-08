@@ -148,6 +148,7 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "breakfasts_sold", label: "Croissant breakfasts (before 11:00)", unit: "", better: "high", digits: 0 },
   { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
   { key: "brought_own_food", label: "Brought own lunch", unit: "people", better: "high", digits: 0 },
+  { key: "groups_joining_tables", label: "Groups pushing tables together", unit: "groups", better: "high", digits: 0 },
   { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
   { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
   { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },
@@ -273,9 +274,9 @@ export function chairSpots(it: Item, n: number): [number, number][] {
     const horiz = w >= d;
     const L = horiz ? w : d, D = horiz ? d : w;
     const maxPerSide = Math.max(1, Math.floor(L / 0.55));
-    const ends = Math.min(2, Math.max(0, n - 2 * maxPerSide));
+    const ends = it.chairs_one_side ? 0 : Math.min(2, Math.max(0, n - 2 * maxPerSide));
     const side = n - ends;
-    const top = Math.ceil(side / 2), bottom = side - top;
+    const top = it.chairs_one_side ? side : Math.ceil(side / 2), bottom = side - top;
     const row = (count: number, off: number) => {
       for (let i = 0; i < count; i++) {
         const u = -L / 2 + (L * (i + 0.5)) / count;

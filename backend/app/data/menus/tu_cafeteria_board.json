@@ -1,0 +1,448 @@
+{
+  "menu_id": "tu_cafeteria_board",
+  "name": "TU Mensa Cafeteria, chalkboard dishes (photos, Dec 2026)",
+  "mensa": "tu",
+  "source_url": null,
+  "days": [
+    {
+      "date": "2026-12-07",
+      "weekday": "Monday",
+      "dishes": [
+        {
+          "dish_id": "currywurst_mit_kartoffelsalat",
+          "name": "Currywurst mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.6,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "curry_boulette_mit_kartoffelsalat",
+          "name": "Curry-Boulette mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.3,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "kentucky_rib_steak_im_broetchen",
+          "name": "Kentucky Rib Steak im Brötchen",
+          "category": "special",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 4.0,
+            "staff": 4.0,
+            "guest": 4.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.5,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "grosse_gemischte_salate",
+          "name": "Große gemischte Salate",
+          "category": "main",
+          "diet": "vegetarian",
+          "pork": false,
+          "prices": {
+            "student": 6.0,
+            "staff": 6.0,
+            "guest": 6.0
+          },
+          "tags": [],
+          "popularity": 1.0,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Kalt"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "weekday": "Tuesday",
+      "dishes": [
+        {
+          "dish_id": "currywurst_mit_kartoffelsalat",
+          "name": "Currywurst mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.6,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "curry_boulette_mit_kartoffelsalat",
+          "name": "Curry-Boulette mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.3,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "kentucky_rib_steak_im_broetchen",
+          "name": "Kentucky Rib Steak im Brötchen",
+          "category": "special",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 4.0,
+            "staff": 4.0,
+            "guest": 4.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.5,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "grosse_gemischte_salate",
+          "name": "Große gemischte Salate",
+          "category": "main",
+          "diet": "vegetarian",
+          "pork": false,
+          "prices": {
+            "student": 6.0,
+            "staff": 6.0,
+            "guest": 6.0
+          },
+          "tags": [],
+          "popularity": 1.0,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Kalt"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "weekday": "Wednesday",
+      "dishes": [
+        {
+          "dish_id": "currywurst_mit_kartoffelsalat",
+          "name": "Currywurst mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.6,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "curry_boulette_mit_kartoffelsalat",
+          "name": "Curry-Boulette mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.3,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "kentucky_rib_steak_im_broetchen",
+          "name": "Kentucky Rib Steak im Brötchen",
+          "category": "special",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 4.0,
+            "staff": 4.0,
+            "guest": 4.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.5,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "grosse_gemischte_salate",
+          "name": "Große gemischte Salate",
+          "category": "main",
+          "diet": "vegetarian",
+          "pork": false,
+          "prices": {
+            "student": 6.0,
+            "staff": 6.0,
+            "guest": 6.0
+          },
+          "tags": [],
+          "popularity": 1.0,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Kalt"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "weekday": "Thursday",
+      "dishes": [
+        {
+          "dish_id": "currywurst_mit_kartoffelsalat",
+          "name": "Currywurst mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.6,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "curry_boulette_mit_kartoffelsalat",
+          "name": "Curry-Boulette mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.3,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "kentucky_rib_steak_im_broetchen",
+          "name": "Kentucky Rib Steak im Brötchen",
+          "category": "special",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 4.0,
+            "staff": 4.0,
+            "guest": 4.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.5,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "grosse_gemischte_salate",
+          "name": "Große gemischte Salate",
+          "category": "main",
+          "diet": "vegetarian",
+          "pork": false,
+          "prices": {
+            "student": 6.0,
+            "staff": 6.0,
+            "guest": 6.0
+          },
+          "tags": [],
+          "popularity": 1.0,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Kalt"
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "weekday": "Friday",
+      "dishes": [
+        {
+          "dish_id": "currywurst_mit_kartoffelsalat",
+          "name": "Currywurst mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.6,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "curry_boulette_mit_kartoffelsalat",
+          "name": "Curry-Boulette mit Kartoffelsalat",
+          "category": "main",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 5.0,
+            "staff": 5.0,
+            "guest": 5.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.3,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "kentucky_rib_steak_im_broetchen",
+          "name": "Kentucky Rib Steak im Brötchen",
+          "category": "special",
+          "diet": "meat",
+          "pork": true,
+          "prices": {
+            "student": 4.0,
+            "staff": 4.0,
+            "guest": 4.0
+          },
+          "tags": [
+            "junk"
+          ],
+          "popularity": 1.5,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Warm"
+          ]
+        },
+        {
+          "dish_id": "grosse_gemischte_salate",
+          "name": "Große gemischte Salate",
+          "category": "main",
+          "diet": "vegetarian",
+          "pork": false,
+          "prices": {
+            "student": 6.0,
+            "staff": 6.0,
+            "guest": 6.0
+          },
+          "tags": [],
+          "popularity": 1.0,
+          "portion": 1.0,
+          "half_of": null,
+          "counters": [
+            "Kalt"
+          ]
+        }
+      ]
+    }
+  ]
+}

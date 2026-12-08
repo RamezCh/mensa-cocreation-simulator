@@ -21,6 +21,7 @@ interface Props {
   heatLayers?: HeatLayer[] | null;
 
   chairExtra?: number[] | null;
+  joinedBoxes?: [number, number, number, number][] | null;
 }
 
 function insidePoly(poly: [number, number][], px: number, py: number) {
@@ -645,6 +646,10 @@ export default function Floorplan(p: Props) {
       {p.layout.items.map(renderItem)}
       {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
+      {p.joinedBoxes?.map(([x0, y0, x1, y1], i) => (
+        <rect key={`jb${i}`} x={x0 - 0.08} y={y0 - 0.08} width={x1 - x0 + 0.16} height={y1 - y0 + 0.16} rx={0.12}
+          className="joined-tables" pointerEvents="none" />
+      ))}
       {p.liveDots && (
         <g className="live-people" pointerEvents="none">
           {p.liveDots.map((d) => (

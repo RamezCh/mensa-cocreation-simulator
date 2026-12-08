@@ -4,7 +4,7 @@
 
 Draw a university Mensa (the room, the counters, the tables) and the simulator plays a full opening day in it, many times over. Hundreds of virtual students, PhDs, staff, professors and guests arrive, queue, pay, look for a seat, eat, study or talk, and leave. You watch one of those days live on the floor plan and get the numbers behind it: **how long people queue, whether they find a seat, how loud it is where they sit, and who leaves because of it.**
 
-It ships with the **BHT Mensa** and the **TU Mensa (Hardenbergstraße)**, traced from their floor plans, and uses the **real menus** from the studierendenWERK BERLIN website.
+It ships with the **BHT Mensa** and the **TU Mensa Cafeteria (room 070)**, traced from their floor plans and photos, and uses **real menus**: the studierendenWERK BERLIN website for BHT, the chalkboard dishes for the TU cafeteria.
 
 ![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20Vite-0f6fde) ![tests](https://img.shields.io/badge/tests-33%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
 
@@ -51,7 +51,7 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | ![Where people walk](docs/screenshots/results_traffic.png) | ![What people ate](docs/screenshots/food_results.png) |
 | **Results:** where people walk, averaged over 20 simulated days | **Food results:** sales per dish and counter, outcomes per diet |
 | ![Menu tab](docs/screenshots/menu.png) | ![TU Mensa live view](docs/screenshots/tu_live_view.png) |
-| **Menu:** the real menu of the day placed on the counters | **TU Mensa** with its four round islands |
+| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: one counter, 2-seat tables that parties push together, terrace |
 
 ## Quick start
 
@@ -93,7 +93,7 @@ flowchart LR
 - **Time** runs in one-minute steps from 08:00 to 14:30 (or 18:00).
 - **Visitors** are generated at random from the personas: how many come, when, in which group, doing what.
 - **Counters and cashiers** are queues; service times depend on the counter, the person and the cashier on duty.
-- **Seats** are chosen by a score: right size, power or whiteboard if needed, quiet enough, preferred area.
+- **Seats** are chosen by a score: right size, power or whiteboard if needed, quiet enough, preferred area. Parties too big for one table push touching small tables together or pull up chairs.
 - **Sound** spreads through the room every minute; people leave if it stays above their limit for too long.
 - **The same day is simulated 20 times** with different random numbers; results are averages with confidence intervals. Two layouts compared with the same settings get the same visitors, so differences come from the layout, not from luck.
 
@@ -114,7 +114,7 @@ backend/
   app/            FastAPI app and the simulation (engine, acoustics, menus, validation, runner)
   app/data/       seed personas, cashier profiles, furniture presets, 4 sample layouts, 2 menu weeks
   scripts/        build_samples.py (regenerate samples), take_screenshots.py (README images)
-  tests/          33 automated tests
+  tests/          34 automated tests
 frontend/
   src/            React app: editor, live view, results, menu and persona editors, path finding
 docs/             user guide, installation guide, technical documentation, screenshots
