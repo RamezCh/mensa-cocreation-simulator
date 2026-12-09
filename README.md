@@ -119,6 +119,7 @@ frontend/
   src/            React app: editor, live view, results, menu and persona editors, path finding
 docs/             user guide, installation guide, technical documentation, screenshots
 start.ps1 · start.sh   one-command setup and start
+LICENSE         PolyForm Noncommercial 1.0.0 (credit required, no commercial use)
 ```
 
 ## Development
@@ -150,3 +151,18 @@ npm run dev
 - Layout details marked as estimated (exact counter positions, number of lifts, service times) can be corrected in the editor.
 
 The full list, with consequences and how to relax each assumption, is in [TECHNICAL.md §22](docs/TECHNICAL.md#22-assumptions-and-limitations).
+
+## Authors
+
+- **Ramez Chreide** ([@RamezCh](https://github.com/RamezCh)), author
+- **Muhammad Korkot** ([@SamuskaAksumas](https://github.com/SamuskaAksumas)), contributor
+
+## License
+
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Allowed:** personal use, study, research, teaching, and use by universities, schools, charities and public bodies. You may change the code and share it.
+- **Required:** keep the `Required Notice` lines from [LICENSE](LICENSE) in every copy and in anything built on it, and credit the authors with a link to this repository.
+- **Not allowed:** any commercial use, for example selling it, offering it as a paid service, or using it in paid consulting or for a company. For a commercial licence, contact Ramez Chreide.
+
+© 2026 Ramez Chreide, with contributions by Muhammad Korkot
