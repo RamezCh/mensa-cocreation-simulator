@@ -14,7 +14,7 @@ TASK_TO_STATE = {
 }
 ACTIVE_STATES = ["EATING", "WORKING", "CO_CREATING", "CALL", "SOCIALIZING"]
 FLOW_STATES = ["QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES"]
-ALL_STATES = ["SEARCHING", *FLOW_STATES, *ACTIVE_STATES, "BALKED", "LEFT_EARLY_NOISE", "COMPLETED"]
+ALL_STATES = ["SEARCHING", *FLOW_STATES, *ACTIVE_STATES, "BALKED", "LEFT_EARLY_NOISE", "COMPLETED", "ON_STAIRS"]
 
 
 class _Loose(BaseModel):
@@ -35,6 +35,9 @@ STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "co
 class Feature(_Loose):
     id: str
     type: FEATURE_TYPES
+    zone_kind: Optional[Literal["loud", "calm"]] = None
+    capacity_ppm: Optional[float] = None
+    rise_m: Optional[float] = None
     x: Optional[float] = None
     y: Optional[float] = None
     x1: Optional[float] = None
@@ -128,6 +131,17 @@ class Item(_Loose):
     color: Optional[str] = None
 
 
+class ZonePreset(_Loose):
+    id: str
+    kind: Literal["loud", "calm"]
+    label: str
+    x: float
+    y: float
+    width_m: float
+    depth_m: float
+    default_on: bool = False
+
+
 class Layout(_Loose):
     layout_id: str
     name: Optional[str] = None
@@ -136,6 +150,10 @@ class Layout(_Loose):
     items: List[Item] = Field(default_factory=list)
     demand_scale: float = Field(1.0, gt=0)
     persona_demand: Dict[str, float] = Field(default_factory=dict)
+    preset_group: Optional[str] = None
+    preset: Optional[Literal["empty", "hackathon", "mensa"]] = None
+    preset_label: Optional[str] = None
+    zone_presets: List[ZonePreset] = Field(default_factory=list)
 
 
 class ArrivalWindow(_Loose):

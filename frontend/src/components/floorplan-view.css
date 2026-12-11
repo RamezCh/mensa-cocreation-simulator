@@ -1,0 +1,27 @@
+.fp-wrap { position: relative; width: 100%; }
+.fp-wrap svg.floorplan { max-height: 72vh; min-height: 320px; cursor: grab; }
+.fp-wrap svg.floorplan:active { cursor: grabbing; }
+.fp-zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: rgba(255, 255, 255, 0.94); border: 1px solid #dde2e8; border-radius: 12px; padding: 6px;
+  box-shadow: 0 2px 6px rgba(20, 30, 50, 0.12); }
+.fp-zoom button { width: 40px; height: 40px; border-radius: 9px; border: 1px solid #cfd6de; background: #fff; font-size: 20px;
+  line-height: 1; cursor: pointer; color: #1d2430; }
+.fp-zoom button:hover { background: #f1f4f8; }
+.fp-zoom button:focus-visible { outline: 2px solid #0f6fde; outline-offset: 1px; }
+.fp-zoom .fp-fit { font-size: 13px; font-weight: 600; }
+.fp-zoom-pct { font-size: 12px; color: #5f6b7a; min-width: 40px; text-align: center; }
+.fp-scale { position: absolute; left: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px;
+  color: #1d2430; background: rgba(255, 255, 255, 0.85); padding: 4px 8px 3px; border-radius: 8px; pointer-events: none; }
+.fp-scale-bar { height: 6px; border: 2px solid #1d2430; border-top: none; }
+.zone.calm { fill: rgba(46, 139, 87, 0.16); stroke: #2e8b57; stroke-width: 0.06; stroke-dasharray: 0.35 0.2; opacity: 1; }
+.zone.loud { fill: rgba(230, 126, 34, 0.17); stroke: #d4691b; stroke-width: 0.06; stroke-dasharray: 0.35 0.2; opacity: 1; }
+.zone-label { text-anchor: middle; font-weight: 700; pointer-events: none; }
+.zone-label.calm { fill: #1d6b3d; }
+.zone-label.loud { fill: #9a4a0c; }
+.spiral-stair { fill: #eef2f6; stroke: #5f6b7a; stroke-width: 0.06; }
+.spiral-step { stroke: #9aa4b1; stroke-width: 0.03; }
+.spiral-core { fill: #5f6b7a; }
+.spiral-arrow { fill: none; stroke: #1d2430; stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
+.zone-pill { stroke-width: 0.04; }
+.zone-pill.calm { fill: rgba(232, 246, 238, 0.95); stroke: #2e8b57; }
+.zone-pill.loud { fill: rgba(253, 240, 225, 0.95); stroke: #d4691b; }

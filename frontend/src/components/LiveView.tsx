@@ -8,6 +8,8 @@ interface Props {
   result: SimResult;
   layout: Layout;
   personas: Persona[];
+  onMinute?: (m: number) => void;
+  simple?: boolean;
 }
 
 type Entry = { state: number; x: number; y: number; item: number; extra: number };
@@ -38,7 +40,7 @@ type Target = { p: Pt; gi: number; k: number };
 type Mover = { key: string; gi: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string };
 const frac = (x: number) => x - Math.floor(x);
 
-export default function LiveView({ result, layout, personas }: Props) {
+export default function LiveView({ result, layout, personas, onMinute, simple }: Props) {
   const pb = result.playback;
   const T = pb?.frames.length ?? 0;
   const [t, setT] = useState(30);
@@ -209,6 +211,9 @@ export default function LiveView({ result, layout, personas }: Props) {
     return { ...ng, values, color: (v: number) => heatRgb((v - 50) / 25), opacity: heatMode === "both" ? 0.45 : 0.6 };
   }, [pb, mNow, heatMode]);
 
+  const minuteNow = T ? Math.min(T - 1, Math.floor(t)) : 0;
+  useEffect(() => { onMinute?.(minuteNow); }, [minuteNow]);
+
   if (!pb || !T)
     return <div className="empty">This run has no live recording. Run the simulation again (live recording is on by default).</div>;
 
@@ -335,6 +340,8 @@ export default function LiveView({ result, layout, personas }: Props) {
   if (nav) separate(placed, nav);
   const dots = placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
   const inside = Object.values(counts).reduce((s, v) => s + v, 0);
+  const stairWait = pb.stair_wait?.[m0]?.length
+    ? pb.stair_wait[m0].reduce<[number, number]>((a, w) => [a[0] + w[0], a[1] + w[1]], [0, 0]) : null;
   const dbNow = pb.item_db[m0];
   const roomDb = result.timeseries.room_db_mean[m0];
   const clock = minToClock(m0);
@@ -375,7 +382,7 @@ export default function LiveView({ result, layout, personas }: Props) {
             <button key={j.m} className="small-btn" onClick={() => jump(j.m)}>{j.label}</button>
           ))}
         </div>
-        <div className="live-jumps">
+        {!simple && <div className="live-jumps">
           <span className="muted small">Heatmap:</span>
           <div className="seg" role="group" aria-label="Heatmap">
             <button className={heatMode === "none" ? "on" : ""} onClick={() => setHeatMode("none")}>None</button>
@@ -383,7 +390,7 @@ export default function LiveView({ result, layout, personas }: Props) {
             <button className={heatMode === "noise" ? "on" : ""} onClick={() => setHeatMode("noise")} disabled={!pb.noise_grid}>Noise right now</button>
             <button className={heatMode === "both" ? "on" : ""} onClick={() => setHeatMode("both")} disabled={!pb.noise_grid}>Traffic + noise</button>
           </div>
-        </div>
+        </div>}
         <div className="plan-wrap">
           <Floorplan layout={liveLayout} selection={null} onSelect={() => {}} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveDots={dots} liveDb={showNoise ? dbNow : null}
@@ -411,6 +418,9 @@ export default function LiveView({ result, layout, personas }: Props) {
         <div className="now-card">
           <div className="now-row"><span>People inside</span><b>{inside}</b></div>
           <div className="now-row"><span>Room sound level</span><b className={roomDb > 70 ? "bad" : ""}>{roomDb?.toFixed(0)} dB</b></div>
+          {stairWait && (
+            <div className="now-row"><span>Waiting at the spiral stairs</span><b className={stairWait[0] + stairWait[1] >= 8 ? "bad" : ""}>{stairWait[0]} up · {stairWait[1]} down</b></div>
+          )}
           <div className={`now-food ${hotFood ? "hot" : "bakery"}`}>
             {hotFood ? "🍽 Hot food is being served (from 11:00)" : "🥐 Before 11:00: croissants, pastries & coffee only"}
           </div>
@@ -427,7 +437,7 @@ export default function LiveView({ result, layout, personas }: Props) {
             <p className="muted small">Friends who want different dishes split up, queue at different counters and meet again at their table.</p>
           </>
         )}
-        {pb.staff && Object.keys(pb.staff).length > 0 && (
+        {!simple && pb.staff && Object.keys(pb.staff).length > 0 && (
           <>
             <h3>Cashiers on duty</h3>
             <ul className="staff-list">
@@ -462,11 +472,11 @@ export default function LiveView({ result, layout, personas }: Props) {
         </ol>
         <p className="muted small">Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue.</p>
 
-        <h3>Dot colour</h3>
-        <div className="seg">
+        {!simple && <h3>Dot colour</h3>}
+        {!simple && <div className="seg">
           <button className={colorBy === "step" ? "on" : ""} onClick={() => setColorBy("step")}>Journey step</button>
           <button className={colorBy === "persona" ? "on" : ""} onClick={() => setColorBy("persona")}>Who (persona)</button>
-        </div>
+        </div>}
         {colorBy === "persona" && (
           <ul className="persona-legend">
             {result.persona_kpis.map((pk, i) => (

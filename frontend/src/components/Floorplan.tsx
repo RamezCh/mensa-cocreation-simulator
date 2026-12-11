@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
+import "./floorplan-view.css";
 import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
@@ -22,6 +23,59 @@ interface Props {
 
   chairExtra?: number[] | null;
   joinedBoxes?: [number, number, number, number][] | null;
+}
+
+const LABEL_MIN_PX = 9;
+const CHAR_W = 0.64;
+const LABEL_MAX_PX = 16;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 8;
+const NICE_LENGTHS = [0.5, 1, 2, 5, 10, 20, 50];
+
+type Box = { x: number; y: number; w: number; h: number };
+
+function fitLabel(text: string, w: number, h: number, ppm: number): { lines: string[]; fs: number } | null {
+  if (!text || w <= 0 || h <= 0 || ppm <= 0) return null;
+  const words = text.split(/\s+/).filter(Boolean);
+  const cands = [text];
+  const plain = text.replace(/\s*\(.*?\)\s*/g, " ").trim();
+  if (plain && plain !== text) cands.push(plain);
+  const lettersOnly = words.map((x) => x.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+  if (words.length > 1 && lettersOnly[0] && lettersOnly[0].length >= 3) cands.push(lettersOnly[0]);
+  for (const t of cands) {
+    let best = { lines: [t], fs: Math.min(h * 0.42, (w * 0.88) / (Math.max(1, [...t].length) * CHAR_W)) };
+    const ws = t.split(/\s+/).filter(Boolean);
+    if (ws.length > 1) {
+      let bi = 1, bd = Infinity;
+      for (let i = 1; i < ws.length; i++) {
+        const diff = Math.abs(ws.slice(0, i).join(" ").length - ws.slice(i).join(" ").length);
+        if (diff < bd) { bd = diff; bi = i; }
+      }
+      const l1 = ws.slice(0, bi).join(" "), l2 = ws.slice(bi).join(" ");
+      const fs2 = Math.min(h * 0.33, (w * 0.88) / (Math.max([...l1].length, [...l2].length) * CHAR_W));
+      if (fs2 > best.fs) best = { lines: [l1, l2], fs: fs2 };
+    }
+    const fs = Math.min(best.fs, LABEL_MAX_PX / ppm);
+    if (fs * ppm >= LABEL_MIN_PX) return { lines: best.lines, fs };
+  }
+  return null;
+}
+
+function FitText({ text, w, h, ppm, cls = "flabel", transform }: { text: string; w: number; h: number; ppm: number; cls?: string; transform?: string }) {
+  const r = fitLabel(text, w, h, ppm);
+  if (!r) return null;
+  const lh = r.fs * 1.12;
+  const y0 = -((r.lines.length - 1) * lh) / 2 + r.fs * 0.35;
+  return (
+    <text className={cls} style={{ fontSize: `${r.fs}px` }} transform={transform} pointerEvents="none">
+      {r.lines.map((l, i) => <tspan key={i} x={0} y={y0 + i * lh}>{l}</tspan>)}
+    </text>
+  );
+}
+
+function visibleBox(w: number, d: number, angDeg: number) {
+  const a = (angDeg * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return { w: c * w + s * d, h: s * w + c * d };
 }
 
 function insidePoly(poly: [number, number][], px: number, py: number) {
@@ -121,8 +175,99 @@ export default function Floorplan(p: Props) {
   const room = p.layout.room;
   const poly = room.vertices_m as [number, number][];
   const bb = bbox(poly);
-  const pad = 1.2;
-  const vb = [bb.x0 - pad, bb.y0 - pad, bb.x1 - bb.x0 + 2 * pad, bb.y1 - bb.y0 + 2 * pad];
+  const pad = Math.max(1.2, 0.06 * Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0));
+  const fit: Box = { x: bb.x0 - pad, y: bb.y0 - pad, w: bb.x1 - bb.x0 + 2 * pad, h: bb.y1 - bb.y0 + 2 * pad };
+  const fitKey = `${fit.x.toFixed(2)}|${fit.y.toFixed(2)}|${fit.w.toFixed(2)}|${fit.h.toFixed(2)}`;
+  const [view, setView] = useState<Box | null>(null);
+  const [sizePx, setSizePx] = useState<{ w: number; h: number }>({ w: 800, h: 600 });
+  const viewRef = useRef<Box>(fit);
+  const cur = view ?? fit;
+  viewRef.current = cur;
+  const vb = [cur.x, cur.y, cur.w, cur.h];
+  const ppm = Math.min(sizePx.w / cur.w, sizePx.h / cur.h);
+  const zoom = fit.w / cur.w;
+  const spaceRef = useRef(false);
+  const gesture = useRef<{ pts: Map<number, { x: number; y: number }>; start?: { view: Box; cx: number; cy: number; dist: number; mx: number; my: number } }>({ pts: new Map() });
+
+  useEffect(() => { setView(null); }, [fitKey]);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const measure = () => setSizePx({ w: svg.clientWidth || 800, h: svg.clientHeight || 600 });
+    const ro = new ResizeObserver(measure);
+    ro.observe(svg);
+    measure();
+    const down = (e: KeyboardEvent) => { if (e.code === "Space") spaceRef.current = true; };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") spaceRef.current = false; };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { ro.disconnect(); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, []);
+
+  const zoomAt = (factor: number, wx: number, wy: number, from?: Box) => {
+    const v = from ?? viewRef.current;
+    const nz = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, (fit.w / v.w) * factor));
+    const nw = fit.w / nz, nh = fit.h / nz;
+    const nx = wx - ((wx - v.x) * nw) / v.w, ny = wy - ((wy - v.y) * nh) / v.h;
+    setView(Math.abs(nz - 1) < 1e-3 ? null : { x: nx, y: ny, w: nw, h: nh });
+  };
+  const zoomCenter = (factor: number) => {
+    const v = viewRef.current;
+    zoomAt(factor, v.x + v.w / 2, v.y + v.h / 2);
+  };
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const w = pt.matrixTransform(svg.getScreenCTM()!.inverse());
+      zoomAt(Math.exp(-e.deltaY * 0.0015), w.x, w.y);
+    };
+    svg.addEventListener("wheel", wheel, { passive: false });
+    return () => svg.removeEventListener("wheel", wheel);
+  });
+
+  const panStart = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    g.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    const ps = [...g.pts.values()];
+    const cx = ps.reduce((a, q) => a + q.x, 0) / ps.length, cy = ps.reduce((a, q) => a + q.y, 0) / ps.length;
+    const dist = ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0;
+    const w = toWorld({ clientX: cx, clientY: cy });
+    g.start = { view: viewRef.current, cx, cy, dist, mx: w.x, my: w.y };
+  };
+  const panMove = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g.start || !g.pts.has(e.pointerId)) return;
+    g.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const ps = [...g.pts.values()];
+    const s = g.start;
+    const scale = 1 / Math.max(1e-6, ppm);
+    if (ps.length > 1 && s.dist > 0) {
+      const dist = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+      zoomAt(dist / s.dist, s.mx, s.my, s.view);
+      return;
+    }
+    const dx = (e.clientX - s.cx) * scale, dy = (e.clientY - s.cy) * scale;
+    if (Math.abs(dx) + Math.abs(dy) < 1e-6) return;
+    setView({ ...s.view, x: s.view.x - dx, y: s.view.y - dy });
+  };
+  const panEnd = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    g.pts.delete(e.pointerId);
+    if (g.pts.size === 0) g.start = undefined;
+    else {
+      const ps = [...g.pts.values()];
+      const w = toWorld({ clientX: ps[0].x, clientY: ps[0].y });
+      g.start = { view: viewRef.current, cx: ps[0].x, cy: ps[0].y, dist: 0, mx: w.x, my: w.y };
+    }
+  };
 
   const issuesByItem = useMemo(() => {
     const m: Record<string, "error" | "warning"> = {};
@@ -143,6 +288,7 @@ export default function Floorplan(p: Props) {
   };
 
   const startDrag = (e: React.PointerEvent, kind: "item" | "feature", id: string, ox: number, oy: number) => {
+    if (spaceRef.current || e.button === 1) return;
     e.stopPropagation();
     p.onSelect({ kind, id });
     if (!p.editable) return;
@@ -316,8 +462,8 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${ang})`}>
             <rect x={-w / 2} y={-d / 2} width={w} height={d} className={isFood ? `foodline off-${f.offering ?? "main"}` : "dishreturn"} />
-            <text className="flabel" transform={vertical ? `rotate(${ang > 0 ? 0 : 180})` : `rotate(${-ang})`} y={0.1}
-              fontSize={Math.min(0.32, d * 0.4, (w * 1.6) / Math.max(4, txt.length))}>{txt}</text>
+            <FitText text={txt} {...visibleBox(w, d, vertical ? 90 : 0)} ppm={ppm}
+              transform={vertical ? `rotate(${ang > 0 ? 0 : 180})` : `rotate(${-ang})`} />
             <title>{isFood
               ? `${f.id} · food line (${f.offering ?? "main"}), ${f.service_s_per_person ?? 21} s/person, queue area ${f.queue_capacity ?? 6} people`
               : `${f.id} · tray & dish return conveyor, ${f.service_s_per_person ?? 6} s/person`}</title>
@@ -362,7 +508,7 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${ang})`}>
             <rect x={-w / 2} y={-d / 2} width={w} height={d} className="station" fill={STATION_COLOR[k] ?? "#eee"} rx={0.1} />
-            <text className="flabel" transform={`rotate(${-ang})`} y={0.09} fontSize={Math.min(0.26, w * 0.17)}>{f.label ?? STATION_LABEL[k]}</text>
+            <FitText text={f.label ?? STATION_LABEL[k] ?? k} {...visibleBox(w, d, ang)} ppm={ppm} transform={`rotate(${-ang})`} />
             <title>{`${f.id} · self-service station: ${STATION_LABEL[k] ?? k}, ${f.service_s_per_person ?? 12} s/person`}</title>
           </g>
         );
@@ -380,11 +526,16 @@ export default function Floorplan(p: Props) {
       }
       case "zone": {
         const r = f.radius_m;
+        const kind = f.zone_kind;
+        const zw = r ? 2 * r : f.width_m ?? 4, zd = r ? 2 * r : f.depth_m ?? 4;
+        const name = kind === "calm" ? `🌿 ${f.label ?? "Calm area"}` : kind === "loud" ? `🔊 ${f.label ?? "Loud area"}` : "";
+        const tip = kind === "calm" ? "Calm area: quiet study, no calls" : kind === "loud" ? "Loud area: group work, calls and talking allowed"
+          : "floor finish only, no effect on simulation";
         return (
           <g key={f.id} className={cls} onPointerDown={down}>
-            {r ? <circle cx={f.x} cy={f.y} r={r} className="zone" />
-              : <rect x={f.x! - (f.width_m ?? 4) / 2} y={f.y! - (f.depth_m ?? 4) / 2} width={f.width_m ?? 4} height={f.depth_m ?? 4} className="zone" />}
-            <title>{`${f.id} · ${f.label ?? "zone"} (floor finish only, no effect on simulation)`}</title>
+            {r ? <circle cx={f.x} cy={f.y} r={r} className={`zone ${kind ?? ""}`} />
+              : <rect x={f.x! - zw / 2} y={f.y! - zd / 2} width={zw} height={zd} className={`zone ${kind ?? ""}`} rx={kind ? 0.25 : 0} />}
+            <title>{`${f.label ?? f.id} · ${tip}`}</title>
           </g>
         );
       }
@@ -402,6 +553,24 @@ export default function Floorplan(p: Props) {
         );
       }
       case "stairs": {
+        if (f.capacity_ppm) {
+          const r = f.radius_m ?? (f.width_m ?? 2.8) / 2;
+          const spokes = Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
+          return (
+            <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y})`}>
+              <circle r={r} className="spiral-stair" />
+              {spokes.map((a, k) => (
+                <line key={k} x1={Math.cos(a) * r * 0.22} y1={Math.sin(a) * r * 0.22} x2={Math.cos(a) * r} y2={Math.sin(a) * r} className="spiral-step" />
+              ))}
+              <circle r={r * 0.22} className="spiral-core" />
+              <path d={`M ${r * 0.62} ${-r * 0.1} l ${r * 0.12} ${r * 0.2} l ${r * 0.1} ${-r * 0.2}`} className="spiral-arrow" />
+              <g transform={`translate(0 ${r * 0.55})`}>
+                <FitText text={f.label ?? "Spiral stairs (to street)"} w={r * 1.5} h={r * 0.55} ppm={ppm} cls="flabel stair-label" />
+              </g>
+              <title>{`${f.label ?? "Spiral stairs"} · shared by people going up and down, about ${Math.round(f.capacity_ppm)} people per minute one way${f.rise_m ? `, ${f.rise_m} m up from the street` : ""}`}</title>
+            </g>
+          );
+        }
         const w = f.width_m ?? 3,
           d = f.depth_m ?? 4,
           rot = f.rotation_deg ?? 0;
@@ -515,7 +684,8 @@ export default function Floorplan(p: Props) {
       m ? `mean dB morning ${m.mean_db_morning} · lunch ${m.mean_db_lunch} · exits ${m.noise_exits} · balks ${m.balk_desired}` : "",
     ].filter(Boolean).join("\n");
     const minSide = it.shape === "circle" ? w * 0.8 : Math.min(w, d);
-    const fs = Math.max(0.16, Math.min(0.32, minSide * 0.32));
+    const fsRaw = Math.min(LABEL_MAX_PX / ppm, minSide * 0.36);
+    const fs = fsRaw * ppm >= LABEL_MIN_PX ? fsRaw : 0;
     return (
       <g key={it.id} transform={`translate(${it.x_m} ${it.y_m}) rotate(${it.rotation_deg})`}
         className={`item ${sel ? "selected" : ""} ${issue ?? ""} ${tall ? "tall" : ""} ${!it.properties.is_moveable ? "fixed" : ""}`}
@@ -528,7 +698,7 @@ export default function Floorplan(p: Props) {
         {tall && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
         {softSeat(it)}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">
-          {p.liveDb ? null : label ? (
+          {p.liveDb || fs === 0 ? null : label ? (
             <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15}>{label}</text>
           ) : (
             <>
@@ -599,11 +769,14 @@ export default function Floorplan(p: Props) {
         );
   }
 
+  const scaleLen = NICE_LENGTHS.filter((L) => L * ppm <= 150).pop() ?? NICE_LENGTHS[0];
   return (
+    <div className="fp-wrap">
     <svg ref={svgRef} className="floorplan" viewBox={vb.join(" ")} preserveAspectRatio="xMidYMid meet"
-      style={{ aspectRatio: `${vb[2]} / ${vb[3]}` }} role="img"
+      style={{ aspectRatio: `${fit.w} / ${fit.h}` }} role="img"
       aria-label={`Floorplan of ${p.layout.name ?? p.layout.layout_id}: ${p.layout.items.length} furniture items${p.overlay !== "none" ? `, ${p.overlay} overlay` : ""}`}
-      onPointerDown={() => p.onSelect(null)}>
+      onPointerDown={(e) => { if (e.button !== 1 && !spaceRef.current) p.onSelect(null); panStart(e); }}
+      onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
       <defs>
         <pattern id="hatch" width="0.25" height="0.25" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="0.25" stroke="rgba(255,255,255,0.35)" strokeWidth="0.08" />
@@ -646,6 +819,21 @@ export default function Floorplan(p: Props) {
       {p.layout.items.map(renderItem)}
       {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
+      {room.features.filter((f) => f.type === "zone" && f.zone_kind && f.x != null).map((f) => {
+        const zw = f.radius_m ? 2 * f.radius_m : f.width_m ?? 4, zd = f.radius_m ? 2 * f.radius_m : f.depth_m ?? 4;
+        const name = `${f.zone_kind === "calm" ? "🌿" : "🔊"} ${f.label ?? (f.zone_kind === "calm" ? "Calm area" : "Loud area")}`;
+        const r = fitLabel(name, zw * 0.85, Math.min(1.2, zd * 0.4), ppm);
+        if (!r) return null;
+        const tw = Math.max(...r.lines.map((l) => [...l].length)) * CHAR_W * r.fs + 0.3;
+        const th = r.lines.length * r.fs * 1.12 + 0.18;
+        const cy = f.y! - zd / 2 + th / 2 + 0.12;
+        return (
+          <g key={`zt${f.id}`} transform={`translate(${f.x} ${cy})`} pointerEvents="none" className="zone-tag">
+            <rect x={-tw / 2} y={-th / 2} width={tw} height={th} rx={th / 2} className={`zone-pill ${f.zone_kind}`} />
+            <FitText text={name} w={zw * 0.85} h={Math.min(1.2, zd * 0.4)} ppm={ppm} cls={`zone-label ${f.zone_kind}`} />
+          </g>
+        );
+      })}
       {p.joinedBoxes?.map(([x0, y0, x1, y1], i) => (
         <rect key={`jb${i}`} x={x0 - 0.08} y={y0 - 0.08} width={x1 - x0 + 0.16} height={y1 - y0 + 0.16} rx={0.12}
           className="joined-tables" pointerEvents="none" />
@@ -657,13 +845,18 @@ export default function Floorplan(p: Props) {
           ))}
         </g>
       )}
-      <g transform={`translate(${bb.x0} ${bb.y1 + 0.75})`} className="scalebar">
-        <line x1={0} y1={0} x2={5} y2={0} />
-        <line x1={0} y1={-0.12} x2={0} y2={0.12} />
-        <line x1={5} y1={-0.12} x2={5} y2={0.12} />
-        <text x={2.5} y={-0.18}>5 m</text>
-      </g>
     </svg>
+    <div className="fp-zoom" role="group" aria-label="Zoom">
+      <button type="button" aria-label="Zoom in" onClick={() => zoomCenter(1.4)}>+</button>
+      <span className="fp-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
+      <button type="button" aria-label="Zoom out" onClick={() => zoomCenter(1 / 1.4)}>−</button>
+      <button type="button" aria-label="Fit to screen" className="fp-fit" onClick={() => setView(null)}>Fit</button>
+    </div>
+    <div className="fp-scale" aria-label={`Scale: the bar is ${scaleLen} m long`}>
+      <div className="fp-scale-bar" style={{ width: `${scaleLen * ppm}px` }} />
+      <span>{scaleLen} m</span>
+    </div>
+    </div>
   );
 }
 

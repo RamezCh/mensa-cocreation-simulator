@@ -308,6 +308,10 @@ stateDiagram-v2
 
 ## 9. Service points and queues
 
+**Shared stairs (TU cafeteria).** A `stairs` feature with `capacity_ppm` is a two-way bottleneck shared by people arriving from the street and people leaving to it (`engine.stair_minute`, `stair_exits`). Each minute it lets through `capacity_ppm` people (18 for the narrow spiral stairs); while people wait in both directions the capacity drops to 45 % and climbing takes 1.7 × longer (0.11 min per metre of rise, 3 m here), because people have to squeeze past each other. Capacity is shared between directions in proportion to the people waiting, first come first served within a direction; a party that does not fit carries a debt into the next minute. Arrivals that use the stairs enter the room only when they are let through; leavers wait at the top of the stairs (state `ON_STAIRS`, drawn there in the replay). Doors with an explicit `role` are used together with stairs, so at TU half of the parties come up the stairs and half through the east vestibule (chosen at random per party). KPIs: `stairs_peak_waiting`, `stairs_mean_delay_min` (waiting plus climbing), `stairs_people_per_h`.
+
+**Loud and calm areas.** A `zone` feature with `zone_kind` changes the furniture whose centre lies inside it (`engine.item_zones`): in a calm area calls, socialising and group work are not allowed, solo study is allowed wherever eating is, and seated speech is 4 dB quieter; seat choice adds +1.2 utility for solo study in calm areas, +0.8 for group work, talking and calls in loud areas and −1.0 for solo study in loud areas. Layouts without zones get exactly the same random stream as before.
+
 Every tray cart, food counter, station, top-up machine, cashier lane and the dish return is a **server**: a FIFO queue that works off **one minute of service time per tick**. The service time of a party is drawn when it joins:
 
 `service = Σ over people of max(5 % · μ, Normal(μ, 0.25 · μ))`
@@ -537,7 +541,23 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 
 Every KPI is computed per simulated day, then summarised over the *n* replications: mean, sample standard deviation (ddof = 1), min, max and the 95 % confidence half-width **1.96 · sd / √n**. With the default 20 replications, typical half-widths are ±0.1–1.6 percentage points for balking, ±0.1–0.3 dB for room level and ±10–25 % of the value for peak queue overflow (see §21). More replications narrow the intervals by √n; the UI allows up to 500.
 
-### 16.2 KPIs
+### 16.2 Dashboard for the Simple view
+
+`runner._dashboard` turns the KPIs into plain-language numbers with a status (good / ok / poor):
+
+| Shown as | Definition | Good | OK |
+|---|---|---|---|
+| How full does it get? | peak seated people ÷ seats | ≤ 80 % | ≤ 95 % |
+| Can people find a seat? | share of minutes with people inside in which ≥ 10 % of seats are free | ≥ 90 % | ≥ 70 % |
+| How calm does it feel? | comfort = (75 − mean lunch dB) ÷ 20 × 100, clipped to 0–100 | ≥ 70 | ≥ 40 |
+| Is the space well used? | seated person-minutes ÷ seat-minutes over the day | 40–85 % | 25–95 % |
+| Wait for food | mean minutes from joining a food queue to paying | ≤ 3 | ≤ 6 |
+| Gave up and left | balking rate | ≤ 3 % | ≤ 10 % |
+| Staircase bottleneck | peak people waiting at the stairs | ≤ 3 | ≤ 8 |
+
+It also returns the busiest hour, an hour-by-hour series (peak share of seats taken, comfort), people inside and free seats per minute (for the "right now" bar in the replay) and up to three rule-based suggestions.
+
+### 16.3 KPIs
 
 | KPI | Definition |
 |---|---|
@@ -559,13 +579,13 @@ Every KPI is computed per simulated day, then summarised over the *n* replicatio
 | Per service point | people served, peak and mean queue, utilisation |
 | Per dish / counter / diet | sold, share, counter load, found a meal, nothing for them, left, wait |
 
-### 16.3 Heatmaps
+### 16.4 Heatmaps
 
 - **Where do people walk:** every move routed over the walkable floor into the 0.5 m grid, averaged over replications, as people per hour per metre of floor, per period (morning / lunch / extended).
 - **Noise:** the time-averaged sound level on the 1 m grid.
 - **Combined:** noise underneath, footfall on top in a single hue.
 
-### 16.4 Telemetry
+### 16.5 Telemetry
 
 Optionally (first replication by default) one row per group per minute (searching or seated) plus terminal events, written as Parquet (or `csv.gz`): `layout_id, seed, minute, group_id, persona_id, group_size, state, item_id, local_db, db_excess, utility_score`. Use it for your own analysis in pandas.
 
@@ -682,7 +702,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
-| **TU Mensa Cafeteria** (`tu_mensa`) | Room 070 and its covered terrace traced from the 1:100 floor plan (102 m², glass façade with rounded corners), counter and seating from the 3D model and photos: one counter along the kitchen, one cashier, 24 joinable 2-seat tables (48 seats) and 12 places on the terrace |
+| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`) | Room 070 on its raised platform, the spiral stairs to the street and the terrace south of store room 070A, traced from the 1:100 floor plan (102 m², glass façade with rounded corners), the 3D model, photos and the street view. Three setups on the same room: empty; hackathon (six team tables with power, presentation screen, calm terrace); mensa (one counter, one cashier, 24 joinable 2-seat tables = 48 seats, 14 places on the terrace) |
 | **Baseline grid** (`baseline_grid`) | Concept: 30 × 10 m hall, 26 fixed tables, no zoning, no service flow |
 | **Zoned hub** (`zoned_hub`) | Concept: same hall with a quiet zone (window desks, dividers, phone pods), a co-creation zone (whiteboard islands, flip-top tables) and a dining zone; 93 % reused furniture |
 
@@ -690,10 +710,10 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 
 | | BHT | TU |
 |---|---|---|
-| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | room outline with the rounded glass corners, the column at the north glass, the east vestibule door, the terrace door, the terrace (dotted area) with the spiral staircase (scale 1:100, checked against the stated 102.43 m²) |
+| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | room outline with the rounded glass corners, the column at the north glass, the east vestibule door, the south door, the spiral staircase in its stair opening (the dotted box, not floor: only the path from the stairs to the door and to the gate is walkable), the fence with its gate on the dotted line, one terrace south of 070A (scale 1:100, checked against the stated 102.43 m²) |
 | **From photos** | wooden tables with chairs and benches, Chesterfield sofas, long white tall table with bar stools, grey wall banquette | counter order (trays, warm counter, cold display, coffee machine, cashier), tray trolleys, 1.2 × 0.6 m tables with two chairs on one side set face to face and pushed into rows, the wooden terrace enclosure with its gate, chalkboard dishes and prices |
 | **From a student's description** | entrance and exit stairs (no doors), tray stacks by the arrival landing, croissants & coffee under the entrance stairs, lifts on the top wall, 6 food counters (two pairs + two middle), 3 cashier lanes with tray carts, yoghurt / cake / crème / water before the bottom lane, two cutlery spots and two top-up machines after the cashiers, the tall table in the centre, the dish return with Restmüll before the exit stairs | – |
-| **Estimated** | which staircase is entrance / exit, number of lifts, exact positions of counters, lanes, stations and furniture, service times | kitchen depth (from the 3D model), exact table positions, where the terrace gate is, how much terrace furniture fits (kept to what leaves a 1.2 m way out past the staircase), whether the meat dishes contain pork, service times |
+| **Estimated** | which staircase is entrance / exit, number of lifts, exact positions of counters, lanes, stations and furniture, service times | kitchen depth (from the 3D model), exact table positions, where the fence and gate are, the height of the platform (about 3 m), the stair capacity (18 people/min) and the 50/50 split between stairs and east door, whether the meat dishes contain pork, service times |
 
 ### 21.3 Reference results
 
@@ -701,24 +721,24 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 
 | KPI | Baseline grid | Zoned hub | BHT | TU |
 |---|---|---|---|---|
-| Seats | 124 | 102 | 274 | 60 |
+| Seats | 124 | 102 | 274 | 62 |
 | Visitors / day | 305 | 305 | ~1,100 | ~305 |
-| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 9.3 % ± 1.9 |
-| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 10.6 % |
+| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 9.5 % ± 2.2 |
+| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 12.1 % |
 | Morning studiers (Master) leaving for noise | 85 % | 33 % | 97 % | 88 % |
-| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 64.8 dB ± 0.4 |
-| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 2.9 / 5.4 min |
+| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 64.9 dB ± 0.4 |
+| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 3.0 / 5.7 min |
 | Longest queues | – | – | the 3 cashiers (~18–22 people) | warm counter (~12), cashier (~10) |
-| Peak queue overflow | – | – | 36 ± 8 people | 6 ± 3 people |
-| Meals / breakfasts sold | – | – | ~705 / ~93 | ~73 / 0 (+ ~94 snacks) |
-| Groups that split up to buy food | – | – | ~190 | ~6 |
-| Turnover | – | – | ~2,350 € | ~466 € |
+| Peak queue overflow | – | – | 36 ± 8 people | 5 ± 2 people |
+| Meals / breakfasts sold | – | – | ~705 / ~93 | ~74 / 0 (+ ~99 snacks) |
+| Groups that split up to buy food | – | – | ~190 | ~7 |
+| Turnover | – | – | ~2,350 € | ~482 € |
 | Circularity | 0 % | 93 % | 8 % | 0 % |
 
 **Reading the results:**
 - The zoned hub's dividers and quiet zone keep most morning studiers in when lunch starts and make the hall ~4.5 dB quieter, at the cost of fewer seats (more balking).
 - At BHT the three cashiers are the bottleneck at the 12:15 lecture break.
-- The TU cafeteria is small and full at lunch: 9 % of visitors find no seat. About 23 parties a day push small tables together (2.1 tables on average) and about 5 pull up a chair. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
+- The TU cafeteria (Mensa setup) is small and full at lunch: 9.5 % of visitors find no seat. About 21 parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there (peak below 1 person, about 0.4 min per trip including the climb), but at three times the demand up to about 13 people queue at the busiest moment. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
 - In both real Mensas the morning studiers and professors are the groups most often driven out by noise: the main argument for acoustic zoning.
 
 ## 22. Assumptions and limitations
@@ -728,7 +748,8 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 | Walking between service points takes no time in the engine; queues don't block aisles | waits slightly underestimated in large halls; crowding in aisles shows only as an overflow count | add walking time from route lengths (the router already computes them) |
 | One-minute resolution | no sub-minute ordering effects | finer ticks are possible but slower |
 | Only tables marked joinable and already touching are combined; furniture is never dragged across the room | parties at spread-out tables borrow chairs or balk | allow moving free tables within a radius |
-| The terrace is part of the same acoustic room as the cafeteria | the terrace is a bit too loud and indoor noise reaches it without the glass façade in between | separate acoustic zones per polygon part |
+| The spiral stairs are a shared queue with a fixed people-per-minute capacity, reduced while both directions are in use, plus a fixed climbing time; people on the stairs are not drawn step by step | jams at the stairs show as waiting counts and delays, not as individual movement on the steps | per-person movement on the stairs |
+| Loud and calm areas change what is allowed and preferred, and speech in calm areas is 4 dB quieter; signage compliance is assumed | calm areas may be calmer in the model than in reality | measure compliance and calibrate the drop |
 | Sound from item centres, 2D barrier test, no diffraction over barriers, no explicit reflections (folded into γ) | local levels near barriers approximate | image-source model or measured transfer functions |
 | Lombard effect uses the previous minute's level | avoids an implicit equation; lags by one minute | fixed-point iteration per minute |
 | Persona numbers, emission levels, service times are estimates | absolute KPIs uncertain | calibration plan in §17 |

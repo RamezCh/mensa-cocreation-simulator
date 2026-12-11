@@ -163,13 +163,81 @@ def test_tu_real_layout_valid_and_runs():
     r = run_seed(prep, PERSONAS, 2)
     assert r["meals_sold"] > 0
     kinds = [f.type for f in lay.room.features]
-    assert kinds.count("entry_door") == 2 and kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
+    assert kinds.count("entry_door") == 1 and kinds.count("stairs") == 1
+    assert kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
     area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
                          zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
-    assert 110 < area < 130
+    assert 105 < area < 120
     small = [it for it in lay.items if it.properties.joinable]
     assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
-    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 60
+    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 62
+
+
+def test_tu_one_terrace_behind_the_gate_and_no_floor_in_the_stair_opening():
+    from app.geometry import points_in_polygon
+    lay = load("tu_mensa")
+    poly = np.array(lay.room.vertices_m)
+    stairs = next(f for f in lay.room.features if f.type == "stairs")
+    inside = lambda xs, ys: points_in_polygon(np.array(xs, dtype=float), np.array(ys, dtype=float), poly)
+    assert not inside([stairs.x], [stairs.y])[0]
+    assert inside([stairs.landing_x], [stairs.landing_y])[0]
+    ox = 1.96
+    assert not inside([0.0 + ox, 4.0 + ox, 1.0 + ox], [10.0, 13.5, 14.5]).any()
+    assert inside([5.08 + ox], [11.5])[0] and not inside([5.08 + ox], [13.5])[0]
+    terrace = [it for it in lay.items if "errace" in (it.label or "")]
+    assert len(terrace) == 3 and all(it.x_m > 5.23 + ox and it.y_m > 11.5 for it in terrace)
+
+
+def test_tu_presets_empty_hackathon_mensa():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app)
+    seats = {}
+    for lid, preset in (("tu_empty", "empty"), ("tu_hackathon", "hackathon"), ("tu_mensa", "mensa")):
+        raw = json.loads((DATA / "layouts" / f"{lid}.json").read_text())
+        assert raw["preset_group"] == "tu" and raw["preset"] == preset
+        assert raw["room"]["vertices_m"] == json.loads((DATA / "layouts" / "tu_mensa.json").read_text())["room"]["vertices_m"]
+        r = c.post("/api/simulate", json={"layout": raw, "params": {"n_seeds": 2}, "save_run": False})
+        assert r.status_code == 200, r.text
+        d = r.json()["dashboard"]
+        seats[preset] = d["seats"]
+        for key in ("capacity_peak_pct", "seat_availability_pct", "comfort_score", "space_utilization_pct",
+                    "wait_min", "turned_away_pct"):
+            assert d[key]["status"] in ("good", "ok", "poor")
+        assert d["stairs"] is not None and len(d["hourly"]) == 7 and d["advice"]
+    assert seats["empty"] == 0 and seats["hackathon"] > 0 and seats["mensa"] > seats["hackathon"]
+    hk = json.loads((DATA / "layouts" / "tu_hackathon.json").read_text())
+    assert any(z["kind"] == "loud" for z in hk["zone_presets"]) and any(z["kind"] == "calm" for z in hk["zone_presets"])
+
+
+def test_shared_stairs_queue_in_both_directions():
+    lay = load("tu_mensa")
+    prep = prepare(lay, 1.5, 390)
+    assert prep.stairs and prep.stairs[0]["ent"] and prep.stairs[0]["ext"]
+    calm = run_seed(prep, PERSONAS, 5, demand_scale=1.0)
+    busy = run_seed(prep, PERSONAS, 5, demand_scale=3.0, record_playback=True)
+    climb = prep.stairs[0]["climb"]
+    for r in (calm, busy):
+        n = r["stair_up_people"] + r["stair_down_people"]
+        assert n > 0 and (r["stair_up_wait"] + r["stair_down_wait"]) / n >= climb - 1e-9
+    assert busy["stair_wait_t"].max() > calm["stair_wait_t"].max()
+    assert any(any(w[0][1] > 0 for w in [m]) for m in busy["playback"]["stair_wait"])
+
+
+def test_calm_zone_blocks_calls_and_quietens_speech():
+    from app.engine import TASK_IDX, item_zones, ZONE_CALM
+    raw = json.loads((DATA / "layouts" / "tu_mensa.json").read_text())
+    z = next(z for z in raw["zone_presets"] if z["id"] == "Z_CALM_TERRACE")
+    raw["room"]["features"].append({"id": z["id"], "type": "zone", "zone_kind": "calm", "label": z["label"],
+                                    "x": z["x"], "y": z["y"], "width_m": z["width_m"], "depth_m": z["depth_m"]})
+    lay = Layout(**raw)
+    zk = item_zones(lay)
+    calm = np.where(zk == ZONE_CALM)[0]
+    assert len(calm) == 3
+    prep = prepare(lay, 1.5, 390)
+    for task in ("call", "socialize", "group_work"):
+        assert not prep.allowed[TASK_IDX[task], calm, :].any()
+    assert prep.allowed[TASK_IDX["solo_study"], calm, :].any()
 
 
 def test_parties_push_small_tables_together():

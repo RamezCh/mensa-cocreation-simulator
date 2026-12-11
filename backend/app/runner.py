@@ -80,7 +80,111 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "mean_experienced_db": float(np.nanmean(res["exp_db"])) if np.isfinite(res["exp_db"]).any() else float("nan"),
         "seat_utilization_morning_pct": 100.0 * occ_seat[0] / cap_seat[0] if cap_seat[0] else float("nan"),
         "seat_utilization_lunch_pct": 100.0 * occ_seat[1] / cap_seat[1] if cap_seat[1] else float("nan"),
+        **(_stair_kpis(res, T) if any(f.type == "stairs" and f.capacity_ppm for f in layout.room.features) else {}),
         **(_flow_kpis(res, arrived, lo, hi) if res["flow_enabled"] else {}),
+    }
+
+
+def _stair_kpis(res: Dict, T: int) -> Dict:
+    ppl = res["stair_up_people"] + res["stair_down_people"]
+    return {
+        "stairs_peak_waiting": float(res["stair_wait_t"].max()),
+        "stairs_mean_delay_min": (res["stair_up_wait"] + res["stair_down_wait"]) / ppl if ppl else 0.0,
+        "stairs_people_per_h": ppl / (T / 60.0),
+    }
+
+
+def _status(value, good, ok, higher_better=True):
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "poor"
+    if higher_better:
+        return "good" if value >= good else "ok" if value >= ok else "poor"
+    return "good" if value <= good else "ok" if value <= ok else "poor"
+
+
+def _comfort(db: float) -> float:
+    return float(np.clip((75.0 - db) / 20.0 * 100.0, 0.0, 100.0))
+
+
+def _clock(minute: int) -> str:
+    total = 8 * 60 + int(minute)
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
+    si = {s: i for i, s in enumerate(ALL_STATES)}
+    sp = np.mean(np.stack([r["state_people"] for r in results]), axis=0)
+    inside_states = ["SEARCHING", *FLOW_STATES, *ACTIVE_STATES]
+    seated_states = list(ACTIVE_STATES)
+    inside = sum(sp[si[s]] for s in inside_states)[:T]
+    seated = sum(sp[si[s]] for s in seated_states)[:T]
+    cap_t = prep.cap.sum(axis=0)[:T].astype(float)
+    seats = int(cap_t.max()) if len(cap_t) else 0
+    free = np.maximum(0.0, cap_t - seated)
+    room_db = np.mean(np.stack([r["room_db"][:T] for r in results]), axis=0)
+    busy = inside > 0.5
+    def km(key):
+        v = kpis.get(key, {}).get("mean")
+        return None if v is None else float(v)
+
+    cap_peak = float(100.0 * seated.max() / seats) if seats else 0.0
+    avail = float(100.0 * ((free >= 0.1 * seats) & busy).sum() / max(1, busy.sum())) if seats else 0.0
+    lunch_db = km("mean_lunch_room_db") or float(room_db.mean())
+    comfort = _comfort(lunch_db)
+    util = float(100.0 * seated.sum() / cap_t.sum()) if cap_t.sum() else 0.0
+    wait = km("mean_food_wait_min")
+    away = km("balking_rate_pct") or 0.0
+    hours = []
+    for h in range(int(math.ceil(T / 60))):
+        seg = slice(60 * h, min(T, 60 * (h + 1)))
+        ppl = float(inside[seg].max()) if inside[seg].size else 0.0
+        cp = 100.0 * float(seated[seg].max()) / seats if seats and seated[seg].size else 0.0
+        cf = _comfort(float(room_db[seg].mean()))
+        hours.append({"label": _clock(60 * h), "people": round(ppl, 1), "capacity_pct": round(cp, 1),
+                      "comfort": round(cf), "status": _status(cp, 80, 95, higher_better=False)})
+    ph = max(range(len(hours)), key=lambda k: hours[k]["people"]) if hours else 0
+    stairs = None
+    if prep.stairs:
+        pk, dl, pph = km("stairs_peak_waiting"), km("stairs_mean_delay_min"), km("stairs_people_per_h")
+        if pk is not None:
+            stairs = {"peak_waiting": {"value": round(pk, 1), "status": _status(pk, 3, 8, higher_better=False)},
+                      "mean_delay_min": {"value": round(dl, 2), "status": _status(dl, 0.5, 1.5, higher_better=False)},
+                      "people_per_hour": round(pph, 1)}
+    advice = []
+    if seats == 0:
+        advice.append("The room has no seats yet. Pick the Mensa or Hackathon setup, or add tables in Advanced.")
+    else:
+        if cap_peak > 95 or away > 10:
+            advice.append(f"It gets full around {hours[ph]['label']}. More seats on the terrace or staggered breaks would help.")
+        if comfort < 40:
+            advice.append("It is loud at lunch. A calm area or acoustic dividers would make it more comfortable.")
+        if wait is not None and wait > 6:
+            advice.append("The wait for food is long. A second till or a grab-and-go shelf would shorten it.")
+        if stairs and stairs["peak_waiting"]["status"] != "good":
+            advice.append("People queue at the spiral stairs at busy times. Sending some guests through the main door would ease it.")
+        if util < 25:
+            advice.append("Many seats stay empty most of the day. Fewer tables would leave room for other uses.")
+    if not advice:
+        advice.append("No problems found for this setup.")
+    return {
+        "seats": seats,
+        "open_from_min": 0,
+        "open_to_min": T,
+        "capacity_peak_pct": {"value": round(cap_peak, 1),
+                              "status": _status(cap_peak, 80, 95, higher_better=False) if seats else "poor"},
+        "seat_availability_pct": {"value": round(avail, 1), "status": _status(avail, 90, 70)},
+        "comfort_score": {"value": round(comfort), "status": _status(comfort, 70, 40), "mean_db": round(lunch_db, 1)},
+        "space_utilization_pct": {"value": round(util, 1),
+                                  "status": "good" if 40 <= util <= 85 else "ok" if 25 <= util <= 95 else "poor"},
+        "wait_min": {"value": round(wait, 1) if wait is not None else 0.0,
+                     "status": _status(wait, 3, 6, higher_better=False) if wait is not None else "good"},
+        "turned_away_pct": {"value": round(away, 1), "status": _status(away, 3, 10, higher_better=False)},
+        "peak_hour": {"label": f"{hours[ph]['label']}–{_clock(60 * ph + 60)}" if hours else "", "people": round(hours[ph]["people"]) if hours else 0},
+        "stairs": stairs,
+        "hourly": hours,
+        "people_inside": _r(inside, 1),
+        "free_seats": _r(free, 1),
+        "advice": advice[:3],
     }
 
 
@@ -170,7 +274,9 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     kpis["circularity_pct"] = _stat([circularity_pct(layout)])
 
     def mean_of(key):
-        return np.nanmean(np.stack([r[key] for r in results]), axis=0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            return np.nanmean(np.stack([r[key] for r in results]), axis=0)
 
     sp = mean_of("state_people")
     room = np.stack([r["room_db"] for r in results])
@@ -185,7 +291,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "room_db_mean": _r(room.mean(axis=0), 2),
         "room_db_p10": _r(np.percentile(room, 10, axis=0), 2),
         "room_db_p90": _r(np.percentile(room, 90, axis=0), 2),
-        "experienced_db_mean": _r(np.nanmean(np.stack([r["exp_db"] for r in results]), axis=0), 2),
+        "experienced_db_mean": _r(mean_of("exp_db"), 2),
     }
 
     seat_min = mean_of("seat_min")
@@ -193,7 +299,9 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     db_mean = mean_of("db_mean")
     with np.errstate(invalid="ignore", divide="ignore"):
         util = np.where(cap_min > 0, 100.0 * seat_min / cap_min, np.nan)
-        item_exp = np.nanmean(np.stack([r["item_exp_db"] for r in results]), axis=0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            item_exp = np.nanmean(np.stack([r["item_exp_db"] for r in results]), axis=0)
     noise_exits = mean_of("item_noise_exits")
     balk_desired = mean_of("item_balk_desired")
     over60 = mean_of("over60")
@@ -314,6 +422,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "validation": {k: v for k, v in validation.items() if k != "egress"},
         "telemetry_file": telemetry_file,
         "playback": playback,
+        "dashboard": _dashboard(prep, results, kpis, T),
     }
 
 

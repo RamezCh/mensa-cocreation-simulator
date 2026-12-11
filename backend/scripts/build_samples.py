@@ -228,15 +228,25 @@ def _arc(cx, cy, r, a0, a1, n=4):
 TU_R = 1.17
 TU_OX = 1.96
 TU_DOOR_X0, TU_DOOR_X1 = 2.37, 3.4
-TU_TERRACE = (-1.95, 8.65, 5.04, 14.94)
+TU_OUT_TOP = 8.26
+TU_EDGE_S, TU_EDGE_E = 14.94, 12.74
+TU_PATH_X0, TU_PATH_X1, TU_PATH_Y1 = 2.14, 3.54, 11.25
+TU_FENCE_X0, TU_FENCE_X1 = 4.93, 5.23
+TU_GATE_Y0, TU_GATE_Y1 = 10.85, 12.25
+TU_STAIR = (2.25, 12.61, 1.43)
+TU_TERRACE = (TU_FENCE_X1, TU_GATE_Y0, TU_EDGE_E, TU_EDGE_S)
 TU_POLY = (_arc(TU_R, TU_R, TU_R, 180, 270) + _arc(10.5 - TU_R, TU_R, TU_R, 270, 360)
            + [[10.5, 3.59], [11.54, 3.59], [11.79, 3.85], [11.79, 5.97], [12.89, 5.97], [12.89, 8.11],
               [10.04, 8.11], [10.04, 6.4], [3.44, 6.4], [3.44, 8.09], [TU_DOOR_X1, 8.09],
-              [TU_DOOR_X1, TU_TERRACE[1]], [TU_TERRACE[2], TU_TERRACE[1]], [TU_TERRACE[2], TU_TERRACE[3]],
-              [TU_TERRACE[0], TU_TERRACE[3]], [TU_TERRACE[0], TU_TERRACE[1]], [TU_DOOR_X0, TU_TERRACE[1]],
+              [TU_DOOR_X1, TU_OUT_TOP], [TU_PATH_X1, TU_OUT_TOP], [TU_PATH_X1, TU_GATE_Y0]]
+           + _arc(7.2, 10.52, 1.34, 165.7, 90, 5)
+           + _arc(11.72, 10.52, 1.34, 90, 40.4, 3)
+           + [[TU_EDGE_E, TU_EDGE_S], [TU_FENCE_X1, TU_EDGE_S], [TU_FENCE_X1, TU_GATE_Y1], [TU_PATH_X1, TU_GATE_Y1],
+              [TU_PATH_X1, TU_PATH_Y1], [TU_PATH_X0, TU_PATH_Y1], [TU_PATH_X0, TU_OUT_TOP], [TU_DOOR_X0, TU_OUT_TOP],
               [TU_DOOR_X0, 8.09]]
            + _arc(TU_R, 8.09 - TU_R, TU_R, 90, 180))
 TU_COUNTER_Y = 6.0
+TU_SEATING = (0.0, 0.0, 10.5, 4.6)
 
 
 def _shift_x(obj, dx):
@@ -249,10 +259,12 @@ def _shift_x(obj, dx):
 def tu_room():
     y = TU_COUNTER_Y
     f = [
-        {"id": "D1", "type": "entry_door", "label": "Main door (glass vestibule, east)", "x": 12.89, "y": 7.04,
-         "width_m": 2.1},
-        {"id": "D2", "type": "entry_door", "label": "Terrace gate (wooden enclosure, from the covered walkway)",
-         "x": 0.75, "y": TU_TERRACE[1], "width_m": 1.4},
+        {"id": "D1", "type": "entry_door", "label": "Main door (glass vestibule, from the building)", "x": 12.89,
+         "y": 7.04, "width_m": 2.1, "role": "both"},
+        {"id": "ST1", "type": "stairs", "label": "Spiral stairs (to street)", "x": TU_STAIR[0], "y": TU_STAIR[1],
+         "radius_m": TU_STAIR[2], "width_m": 2 * TU_STAIR[2], "depth_m": 2 * TU_STAIR[2], "role": "both",
+         "landing_x": round((TU_PATH_X0 + TU_PATH_X1) / 2, 2), "landing_y": round(TU_PATH_Y1 - 0.3, 2),
+         "capacity_ppm": 18.0, "rise_m": 3.0},
         {"id": "TR1", "type": "tray_station", "label": "Trays & plates", "x": 9.78, "y": y,
          "width_m": 0.5, "depth_m": 0.5},
         {"id": "L1", "type": "food_line", "label": "Warme Theke (chalkboard dishes)", "offering": "main",
@@ -271,12 +283,11 @@ def tu_room():
          "queue_row_people": 3, "queue_turn_deg": 270},
         {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 3.22,
          "y": 7.0, "rotation_deg": 90, "width_m": 0.8, "depth_m": 0.4, "queue_dir_deg": 180},
-        {"id": "DR1", "type": "dish_return", "label": "Tray trolleys (dish return)", "x": 1.35, "y": 7.75,
+        {"id": "DR1", "type": "dish_return", "label": "Tray trolleys", "x": 1.35, "y": 7.75,
          "rotation_deg": 0, "width_m": 1.6, "depth_m": 0.6, "noise_db": 64.0, "service_s_per_person": 4,
          "queue_capacity": 4, "queue_dir_deg": 0, "queue_side_deg": 270},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.25, "y": 0.44, "radius_m": 0.3},
-        {"id": "C2", "type": "column", "label": "Spiral staircase (to street level)", "x": 2.25, "y": 12.61,
-         "radius_m": 1.43},
+        {"id": "C5", "type": "column", "label": "Column", "x": 5.5, "y": 14.64, "radius_m": 0.28},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": 1.17, "y1": 0.0, "x2": 9.33, "y2": 0.0},
         {"id": "W2", "type": "window_wall", "label": "Glass facade (west)", "x1": 0.0, "y1": 1.17, "x2": 0.0, "y2": 6.92},
         {"id": "W3", "type": "window_wall", "label": "Glass facade (east)", "x1": 10.5, "y1": 1.17, "x2": 10.5, "y2": 3.59},
@@ -311,37 +322,99 @@ def _tu_blocks(b, y, x0, n):
         b.add(TU_TABLE, x, round(y + 0.3, 2), rot=180)
 
 
-def tu_mensa():
+TU_TEAM = {"label": "Team table (whiteboard top, power)", "color": "#5b8def", "seating": "chairs",
+           "dimensions_m": {"width": 1.8, "depth": 0.9, "height": 0.75},
+           "properties": props(has_power=True, has_writable_surface=True, joinable=True),
+           "modes": [mode("all_day", 0, 600, 4, ["group_work", "solo_study", "eat", "socialize", "call"])]}
+TU_SCREEN = {"label": "Presentation screen", "color": "#30343b",
+             "dimensions_m": {"width": 2.0, "depth": 0.2, "height": 1.8},
+             "properties": props(is_moveable=True), "modes": []}
+TU_DIVIDER = {"label": "Acoustic divider", "color": "#8a9199",
+              "dimensions_m": {"width": 2.0, "depth": 0.4, "height": 1.85},
+              "properties": props(acoustic_loss_db=10.0), "modes": []}
+
+
+def _tu_terrace(b, label="Terrace table with benches"):
+    for x in (7.3, 10.15):
+        b.add(TERRACE_TABLE, x, 13.98, label=label)
+    b.add(TERRACE_HIGH, 12.05, 12.85)
+
+
+def _zone(zid, kind, label, x0, y0, x1, y1, on=False):
+    return {"id": zid, "kind": kind, "label": label, "x": round((x0 + x1) / 2 + TU_OX, 2), "y": round((y0 + y1) / 2, 2),
+            "width_m": round(x1 - x0, 2), "depth_m": round(y1 - y0, 2), "default_on": on}
+
+
+TU_BASE_DESC = ("Room 070 traced from the 1:100 floor plan (102 m2, glass facade with rounded corners, one concrete column at "
+                "the north glass), on a platform about one storey above the street. You arrive either through the glass "
+                "vestibule from the building (east) or up the spiral staircase from the street; the stairs are narrow and "
+                "used in both directions, so people coming up and going down slow each other down. From the top of the "
+                "stairs the cafeteria's south door is straight ahead; the terrace is to the right, through the gate in the "
+                "wooden fence (the dotted line on the plan), along the south side of store room 070A. The dotted box "
+                "around the stairs is the stair opening to the street, not floor: only the short path from the stairs "
+                "to the door and to the gate is walkable there. The kitchen, back corridor and 070A are left out. "
+                "The counter (trays, warm counter, cold display, coffee machine, cashier) is part of the building and "
+                "stays in every setup. Counter, kitchen depth and furniture positions are estimated from photos.")
+
+
+def tu_layout(preset):
     b = Builder()
-    for x0, n in ((0.4, 2), (3.4, 1), (5.9, 2), (8.85, 1)):
-        _tu_blocks(b, 1.25, x0, n)
-    for x0, n in ((0.4, 2), (3.0, 1), (5.25, 2), (8.25, 1)):
-        _tu_blocks(b, 3.6, x0, n)
-    b.add(TERRACE_TABLE, -1.0, 10.3, rot=90)
-    b.add("round_table_4", -1.0, 13.9, label="Round terrace table", color=TERRACE_WOOD)
-    b.add(TERRACE_HIGH, 4.3, 9.6)
+    zones = []
+    extra = {}
+    if preset == "mensa":
+        for x0, n in ((0.4, 2), (3.4, 1), (5.9, 2), (8.85, 1)):
+            _tu_blocks(b, 1.25, x0, n)
+        for x0, n in ((0.4, 2), (3.0, 1), (5.25, 2), (8.25, 1)):
+            _tu_blocks(b, 3.6, x0, n)
+        _tu_terrace(b)
+        zones = [_zone("Z_CALM_WINDOW", "calm", "Calm window row", 0.0, 0.0, 10.5, 2.4),
+                 _zone("Z_LOUD_COUNTER", "loud", "Loud row by the counter", 0.0, 2.4, 10.5, 4.75),
+                 _zone("Z_CALM_TERRACE", "calm", "Calm terrace", *TU_TERRACE)]
+        name, label = "TU Mensa Cafeteria – Mensa", "Mensa"
+        desc = (" Mensa setup: 24 small tables with two chairs on one side, set face to face in pairs and pushed into "
+                "rows (48 seats); a party that does not fit one table takes the free touching tables next to it. "
+                "Terrace: two wooden tables with benches along the railing and a red standing table (14 places).")
+        extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0}
+    elif preset == "hackathon":
+        for y, xs in ((1.25, (1.3, 3.1, 6.75)), (3.6, (1.2, 3.0, 6.4))):
+            for x in xs:
+                b.add(TU_TEAM, x, y)
+        b.add(TU_SCREEN, 10.3, 2.4, rot=90)
+        b.add(TU_DIVIDER, 7.95, 3.4, rot=90)
+        _tu_terrace(b, label="Focus table with benches (terrace)")
+        zones = [_zone("Z_LOUD_TEAMS", "loud", "Loud team area", 0.0, 0.0, 7.75, 4.75, on=True),
+                 _zone("Z_CALM_TERRACE", "calm", "Calm focus terrace", *TU_TERRACE, on=True)]
+        name, label = "TU Mensa Cafeteria – Hackathon", "Hackathon"
+        desc = (" Hackathon setup: six team tables with whiteboard tops and power (24 seats, touching tables can be "
+                "joined for bigger teams), a presentation corner with a screen on the east glass behind an acoustic "
+                "divider, and the terrace as a quiet focus area (14 places). More project teams and study sessions, "
+                "fewer lunch guests; the counter stays open for coffee and lunch.")
+        extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0,
+                 "persona_demand": {"P_BACHELOR_TEAM": 3.0, "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.2,
+                                    "P_BACHELOR_LUNCH": 0.4, "P_MASTER_LUNCH": 0.4, "P_BACHELOR_BREAKFAST": 0.5,
+                                    "P_PHD": 0.3, "P_STAFF": 0.3, "P_PROFESSOR": 0.3, "P_EXTERNAL": 0.5}}
+    else:
+        name, label = "TU Mensa Cafeteria – Empty room", "Empty room"
+        desc = " Empty setup: only the building (counter, doors, stairs, terrace fence), no furniture. Start from scratch."
+        extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0}
     for it in b.items:
         _shift_x(it, TU_OX)
-    return {
-        "layout_id": "tu_mensa",
-        "name": "TU Mensa Cafeteria (room 070 + terrace, from floor plan and photos)",
-        "description": "Traced from the 1:100 floor plan of room 070 (102 m2, glass facade with rounded corners, one concrete "
-                       "column at the north glass) and the covered terrace south-west of it (the dotted area on the plan, "
-                       "with the spiral staircase down to the street). The kitchen behind the counter, the back corridor "
-                       "and store room 070A are left out. Ways in: the glass vestibule on the east side and the gate in the "
-                       "wooden terrace enclosure; the terrace door connects terrace and cafeteria. One serving counter "
-                       "along the kitchen, walked from east to west: trays and plates, warm counter with the chalkboard "
-                       "dishes, cold display with salads and snacks, self-service coffee machine, cashier at the west end. "
-                       "Cutlery on the kitchen wall and tray trolleys by the terrace door. Inside: 24 small tables with two "
-                       "chairs on one side, set face to face in pairs and pushed into rows (48 seats); a party that does "
-                       "not fit one table takes the free touching tables next to it. Terrace: a wooden table with benches, a round table and a red "
-                       "standing table (12 places), placed so every table keeps a 1.2 m way out past the spiral staircase. Counter, kitchen depth and furniture positions are "
-                       "estimated from the photos and the 3D model.",
-        "demand_scale": 1.0,
-        "default_menu": "tu_cafeteria_board",
+    lay = {
+        "layout_id": "tu_mensa" if preset == "mensa" else f"tu_{preset}",
+        "name": name,
+        "description": TU_BASE_DESC + desc,
+        "preset_group": "tu",
+        "preset": preset,
+        "preset_label": label,
+        "zone_presets": zones,
         "room": tu_room(),
         "items": b.items,
     }
+    lay.update(extra)
+    if preset == "hackathon":
+        lay["room"]["features"].append({"id": "P3", "type": "power_outlet", "label": "Power strip (extension cable)",
+                                        "x": round(4.6 + TU_OX, 2), "y": 2.42})
+    return lay
 
 
 TEMPLATES = [
@@ -464,7 +537,7 @@ def main():
     (DATA / "layouts").mkdir(exist_ok=True)
     (DATA / "furniture_presets.json").write_text(json.dumps(PRESETS, indent=2))
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
-    for lay in (baseline(), zoned_hub(), bht_mensa(), tu_mensa()):
+    for lay in (baseline(), zoned_hub(), bht_mensa(), tu_layout("empty"), tu_layout("hackathon"), tu_layout("mensa")):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")
 

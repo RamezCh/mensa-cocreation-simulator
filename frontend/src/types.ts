@@ -1,3 +1,5 @@
+import type { Dashboard } from "./dashboard";
+
 export type Vec = [number, number];
 
 export interface Feature {
@@ -6,6 +8,9 @@ export interface Feature {
     | "window_wall" | "entry_door" | "food_counter" | "power_outlet" | "column"
     | "food_line" | "cashier_lane" | "tray_station" | "dish_return" | "stairs" | "zone"
     | "station" | "elevator";
+  zone_kind?: "loud" | "calm";
+  capacity_ppm?: number;
+  rise_m?: number;
   x?: number;
   y?: number;
   x1?: number;
@@ -87,6 +92,21 @@ export interface Layout {
   items: Item[];
   demand_scale?: number;
   default_menu?: string;
+  preset_group?: string;
+  preset?: "empty" | "hackathon" | "mensa";
+  preset_label?: string;
+  zone_presets?: ZonePreset[];
+}
+
+export interface ZonePreset {
+  id: string;
+  kind: "loud" | "calm";
+  label: string;
+  x: number;
+  y: number;
+  width_m: number;
+  depth_m: number;
+  default_on?: boolean;
 }
 
 export interface FurniturePreset {
@@ -191,6 +211,7 @@ export interface SimResult {
   servers?: Record<string, ServerMetrics>;
   food?: FoodResults | null;
   playback?: Playback | null;
+  dashboard?: Dashboard | null;
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
   door_balks: number;
@@ -319,6 +340,8 @@ export interface Playback {
   nav?: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] };
   chair_moves?: [number, number, number][];
   table_joins?: number[][];
+  stairs?: { fid: string; top: [number, number]; away: [number, number] }[];
+  stair_wait?: [number, number][][];
   staff?: Record<string, { name: string; time_factor: number; color?: string }>;
   noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
 }

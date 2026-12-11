@@ -16,7 +16,12 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 
 1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
-3. The app opens the **BHT Mensa** layout. Pick another one in the drop-down at the top left: the TU Mensa Cafeteria or one of the two concept layouts.
+3. The app opens in the **Simple view** for the TU Mensa Cafeteria:
+   - **How will the room be used?** Pick *Empty room*, *Hackathon* or *Mensa*.
+   - **Add areas:** switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit.
+   - **See what happens:** *Simulate a day* runs 20 simulated days and shows the replay of one day and a dashboard: how full it gets, whether people find a seat, how calm it feels, how well the space is used, the wait for food, who gave up, and whether the spiral stairs become a bottleneck, plus an hour-by-hour chart and short advice.
+   - The floor plan zooms with the mouse wheel, by pinching or with **+ / − / Fit**; drag the floor to move around. A scale bar shows the real size. Labels that don't fit their box at the current zoom are hidden and appear when you zoom in (hover shows the full name).
+4. Switch on **Advanced** (top right) for the full interface described below. **← Simple view** takes you back.
 
 The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts**, **Menu** and **Personas**. For BHT and TU, this week's menu is loaded automatically.
 
@@ -269,11 +274,13 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 - The **TU Mensa Cafeteria** (room 070) follows the 1:100 floor plan, the 3D model and photos:
   - Only the public area is drawn: the kitchen behind the counter, the back corridor and store room 070A are left out.
-  - You come in through the glass vestibule on the east side.
+  - The cafeteria sits on a platform about one storey above the street. You come in through the glass vestibule on the east side (from the building) or up the **spiral staircase** from the street. From the top of the stairs the cafeteria's south door is straight ahead; the terrace is to the right, through the gate in the wooden fence. The dotted box around the stairs on the plan is the stair opening to the street, not floor, so only the short path from the stairs to the door and the gate is walkable there.
+  - The spiral stairs are narrow and used in both directions: people going up and down slow each other down, and at busy times they queue. The live view shows how many wait to go up and down, and people waiting to go down stand at the top of the stairs.
   - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
-  - Cutlery on the kitchen wall, tray trolleys in the south-west corner by the terrace door.
+  - Cutlery on the kitchen wall, tray trolleys in the south-west corner by the south door.
   - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
-  - The covered terrace south-west of the cafeteria (the dotted area on the plan) with the spiral staircase down to the street: a wooden table with benches, a round table and a red standing table (12 places). You get there through the terrace door or the gate in the wooden enclosure, which is also a way in and out.
+  - The **terrace** lies along the south side of store room 070A, behind a wooden fence with a gate, between the curved wall of 070A and the railing. In the Mensa setup it has two wooden tables with benches along the railing and a red standing table (14 places).
+  - Three setups share the same room: **Empty room** (only the building: counter, doors, stairs, fence), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider, the terrace as a calm focus area; more project teams and study sessions, fewer lunch guests) and **Mensa** (the tables above).
   - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
 
   Kitchen depth, counter order and table positions are estimated from the photos.

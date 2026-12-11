@@ -32,6 +32,15 @@ BORROW_PROB = 0.8
 MAX_EXTRA_CHAIRS = 2
 BORROW_RADIUS_M = 6.0
 JOIN_GAP_M = 0.3
+ZONE_NONE, ZONE_CALM, ZONE_LOUD = 0, 1, 2
+CALM_BLOCKED_TASKS = ("call", "socialize", "group_work")
+CALM_SPEECH_DROP_DB = 4.0
+ZONE_BONUS = {"calm_study": 1.2, "loud_social": 0.8, "loud_study": -1.0}
+STAIR_COUNTERFLOW_FACTOR = 0.45
+STAIR_CLIMB_MIN_PER_M = 0.11
+STAIR_COUNTERFLOW_SLOWDOWN = 1.7
+STAIR_SLOT_M = 0.55
+FINAL_STATES = ("BALKED", "LEFT_EARLY_NOISE", "COMPLETED")
 JOIN_OVERLAP_M = 0.4
 JOIN_MAX_TABLES = 6
 SELF_SCOOP_STATIONS = {"bakery", "salad", "soup", "yoghurt", "fruit", "dessert"}
@@ -85,6 +94,8 @@ class PreparedLayout:
     router: "NavRouter" = None
     nav: dict = None
     join_adj: list = None
+    zone_kind: np.ndarray = None
+    stairs: list = None
 
 
 def seating_style(it) -> str:
@@ -155,6 +166,11 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
             for task in mode.allowed_tasks:
                 if task in TASK_IDX:
                     allowed[TASK_IDX[task], i, lo:hi] = True
+    zone_kind = item_zones(layout)
+    for i in np.where(zone_kind == ZONE_CALM)[0]:
+        allowed[TASK_IDX["solo_study"], i, :] |= allowed[TASK_IDX["eat"], i, :]
+        for task in CALM_BLOCKED_TASKS:
+            allowed[TASK_IDX[task], i, :] = False
     has_power = np.array([it.properties.has_power for it in items], dtype=bool)
     has_write = np.array([it.properties.has_writable_surface for it in items], dtype=bool)
     is_pod = np.array([it.properties.is_call_pod for it in items], dtype=bool)
@@ -176,7 +192,34 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
                           [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
-                          NavRouter(nav), nav, join_adj)
+                          NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout))
+
+
+def item_zones(layout: Layout) -> np.ndarray:
+    out = np.zeros(len(layout.items), dtype=int)
+    zones = [f for f in layout.room.features if f.type == "zone" and f.zone_kind and f.x is not None
+             and f.y is not None and f.width_m and f.depth_m]
+    for i, it in enumerate(layout.items):
+        for f in zones:
+            if abs(it.x_m - f.x) <= f.width_m / 2 and abs(it.y_m - f.y) <= f.depth_m / 2:
+                out[i] = ZONE_CALM if f.zone_kind == "calm" else ZONE_LOUD
+    return out
+
+
+def stair_specs(layout: Layout) -> List[dict]:
+    ent_src, ext_src = access_sources(layout)
+    out = []
+    for f in layout.room.features:
+        if f.type == "stairs" and f.capacity_ppm:
+            top = (f.landing_x if f.landing_x is not None else f.x, f.landing_y if f.landing_y is not None else f.y)
+            away = np.array([top[0] - f.x, top[1] - f.y], dtype=float)
+            nrm = float(np.hypot(*away))
+            away = away / nrm if nrm > 1e-9 else np.array([0.0, -1.0])
+            out.append({"fid": f.id, "cap": float(f.capacity_ppm), "top": top, "away": away.tolist(),
+                        "climb": STAIR_CLIMB_MIN_PER_M * float(f.rise_m or 3.0),
+                        "ent": [k for k, s in enumerate(ent_src) if s == f.id],
+                        "ext": [k for k, s in enumerate(ext_src) if s == f.id]})
+    return out
 
 
 def join_neighbours(items) -> List[List[int]]:
@@ -524,20 +567,30 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
             "walk": ["".join("1" if v else "0" for v in row) for row in rows.tolist()]}
 
 
-def access_points(layout: Layout):
+def _access(layout: Layout):
     ent, ext = [], []
     for f in layout.room.features:
-        if f.type == "stairs":
+        if f.type == "stairs" or (f.type == "entry_door" and f.role):
             role = f.role or "both"
             pt = (f.landing_x if f.landing_x is not None else f.x, f.landing_y if f.landing_y is not None else f.y)
             if role in ("entrance", "both"):
-                ent.append(pt)
+                ent.append((pt, f.id))
             if role in ("exit", "both"):
-                ext.append(pt)
-    doors = [(f.x, f.y) for f in layout.room.features if f.type == "entry_door"]
-    ent = ent or doors or [tuple(layout.room.vertices_m[0])]
+                ext.append((pt, f.id))
+    doors = [((f.x, f.y), f.id) for f in layout.room.features if f.type == "entry_door" and not f.role]
+    ent = ent or doors or [(tuple(layout.room.vertices_m[0]), None)]
     ext = ext or doors or ent
     return ent, ext
+
+
+def access_points(layout: Layout):
+    ent, ext = _access(layout)
+    return [p for p, _ in ent], [p for p, _ in ext]
+
+
+def access_sources(layout: Layout):
+    ent, ext = _access(layout)
+    return [s for _, s in ent], [s for _, s in ext]
 
 
 @dataclass(eq=False)
@@ -879,6 +932,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
               "frames": [], "item_db": [],
               "entrances": entrances, "exits": exits,
               "chair_moves": [], "table_joins": [],
+              "stairs": [{"fid": st["fid"], "top": [round(st["top"][0], 2), round(st["top"][1], 2)],
+                          "away": [round(st["away"][0], 3), round(st["away"][1], 3)]} for st in (prep.stairs or [])],
+              "stair_wait": [],
               "servers": [{"fid": sv["fid"], "kind": sv["kind"], "station_kind": sv["station_kind"], "label": sv["label"],
                            "front": [round(sv["front"][0], 2), round(sv["front"][1], 2)],
                            "qdir": [round(sv["qdir"][0], 3), round(sv["qdir"][1], 3)], "row": sv["row"],
@@ -911,7 +967,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         tel["db_excess"].append(round(float(excess), 2))
         tel["utility_score"].append(None if util is None or math.isnan(util) else round(float(util), 3))
 
-    def utility(g: Group, t: int) -> np.ndarray:
+    zone_on = prep.zone_kind is not None and bool(prep.zone_kind.any())
+
+    def utility(g: Group, t: int, task: Optional[int] = None) -> np.ndarray:
         p = g.persona
         cap_t = np.maximum(0, prep.cap[:, t] + extra)
         fit = 1.0 - np.clip(cap_t - occ - g.size, 0, None) / np.maximum(cap_t, 1)
@@ -924,6 +982,12 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
             u += W["pod"] * prep.is_pod
         u -= W["noise"] * np.maximum(0.0, field_prev - p.noise_limit_db)
         u -= W["share"] * (occ > 0)
+        if task is not None and zone_on:
+            tname = TASKS[task]
+            if tname == "solo_study":
+                u += ZONE_BONUS["calm_study"] * (prep.zone_kind == ZONE_CALM) + ZONE_BONUS["loud_study"] * (prep.zone_kind == ZONE_LOUD)
+            elif tname in ("group_work", "socialize", "call"):
+                u += ZONE_BONUS["loud_social"] * (prep.zone_kind == ZONE_LOUD)
         if g.pref == "anywhere":
             d = np.hypot(fld.item_pos[:, 0] - g.anchor[0], fld.item_pos[:, 1] - g.anchor[1])
             u += W["pref"] * (1.0 - np.minimum(1.0, d / pref_D))
@@ -1324,7 +1388,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                 & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
         if not cand.any():
             return -1
-        u = utility(g, t)
+        u = utility(g, t, task)
         u[~cand] = -np.inf
         for j in np.argsort(-u):
             if not np.isfinite(u[j]):
@@ -1359,7 +1423,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         cand = okt & np.array([bool(a) for a in prep.join_adj])
         if not cand.any():
             return -1
-        u = utility(g, t)
+        u = utility(g, t, task)
         u[~cand] = -np.inf
         for j in np.argsort(-u):
             if not np.isfinite(u[j]):
@@ -1490,7 +1554,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         else:
             cand = prep.allowed[task, :, t]
             if cand.any():
-                u = utility(g, t)
+                u = utility(g, t, task)
                 u[~cand] = -np.inf
                 item_balk_desired[int(np.argmax(u))] += g.size
             else:
@@ -1566,8 +1630,82 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         last_xy.clear()
         last_xy.update(now)
 
+    stairs = prep.stairs or []
+    stair_of_ent, stair_of_ext = {}, {}
+    for k, st in enumerate(stairs):
+        for e in st["ent"]:
+            stair_of_ent[e] = k
+        for e in st["ext"]:
+            stair_of_ext[e] = k
+    up_q = [deque() for _ in stairs]
+    down_q = [deque() for _ in stairs]
+    stair_debt = [0.0] * len(stairs)
+    exit_watch = []
+    stair_up_wait = stair_down_wait = 0.0
+    stair_up_people = stair_down_people = 0
+    stair_wait_t = np.zeros((len(stairs), T, 2))
+
+    def stair_minute(t: int, todays: list) -> list:
+        nonlocal stair_up_wait, stair_down_wait, stair_up_people, stair_down_people
+        direct = []
+        for g in todays:
+            k = stair_of_ent.get(g.ent)
+            if k is None:
+                direct.append(g)
+            else:
+                up_q[k].append((g, t))
+        for k, st in enumerate(stairs):
+            up_n = sum(g.size for g, _ in up_q[k])
+            dn_n = sum(g.size for g, _ in down_q[k])
+            if up_n + dn_n == 0:
+                stair_debt[k] = 0.0
+                continue
+            both = bool(up_n and dn_n)
+            climb = st["climb"] * (STAIR_COUNTERFLOW_SLOWDOWN if both else 1.0)
+            cap = st["cap"] * (STAIR_COUNTERFLOW_FACTOR if both else 1.0) + stair_debt[k]
+            bu = cap * up_n / (up_n + dn_n)
+            bd = cap - bu
+            while up_q[k] and bu > 0:
+                g, t0 = up_q[k].popleft()
+                bu -= g.size
+                direct.append(g)
+                stair_up_wait += (t - t0 + climb) * g.size
+                stair_up_people += g.size
+            while down_q[k] and bd > 0:
+                g, t0 = down_q[k].popleft()
+                bd -= g.size
+                stair_down_wait += (t - t0 + climb) * g.size
+                stair_down_people += g.size
+            stair_debt[k] = min(0.0, bu) + min(0.0, bd)
+            stair_wait_t[k, t, 0] = sum(g.size for g, _ in up_q[k])
+            stair_wait_t[k, t, 1] = sum(g.size for g, _ in down_q[k])
+        for g in direct:
+            if g.ext in stair_of_ext:
+                exit_watch.append(g)
+        return direct
+
+    def stair_exits(t: int):
+        if not exit_watch:
+            return
+        keep = []
+        for g in exit_watch:
+            if g.state in FINAL_STATES:
+                down_q[stair_of_ext[g.ext]].append((g, t + 1))
+            else:
+                keep.append(g)
+        exit_watch[:] = keep
+
     def record_frame(t: int, field_db: np.ndarray, E_src: np.ndarray):
         fr = []
+        for k, st in enumerate(stairs):
+            tx, ty = st["top"]
+            ax, ay = st["away"]
+            slot = 0.0
+            for g, _ in down_q[k]:
+                d = 0.4 + STAIR_SLOT_M * (slot + (g.size - 1) / 2)
+                fr += [g.pb, STATE_IDX["ON_STAIRS"], int(round((tx + ax * d) * 10)), int(round((ty + ay * d) * 10)), -1, 0]
+                slot += g.size
+        pb["stair_wait"].append([[int(stair_wait_t[k, t, 0]), int(stair_wait_t[k, t, 1])] for k in range(len(stairs))])
         for g in seated:
             fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, present_bits(g)]
         for g in searching:
@@ -1586,8 +1724,9 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
 
     for t in range(T):
         per = period_of(t)
+        todays = stair_minute(t, list(arrivals.get(t, ()))) if stairs else arrivals.get(t, ())
 
-        for g in arrivals.get(t, ()):
+        for g in todays:
             p_arrived[g.pidx] += g.size
             task, _, kind = g.steps[0]
             if kind in TRAY_PURCHASES and rng.random() < g.persona.own_food_prob:
@@ -1686,7 +1825,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                       & (field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
                 j = -1
                 if ok.any():
-                    u = utility(g, t)
+                    u = utility(g, t, task)
                     u[~ok] = -np.inf
                     j = int(np.argmax(u))
                 else:
@@ -1695,7 +1834,7 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
                     if j < 0 and g.size >= BORROW_MIN_GROUP and rng.random() < BORROW_PROB:
                         j = try_borrow(g, t, task, cap_t)
                 if j >= 0:
-                    u_j = utility(g, t)[j] if not ok.any() else u[j]
+                    u_j = utility(g, t, task)[j] if not ok.any() else u[j]
                     g.item, g.utility = j, float(u_j)
                     g.state = TASK_TO_STATE[TASKS[task]]
                     g.remaining = g.steps[g.step][1]
@@ -1748,6 +1887,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         E_src = np.zeros(ns)
         for g in seated:
             L = emission_db(g.state, pres(g), g.persona.emission_db)
+            if zone_on and prep.zone_kind[g.item] == ZONE_CALM:
+                L -= CALM_SPEECH_DROP_DB
             if g.state in ("CO_CREATING", "SOCIALIZING") and g.last_db > LOMBARD_THRESHOLD_DB:
                 L += min(LOMBARD_CAP_DB, LOMBARD_SLOPE * (g.last_db - LOMBARD_THRESHOLD_DB))
             g.E = 10.0 ** (L / 10.0)
@@ -1848,6 +1989,8 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         field_prev = field_db
         update_positions()
         track_traffic(t, per)
+        if stairs:
+            stair_exits(t)
         if pb is not None:
             record_frame(t, field_db, E_src)
 
@@ -1918,6 +2061,11 @@ def run_seed(prep: PreparedLayout, personas: List[Persona], seed: int, record_te
         "topup_people": float(sum(topups)),
         "borrow_groups": borrow_groups,
         "join_groups": join_groups,
+        "stair_up_wait": stair_up_wait,
+        "stair_down_wait": stair_down_wait,
+        "stair_up_people": stair_up_people,
+        "stair_down_people": stair_down_people,
+        "stair_wait_t": stair_wait_t.sum(axis=(0, 2)) if stairs else np.zeros(T),
         "join_tables": join_tables,
         "item_chairs_in": item_chairs_in,
         "playback": pb,

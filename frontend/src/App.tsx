@@ -5,6 +5,7 @@ import FoodResults from "./components/FoodResults";
 import MenuEditor from "./components/MenuEditor";
 import Inspector from "./components/Inspector";
 import LiveView from "./components/LiveView";
+import SimpleMode from "./components/SimpleMode";
 import Palette from "./components/Palette";
 import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
@@ -26,7 +27,7 @@ function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string)
 }
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
-export default function App() {
+function AdvancedApp({ onSimple }: { onSimple: () => void }) {
   const [tab, setTab] = useState<Tab>("design");
   const [layouts, setLayouts] = useState<LayoutSummary[]>([]);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -96,7 +97,7 @@ export default function App() {
         api.staff().then(setStaff).catch(() => setStaff([]));
         refreshMenus().catch(() => setMenus([]));
         refreshRuns();
-        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "bht_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
+        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
         notify(`Backend not reachable: ${e.message}. Start it with "uvicorn app.main:app --port 8000".`, "error");
       }
@@ -337,6 +338,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
+        <button onClick={onSimple} title="Go back to the simple view">← Simple view</button>
         <div className="brand">
           <b>Mensa Co-Creation Simulator</b>
           <span className="muted small">Try a Mensa layout · watch people use it · compare noise, queues & seats</span>
@@ -635,4 +637,17 @@ export default function App() {
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
     </div>
   );
+}
+
+const VIEW_KEY = "mensa.view.v1";
+
+export default function App() {
+  const [advanced, setAdvanced] = useState(() => {
+    try { return localStorage.getItem(VIEW_KEY) === "advanced"; } catch { return false; }
+  });
+  const choose = (adv: boolean) => {
+    try { localStorage.setItem(VIEW_KEY, adv ? "advanced" : "simple"); } catch {}
+    setAdvanced(adv);
+  };
+  return advanced ? <AdvancedApp onSimple={() => choose(false)} /> : <SimpleMode onAdvanced={() => choose(true)} />;
 }

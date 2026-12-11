@@ -189,6 +189,7 @@ export const JOURNEY = [
   { key: "study", label: "Studying / working", color: "#2e86de" },
   { key: "talk", label: "Talking / calls", color: "#17a589" },
   { key: "return", label: "Returning tray", color: "#566573" },
+  { key: "stairs", label: "Waiting at the stairs to go down", color: "#a0522d" },
 ] as const;
 export type JourneyKey = (typeof JOURNEY)[number]["key"];
 export const JOURNEY_COLOR: Record<string, string> = Object.fromEntries(JOURNEY.map((j) => [j.key, j.color]));
@@ -198,6 +199,7 @@ export function journeyStep(state: string, server?: { kind: string; station_kind
     case "QUEUE_FOOD": return "food";
     case "QUEUE_CASHIER": return "cashier";
     case "RETURNING_DISHES": return "return";
+    case "ON_STAIRS": return "stairs";
     case "SEARCHING": return "seat";
     case "EATING": return "eat";
     case "WORKING": case "CO_CREATING": return "study";

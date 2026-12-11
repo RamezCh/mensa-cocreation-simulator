@@ -1,0 +1,72 @@
+.simple { height: 100vh; overflow: auto; background: #f4f6f9; color: #1d2430; font-size: 16px; line-height: 1.45; }
+.simple button { font-size: 16px; }
+.simple button:focus-visible, .simple input:focus-visible + .sm-track { outline: 3px solid #0f6fde; outline-offset: 2px; }
+.sm-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 24px; min-height: 64px; background: #fff; border-bottom: 1px solid #dfe4ea; }
+.sm-title { display: flex; flex-direction: column; line-height: 1.2; }
+.sm-title b { font-size: 20px; }
+.sm-title span { color: #5b6675; font-size: 14px; }
+.sm-switch { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; cursor: pointer; user-select: none; }
+.sm-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.sm-track { width: 48px; height: 28px; border-radius: 14px; background: #b8c1cc; position: relative; transition: background .15s; flex-shrink: 0; }
+.sm-knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sm-switch-label { font-weight: 600; }
+.sm-body { display: grid; grid-template-columns: minmax(320px, 400px) 1fr; gap: 24px; padding: 24px; align-items: start; max-width: 1760px; margin: 0 auto; }
+.sm-side { display: flex; flex-direction: column; gap: 16px; }
+.sm-step { background: #fff; border: 1px solid #dfe4ea; border-radius: 14px; padding: 18px; }
+.sm-step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 18px; }
+.sm-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #0f6fde; color: #fff; font-size: 15px; flex-shrink: 0; }
+.sm-muted { color: #5b6675; font-size: 14px; margin: 6px 0 0; }
+.sm-note { background: #fff6e0; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; font-size: 14px; }
+.sm-alert { background: #fdecec; border: 1px solid #f0b4b4; color: #8a1c1c; border-radius: 10px; padding: 12px 14px; margin: 12px 0 0; font-size: 15px; }
+.sm-cards { display: flex; flex-direction: column; gap: 10px; }
+.sm-card { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; min-height: 76px; padding: 12px 14px; background: #fff; border: 2px solid #dfe4ea; border-radius: 12px; cursor: pointer; transition: border-color .12s, background .12s; }
+.sm-card:hover:not(:disabled) { border-color: #8fb8ee; background: #f7faff; }
+.sm-card.on { border-color: #0f6fde; background: #eaf3ff; box-shadow: 0 0 0 1px #0f6fde inset; }
+.sm-card:disabled { opacity: .55; cursor: not-allowed; }
+.sm-card-icon { font-size: 34px; width: 44px; text-align: center; flex-shrink: 0; }
+.sm-card-text { display: flex; flex-direction: column; gap: 2px; }
+.sm-card-text b { font-size: 17px; }
+.sm-card-text span { font-size: 14px; color: #4a5565; }
+.sm-chips { display: flex; flex-direction: column; gap: 10px; }
+.sm-chip { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left; background: #fff; border: 2px dashed #c3ccd7; border-radius: 12px; cursor: pointer; }
+.sm-chip-icon { font-size: 26px; width: 36px; text-align: center; }
+.sm-chip-text { display: flex; flex-direction: column; flex: 1; gap: 1px; }
+.sm-chip-text span { font-size: 14px; color: #4a5565; }
+.sm-chip-state { font-weight: 700; font-size: 14px; padding: 4px 12px; border-radius: 999px; background: #e8ecf1; color: #4a5565; min-width: 48px; text-align: center; }
+.sm-chip.calm.on { border: 2px solid #2e9d6a; background: #e6f6ee; }
+.sm-chip.calm.on .sm-chip-state { background: #2e9d6a; color: #fff; }
+.sm-chip.loud.on { border: 2px solid #d9822b; background: #fdf0e1; }
+.sm-chip.loud.on .sm-chip-state { background: #d9822b; color: #fff; }
+.sm-chip:hover:not(:disabled) { filter: brightness(.98); }
+.sm-go { width: 100%; min-height: 60px; font-size: 20px; font-weight: 700; color: #fff; background: #0f6fde; border: none; border-radius: 12px; cursor: pointer; }
+.sm-go:hover:not(:disabled) { background: #0b5cc0; }
+.sm-go:disabled { opacity: .7; cursor: progress; }
+.sm-progress { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #4a5565; font-size: 14px; }
+.sm-spinner { width: 20px; height: 20px; border: 3px solid #cfe0f7; border-top-color: #0f6fde; border-radius: 50%; animation: sm-spin .8s linear infinite; }
+@keyframes sm-spin { to { transform: rotate(360deg); } }
+.sm-busy { position: fixed; inset: 0; z-index: 10; cursor: progress; background: transparent; }
+.sm-main { display: grid; grid-template-columns: 1fr; gap: 20px; min-width: 0; }
+.sm-main.with-dash { grid-template-columns: 1fr; align-items: start; }
+.sm-plan, .sm-dash { background: #fff; border: 1px solid #dfe4ea; border-radius: 14px; padding: 16px; min-width: 0; }
+.sm-plan-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.sm-plan-head h2 { margin: 0; font-size: 18px; }
+.sm-plan-box { overflow: auto; border: 1px solid #e6eaef; border-radius: 10px; }
+.sm-empty { padding: 48px 16px; text-align: center; color: #5b6675; }
+.sm-help { position: relative; display: inline-flex; }
+.simple .sm-help-btn { font-size: 0; }
+.sm-help-btn { width: 44px; height: 44px; margin: -8px -8px -8px -4px; border: none; background: transparent; color: #0f6fde; font-weight: 700; padding: 0; cursor: help; display: inline-flex; align-items: center; justify-content: center; }
+.sm-help-btn::before { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #0f6fde; font-size: 13px; }
+.sm-help-pop { display: none; position: absolute; left: 0; top: 100%; z-index: 30; width: 260px; padding: 10px 12px; background: #1d2430; color: #fff; border-radius: 10px; font-size: 14px; font-weight: 400; line-height: 1.4; }
+.sm-help:hover .sm-help-pop, .sm-help:focus-within .sm-help-pop { display: block; }
+.simple .live-wrap, .simple .empty { min-width: 0; }
+@media (max-width: 1100px) {
+  .sm-body { grid-template-columns: 1fr; padding: 16px; }
+  .sm-main.with-dash { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .sm-bar { padding: 8px 14px; }
+  .sm-title b { font-size: 16px; }
+  .sm-body { padding: 12px; gap: 14px; }
+  .sm-step { padding: 14px; }
+  .sm-plan, .sm-dash { padding: 10px; }
+}

@@ -1,0 +1,264 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, type LayoutSummary, type SimParams } from "../api";
+import type { Feature, Layout, MenuSummary, Persona, SimResult, ZonePreset } from "../types";
+import { clone } from "../util";
+import Floorplan from "./Floorplan";
+import LiveView from "./LiveView";
+import SimpleDashboard from "./SimpleDashboard";
+import "./simple.css";
+
+type PresetKey = "empty" | "hackathon" | "mensa";
+
+const PRESETS: { key: PresetKey; id: string; icon: string; title: string; text: string }[] = [
+  { key: "empty", id: "tu_empty", icon: "🏠", title: "Empty room", text: "Just the room, counter and doors — start from scratch" },
+  { key: "hackathon", id: "tu_hackathon", icon: "💻", title: "Hackathon", text: "Team tables with power, a space to present" },
+  { key: "mensa", id: "tu_mensa", icon: "🍽", title: "Mensa", text: "Lunch service: counter, queue and dining tables" },
+];
+
+const ZONE_UI: Record<ZonePreset["kind"], { icon: string; hint: string }> = {
+  calm: { icon: "🌿", hint: "Calm: quiet study, no calls" },
+  loud: { icon: "🔊", hint: "Loud: group work, calls and talking" },
+};
+
+const DAY_PARAMS: SimParams = {
+  n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null,
+  end_minute: 390, telemetry: "first_seed", demand_scale: null, playback: true,
+};
+
+function Help({ text }: { text: string }) {
+  return (
+    <span className="sm-help">
+      <button type="button" className="sm-help-btn" aria-label={`Help: ${text}`} title={text}>?</button>
+      <span className="sm-help-pop" role="tooltip">{text}</span>
+    </span>
+  );
+}
+
+function Step({ n, title, help, children }: { n: number; title: string; help?: string; children: ReactNode }) {
+  return (
+    <section className="sm-step">
+      <h2><span className="sm-num">{n}</span>{title}{help && <Help text={help} />}</h2>
+      {children}
+    </section>
+  );
+}
+
+function presetOf(l: Layout): PresetKey | null {
+  if (l.preset) return l.preset;
+  if (l.layout_id === "tu_mensa") return "mensa";
+  if (l.layout_id === "tu_hackathon") return "hackathon";
+  if (l.layout_id === "tu_empty") return "empty";
+  return null;
+}
+
+function pickMenu(layout: Layout, menus: MenuSummary[]): string | null {
+  if (layout.default_menu && menus.some((m) => m.menu_id === layout.default_menu)) return layout.default_menu;
+  const mine = menus.filter((m) => m.mensa === "tu");
+  const saved = mine.filter((m) => m.source === "saved").sort((a, b) => b.menu_id.localeCompare(a.menu_id));
+  return (saved[0] ?? mine[0])?.menu_id ?? null;
+}
+
+export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [byPreset, setByPreset] = useState<Partial<Record<PresetKey, Layout>>>({});
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [menus, setMenus] = useState<MenuSummary[]>([]);
+  const [chosen, setChosen] = useState<PresetKey | null>(null);
+  const [zonesOn, setZonesOn] = useState<Record<string, boolean>>({});
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [result, setResult] = useState<SimResult | null>(null);
+  const [resultLayout, setResultLayout] = useState<Layout | null>(null);
+  const [resultKey, setResultKey] = useState("");
+  const [minute, setMinute] = useState(0);
+
+  const base = chosen ? byPreset[chosen] ?? null : null;
+  const zones = base?.zone_presets ?? [];
+
+  const select = (key: PresetKey, from: Partial<Record<PresetKey, Layout>> = byPreset) => {
+    const l = from[key];
+    if (!l) return;
+    setChosen(key);
+    setZonesOn(Object.fromEntries((l.zone_presets ?? []).map((z) => [z.id, !!z.default_on])));
+    setResult(null);
+    setResultLayout(null);
+    setRunError(null);
+    setMinute(0);
+  };
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [ls, ps, ms] = await Promise.all([api.layouts(), api.personas(), api.menus().catch(() => [] as MenuSummary[])]);
+        setPersonas(ps);
+        setMenus(ms);
+        const wanted = new Set(PRESETS.map((p) => p.id));
+        const ids = (ls as (LayoutSummary & { preset_group?: string })[])
+          .filter((s) => s.preset_group === "tu" || wanted.has(s.layout_id))
+          .map((s) => s.layout_id);
+        const loaded = await Promise.all(ids.map((id) => api.layout(id).catch(() => null)));
+        const found: Partial<Record<PresetKey, Layout>> = {};
+        for (const l of loaded) {
+          if (!l) continue;
+          if (l.preset_group && l.preset_group !== "tu") continue;
+          const k = presetOf(l);
+          if (k && !found[k]) found[k] = l;
+        }
+        setByPreset(found);
+        const first = found.mensa ? "mensa" : (["hackathon", "empty"] as PresetKey[]).find((k) => found[k]);
+        if (first) select(first, found);
+      } catch (e: any) {
+        setLoadError(e.message ?? String(e));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const layout = useMemo<Layout | null>(() => {
+    if (!base) return null;
+    const ids = new Set(zones.map((z) => z.id));
+    const features: Feature[] = base.room.features.filter((f) => !ids.has(f.id));
+    for (const z of zones) {
+      if (!zonesOn[z.id]) continue;
+      features.push({ id: z.id, type: "zone", zone_kind: z.kind, label: z.label, x: z.x, y: z.y, width_m: z.width_m, depth_m: z.depth_m });
+    }
+    return { ...base, room: { ...base.room, features } };
+  }, [base, zones, zonesOn]);
+
+  const setupKey = JSON.stringify([chosen, zonesOn]);
+  const stale = !!result && resultKey !== setupKey;
+
+  const run = async () => {
+    if (!layout || running) return;
+    setRunning(true);
+    setRunError(null);
+    try {
+      const menuId = pickMenu(layout, menus);
+      const menu = menuId ? await api.menu(menuId).catch(() => null) : null;
+      const r = await api.simulate(layout, { ...DAY_PARAMS, menu_day: 0 }, menu);
+      setResult(r);
+      setResultLayout(clone(layout));
+      setResultKey(setupKey);
+      setMinute(0);
+    } catch (e: any) {
+      setRunError(e.message ?? String(e));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const showReplay = !!(result && resultLayout && result.playback);
+
+  return (
+    <div className="simple">
+      <header className="sm-bar">
+        <div className="sm-title">
+          <b>Mensa Co-Creation Simulator</b>
+          <span>TU Mensa Cafeteria</span>
+        </div>
+        <label className="sm-switch" title="Show the full interface with all settings">
+          <input type="checkbox" role="switch" checked={false} onChange={onAdvanced} />
+          <span className="sm-track"><span className="sm-knob" /></span>
+          <span className="sm-switch-label">Advanced</span>
+        </label>
+      </header>
+
+      <div className="sm-body">
+        <div className="sm-side">
+          {loadError && (
+            <div className="sm-alert" role="alert">
+              Could not reach the simulator ({loadError}). Please check that it is running, then reload this page.
+            </div>
+          )}
+
+          <Step n={1} title="How will the room be used?" help="Pick a starting point. You can change it any time; the plan on the right updates straight away.">
+            <div className="sm-cards" role="radiogroup" aria-label="Room use">
+              {PRESETS.map((p) => {
+                const l = byPreset[p.key];
+                const label = l?.preset_label ?? p.title;
+                return (
+                  <button key={p.key} type="button" role="radio" aria-checked={chosen === p.key}
+                    className={`sm-card${chosen === p.key ? " on" : ""}`} disabled={!l || running}
+                    onClick={() => select(p.key)}>
+                    <span className="sm-card-icon" aria-hidden>{p.icon}</span>
+                    <span className="sm-card-text">
+                      <b>{label}</b>
+                      <span>{l ? p.text : "Coming soon"}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {loading && <p className="sm-muted">Loading rooms…</p>}
+          </Step>
+
+          {zones.length > 0 && (
+            <Step n={2} title="Add areas" help="Switch areas on or off to see how they change noise, seating and comfort.">
+              <div className="sm-chips">
+                {zones.map((z) => {
+                  const ui = ZONE_UI[z.kind] ?? ZONE_UI.calm;
+                  const on = !!zonesOn[z.id];
+                  return (
+                    <button key={z.id} type="button" aria-pressed={on} disabled={running}
+                      className={`sm-chip ${z.kind}${on ? " on" : ""}`}
+                      onClick={() => setZonesOn({ ...zonesOn, [z.id]: !on })}>
+                      <span className="sm-chip-icon" aria-hidden>{ui.icon}</span>
+                      <span className="sm-chip-text">
+                        <b>{z.label}</b>
+                        <span>{ui.hint}</span>
+                      </span>
+                      <span className="sm-chip-state">{on ? "On" : "Off"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Step>
+          )}
+
+          <Step n={zones.length > 0 ? 3 : 2} title="See what happens" help="We simulate a full day of visitors and show how busy, loud and comfortable the room gets.">
+            <button type="button" className="sm-go" onClick={run} disabled={!layout || running}>
+              {running ? "Simulating a day of visitors…" : result ? "Simulate again" : "Simulate a day"}
+            </button>
+            {running && (
+              <div className="sm-progress" role="status">
+                <span className="sm-spinner" aria-hidden />
+                <span>This usually takes a few seconds.</span>
+              </div>
+            )}
+            {stale && !running && <p className="sm-note">You changed the setup. Press the button again to update the results.</p>}
+            {runError && <div className="sm-alert" role="alert">The simulation did not work: {runError}</div>}
+          </Step>
+        </div>
+
+        <div className={`sm-main${result?.dashboard ? " with-dash" : ""}`}>
+          <div className="sm-plan">
+            <div className="sm-plan-head">
+              <h2>{showReplay ? "A day in the room" : "Floor plan"}</h2>
+              {showReplay && <span className="sm-muted">Press play to watch the day.</span>}
+              {!showReplay && layout && <span className="sm-muted">{layout.preset_label ?? layout.name}</span>}
+            </div>
+            {showReplay && result && resultLayout ? (
+              <LiveView result={result} layout={resultLayout} personas={personas} onMinute={setMinute} simple />
+            ) : layout ? (
+              <div className="sm-plan-box">
+                <Floorplan layout={layout} selection={null} onSelect={() => {}} editable={false}
+                  overlay="none" period="lunch" validation={null} result={null} minute={240} />
+              </div>
+            ) : (
+              <div className="sm-empty">{loading ? "Loading…" : "Pick how the room will be used to see its plan."}</div>
+            )}
+          </div>
+          {result?.dashboard && (
+            <div className="sm-dash">
+              <SimpleDashboard dashboard={result.dashboard} minute={minute} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {running && <div className="sm-busy" aria-hidden />}
+    </div>
+  );
+}

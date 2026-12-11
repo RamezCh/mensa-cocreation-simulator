@@ -68,7 +68,8 @@ def presets():
 
 def _layout_summary(lay: dict, source: str) -> dict:
     return {"layout_id": lay["layout_id"], "name": lay.get("name") or lay["layout_id"],
-            "description": lay.get("description"), "source": source, "n_items": len(lay.get("items", []))}
+            "description": lay.get("description"), "source": source, "n_items": len(lay.get("items", [])),
+            "preset_group": lay.get("preset_group"), "preset": lay.get("preset")}
 
 
 @app.get("/api/layouts")
@@ -301,7 +302,7 @@ def validate(layout: Layout):
 @app.post("/api/simulate")
 def simulate(req: SimulationRequest):
     personas = req.personas or [Persona(**p) for p in load_personas()]
-    if not req.layout.items:
+    if not req.layout.items and not req.layout.preset:
         raise HTTPException(400, "layout has no furniture")
     staff = [s.model_dump() for s in req.staff] if req.staff else load_staff()
     result = run_simulation(req.layout, personas, req.params, RUNS_DIR if req.save_run else None, staff=staff,
