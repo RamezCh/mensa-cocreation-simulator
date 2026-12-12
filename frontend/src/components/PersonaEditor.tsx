@@ -3,6 +3,8 @@ import { api } from "../api";
 import type { ActivityStep, Persona } from "../types";
 import { clockToMin, clone, download, minToClock, PERSONA_FALLBACK, STATION_KINDS, STATION_LABEL, TASK_LABEL, TASKS } from "../util";
 import { Icon } from "../icons";
+import { useUnsavedWarning } from "../hooks";
+import { useDialog } from "./Dialog";
 
 interface Props {
   personas: Persona[];
@@ -67,6 +69,7 @@ const SEAT_PREFS: [string, string][] = [
 ];
 
 export default function PersonaEditor({ personas, onSave, onReset }: Props) {
+  const dialog = useDialog();
   const [draft, setDraft] = useState<Persona[]>(personas);
   const [sel, setSel] = useState(0);
   const [err, setErr] = useState("");
@@ -81,6 +84,7 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
   useEffect(() => { if (showJson) setJson(JSON.stringify(draft, null, 2)); }, [showJson, draft]);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(personas), [draft, personas]);
+  useUnsavedWarning(dirty);
   const p = draft[sel];
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
   const set = (patch: Partial<Persona>) => setDraft(draft.map((x, i) => (i === sel ? { ...x, ...patch } : x)));
@@ -134,8 +138,8 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
       <div className="row persona-toolbar">
         <button onClick={() => { const n = { ...clone(NEW_PERSONA), persona_id: uniqueId("P_NEW") }; setDraft([...draft, n]); setSel(draft.length); }}>+ Add persona</button>
         <button onClick={() => { const c = { ...clone(p), persona_id: uniqueId(p.persona_id + "_COPY"), name: p.name + " (copy)" }; setDraft([...draft, c]); setSel(draft.length); }}>Duplicate</button>
-        <button className="danger" disabled={draft.length <= 1} onClick={() => {
-          if (!confirm(`Remove persona "${p.name}" from the list? (Takes effect when you save.)`)) return;
+        <button className="danger" disabled={draft.length <= 1} onClick={async () => {
+          if (!(await dialog.confirm({ title: "Remove this persona?", body: `"${p.name}" is removed from the list. Nothing changes until you save.`, ok: "Remove", danger: true }))) return;
           setDraft(draft.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1));
         }}>Delete</button>
         <span className="sep" />
@@ -150,24 +154,35 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
         <span className="sep" />
         <select value="" onChange={async (e) => {
           const n = e.target.value; if (!n) return;
-          if (dirty && !confirm("Replace the current (unsaved) personas with this set?")) return;
+          if (dirty && !(await dialog.confirm({ title: "Load this persona set?", body: "Your unsaved changes to the current personas will be replaced.", ok: "Load", danger: true }))) return;
           setDraft(await api.personaSet(n)); setSel(0); flash(`Loaded set "${n}" — press Save to use it for runs.`);
         }} aria-label="Load persona set">
           <option value="">Load persona set…</option>
           {sets.map((s) => <option key={s.name} value={s.name}>{s.name} ({s.n_personas})</option>)}
         </select>
         <button onClick={async () => {
-          const n = prompt("Name for this persona set (letters, digits, _ or -):", "my_scenario");
+          const n = await dialog.prompt({
+            title: "Save the personas as a set", label: "Set name", value: "my_scenario", ok: "Save",
+            body: "Use letters, digits, _ or -. A set with the same name is replaced.",
+            validate: (v) => (/^[A-Za-z0-9_-]+$/.test(v) ? null : "Use only letters, digits, _ or -."),
+          });
           if (!n) return;
           try { await api.savePersonaSet(n.replace(/[^A-Za-z0-9_-]/g, "_"), draft); setSets(await api.personaSets()); flash(`Saved set "${n}".`); }
           catch (er: any) { setErr(er.message); }
         }}>Save as set…</button>
-        {sets.length > 0 && <button className="small-btn" onClick={async () => {
-          const n = prompt(`Delete which set? (${sets.map((s) => s.name).join(", ")})`); if (!n) return;
-          if (!confirm(`Delete persona set "${n}" permanently?`)) return;
-          try { await api.deletePersonaSet(n); setSets(await api.personaSets()); } catch (er: any) { setErr(er.message); }
-        }}>Delete a set</button>}
-        <button onClick={async () => { if (confirm("Restore the 6 seed personas? Your saved personas will be replaced.")) await onReset(); }}>Reset to seed</button>
+        {sets.length > 0 && (
+          <select value="" aria-label="Delete a persona set" onChange={async (e) => {
+            const n = e.target.value; if (!n) return;
+            if (!(await dialog.confirm({ title: "Delete this persona set?", body: `"${n}" will be deleted. This cannot be undone.`, ok: "Delete", danger: true }))) return;
+            try { await api.deletePersonaSet(n); setSets(await api.personaSets()); flash(`Deleted set "${n}".`); } catch (er: any) { setErr(er.message); }
+          }}>
+            <option value="">Delete a set…</option>
+            {sets.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+          </select>
+        )}
+        <button onClick={async () => {
+          if (await dialog.confirm({ title: "Restore the built-in personas?", body: "Your saved personas will be replaced.", ok: "Restore", danger: true })) await onReset();
+        }}>Reset to seed</button>
       </div>
       {err && <div className="issue error">{err}</div>}
 

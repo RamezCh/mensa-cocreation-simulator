@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation, Vec } from "../types";
 import "./floorplan-view.css";
 import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlinePolygon, rectOutline, setOutline, svgPath, wavyPath, withFeatureOutline, type Outline } from "../shapes";
@@ -25,7 +25,9 @@ interface Props {
   result: SimResult | null;
   minute: number;
 
-  liveDots?: { k: string; x: number; y: number; c: string; r?: number; tip?: string }[];
+  liveDots?: LiveDot[];
+  /** Live playback: dots that move every frame. Only the dots layer re-renders when they change. */
+  liveSource?: LiveDotsSource;
   liveDb?: number[] | null;
 
   heatLayers?: HeatLayer[] | null;
@@ -35,6 +37,27 @@ interface Props {
 }
 
 export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "walls";
+
+export type LiveDot = { k: string; x: number; y: number; c: string; r?: number; tip?: string };
+
+/** A tiny store for the moving dots of the live view. The live view sets new dots every frame;
+ *  only <LiveDotsLayer> listens, so the rest of the floor plan (walls, furniture, labels) stays put. */
+export class LiveDotsSource {
+  private dots: LiveDot[] = [];
+  private subs = new Set<() => void>();
+  set(d: LiveDot[]) { this.dots = d; this.subs.forEach((f) => f()); }
+  get = () => this.dots;
+  subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
+}
+
+function LiveDotsLayer({ source }: { source: LiveDotsSource }) {
+  const dots = useSyncExternalStore(source.subscribe, source.get);
+  return (
+    <g className="live-people" pointerEvents="none">
+      {dots.map((d) => <circle key={d.k} cx={d.x} cy={d.y} r={d.r ?? 0.2} fill={d.c} className="person" />)}
+    </g>
+  );
+}
 const DRAW_TOOLS: Tool[] = ["rect", "ellipse", "polygon"];
 
 const LABEL_MIN_PX = 9;
@@ -283,7 +306,8 @@ function nearestEdge(poly: [number, number][], x: number, y: number) {
 }
 
 
-export default function Floorplan(p: Props) {
+function Floorplan(p: Props) {
+  const live = !!(p.liveDots || p.liveSource);
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
   const tool: Tool = p.tool ?? "select";
@@ -415,7 +439,7 @@ export default function Floorplan(p: Props) {
     return { x: w.x, y: w.y };
   };
 
-  const canEdit = p.editable && !p.liveDots && !p.result;
+  const canEdit = p.editable && !live && !p.result;
   const handleScale = 1 / Math.max(1e-6, ppm);
 
   const startHandle = (e: React.PointerEvent, target: Target, h: string, box: BoxT) => {
@@ -538,8 +562,17 @@ export default function Floorplan(p: Props) {
     setDrag({ kind, id, dx: w.x - ox, dy: w.y - oy, moved: false });
   };
 
+  // Set once per drag, so a burst of pointer events before React re-renders
+  // can't open two undo steps for the same drag.
+  const editBegun = useRef(false);
   useEffect(() => {
-    if (!drag) return;
+    if (!drag) { editBegun.current = false; return; }
+    const beginOnce = () => {
+      if (editBegun.current) return;
+      editBegun.current = true;
+      p.onBeginEdit?.();
+      if (drag.kind !== "draw") setDrag({ ...drag, moved: true });
+    };
     const move = (e: PointerEvent) => {
       const w = toWorld(e);
       if (drag.kind === "draw") {
@@ -554,10 +587,7 @@ export default function Floorplan(p: Props) {
       }
       if (drag.kind === "vertex" || drag.kind === "handle") {
         const L = layoutRef.current;
-        if (!drag.moved) {
-          p.onBeginEdit?.();
-          setDrag({ ...drag, moved: true });
-        }
+        if (!drag.moved) beginOnce();
         if (drag.kind === "vertex") {
           const base = outlinePts(L, drag.owner);
           if (!base) return;
@@ -597,10 +627,7 @@ export default function Floorplan(p: Props) {
       const nx = round(snap(w.x - drag.dx, step), 2);
       const ny = round(snap(w.y - drag.dy, step), 2);
       const L = layoutRef.current;
-      if (!drag.moved) {
-        p.onBeginEdit?.();
-        setDrag({ ...drag, moved: true });
-      }
+      if (!drag.moved) beginOnce();
       if (drag.kind === "item") {
         const it = L.items.find((i) => i.id === drag.id);
         if (!it || (it.x_m === nx && it.y_m === ny)) return;
@@ -625,11 +652,16 @@ export default function Floorplan(p: Props) {
       }
       setDrag(null);
     };
+    // The gesture was interrupted (touch scroll, pen lifted out of range, alert):
+    // end the drag where it is and don't create a half-drawn shape.
+    const cancel = () => setDrag(null);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
     };
 
   }, [drag]);
@@ -1392,7 +1424,7 @@ export default function Floorplan(p: Props) {
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
       {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
-      {p.editable && !showResults && !p.liveDots && (
+      {p.editable && !showResults && !live && (
         <g className="queue-guides" pointerEvents="none">
           {room.features.filter((f) => QUEUE_FEATURES.includes(f.type) && f.x != null).map((f) => {
             const qg = queueGeom(f, poly);
@@ -1413,7 +1445,7 @@ export default function Floorplan(p: Props) {
       )}
       <g className="chairs" pointerEvents="none">{chairLayer}</g>
       {p.layout.items.map(renderItem)}
-      {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
+      {!live && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
       {room.features.filter((f) => f.type === "zone" && f.x != null && (f.zone_kind || f.label)
         && !(canEdit && ((p.selection?.kind === "feature" && p.selection.id === f.id) || (p.selection?.kind === "vertex" && p.selection.owner === f.id)))).map((f) => {
@@ -1447,6 +1479,7 @@ export default function Floorplan(p: Props) {
       ))}
       {editLayer}
       {draft}
+      {p.liveSource && <LiveDotsLayer source={p.liveSource} />}
       {p.liveDots && (
         <g className="live-people" pointerEvents="none">
           {p.liveDots.map((d) => (
@@ -1470,3 +1503,6 @@ export default function Floorplan(p: Props) {
 }
 
 export { rectCorners };
+
+/** Memoised: in the live view the floor plan only re-renders when the minute changes, not every frame. */
+export default memo(Floorplan);

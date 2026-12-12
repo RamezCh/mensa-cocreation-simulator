@@ -75,7 +75,7 @@ flowchart LR
   subgraph Server["FastAPI server (Python)"]
     V[validation.py<br/>collisions, power]
     RU[runner.py<br/>n seeds, KPIs, CI]
-    EN[engine.py<br/>one simulated day]
+    EN[engine/<br/>one simulated day]
     AC[acoustics.py<br/>sound propagation]
     MN[menu.py<br/>menu import + counter placement]
     ST[(storage/ JSON files)]
@@ -98,19 +98,24 @@ flowchart LR
 | `backend/app/validation.py` | ~240 | Collisions (furniture, columns, counters, walls), power reach, step-free access. |
 | `backend/app/acoustics.py` | ~150 | Emission levels, propagation, barrier and wall losses, precomputed coefficient matrices. |
 | `backend/app/menu.py` | ~310 | Menu parser for the studierendenWERK pages, diet / pork / fish / tag detection, counter placement. |
-| `backend/app/engine.py` | ~1,850 | One replication: agents, queues, payment, dish choice, group splitting, seat choice, stress, positions, playback recording, walkable grid and router. |
+| `backend/app/engine/` | ~2,400 | One replication, split by subsystem (below). |
+| `engine/constants.py`, `furniture.py`, `navigation.py`, `layout_prep.py`, `agents.py`, `menu_ctx.py` | | Set-up, once per layout: tuning constants; seating styles and chair positions; walkable grid and router; `prepare()` → `PreparedLayout`; people (`Group`) and counters (`Server`); the menu for a day. |
+| `engine/day.py` | | `DaySimulation`: builds a day for one seed and steps through the minutes (`minute()` → arrivals, service, seat search, regrouping, noise, seated people, counting). `run_seed()` is a thin wrapper. |
+| `engine/queues.py`, `payment.py`, `seating.py`, `movement.py`, `recording.py` | | The subsystems, mixed into `DaySimulation`: queues and stations; dish choice, card balance and paying; seats, chairs and joined tables; traffic and stairs; telemetry and playback. |
 | `backend/app/runner.py` | ~390 | Runs n replications, aggregates KPIs (mean, sd, 95 % CI), heatmaps, food results, telemetry. |
 | `backend/app/main.py` | ~400 | REST API, file storage, serves the built frontend. |
 | `frontend/src/movement.ts` | ~290 | Walkable grid in the browser, A* path finding, smoothing, separation. |
+| `frontend/src/components/Dialog.tsx` | ~120 | In-app confirm and text-input dialogs (no browser pop-ups). |
 | `frontend/src/App.tsx`, `components/*` | ~3,400 | Editor, live view, results, menu editor, persona and staff editors. |
 
 ```
 backend/
   app/            the modules above
   app/data/       seed personas, staff, furniture presets, room templates, 4 sample layouts, 2 menu weeks
-  scripts/        build_samples.py regenerates presets, templates and sample layouts
+  scripts/        build_samples.py regenerates presets, templates and sample layouts;
+                  check_ts_parity.py compares the frontend's seating and routing with the backend's
   storage/        created at run time: saved layouts, personas, menus, runs (not in git)
-  tests/          test_core.py (34 tests)
+  tests/          test_core.py (47 tests)
 frontend/
   src/            App.tsx, api.ts, types.ts, util.ts, movement.ts, components/
 start.ps1 / start.sh   one-command setup, rebuild on change, run
@@ -192,7 +197,7 @@ The walkable grid has 0.2 m cells. Every cell gets one of four codes (sent to th
 
 | Code | Meaning | Cost to step into it |
 |---|---|---|
-| `0` | outside the room (beyond a wall) | never: no route ever enters it |
+| `0` | outside the room, or an interior wall | never: no route ever enters it |
 | `1` | free floor | 0, or +0.6 next to an obstacle so routes keep to the middle of aisles |
 | `2` | soft: a chair, a stool, a bench strip, or within 0.12 m of a wall | +2.5 (people squeeze past chairs, but prefer aisles) |
 | `3` | hard: inside a table, sofa, pod, divider, column, counter, station, tray cart, straight stair or lift (grown by the 0.12 m clearance) | +40 (only used to get up from or sit down at a table) |
@@ -205,17 +210,18 @@ A test (`test_no_furniture_is_walkable_floor`) samples 15 × 15 points inside ev
 
 Two implementations share the same rules (one for the engine's heatmap, one for the animation):
 
-- **Graph:** every cell inside the room, 8 neighbours. A diagonal step is only allowed if both side cells are inside the room, so no route cuts a wall corner. A step costs 1 (straight) or √2 (diagonal), times 1 + the cost of the cell it enters (table above).
-- **Interior walls** (`type: "wall"`, a line of points with a thickness `width_m`) are hard cells and take `acoustic_loss_db` (default 10 dB) off sound crossing them; gaps between walls are doorways. Doors with `role: "internal"` are only drawn (with their swing); nobody arrives or leaves there.
+- **Graph:** every cell inside the room, 8 neighbours. A diagonal step is only allowed if both cells beside it are walkable (free or soft), so no route cuts the corner of a wall or a piece of furniture. A step costs 1 (straight) or √2 (diagonal), times 1 + the mean cost of the two cells (table above). The cost is the same both ways.
+- **Interior walls** (`type: "wall"`, a line of points with a thickness `width_m`) block like the outer wall (code `0`) and take `acoustic_loss_db` (default 10 dB) off sound crossing them; gaps between walls are doorways, so a route into the store room goes through one of its doors. Doors with `role: "internal"` are only drawn (with their swing); nobody arrives or leaves there.
 - **Curtains** (`type: "curtain"`, an open or closed line of points) are soft cells: people can push through them but the router prefers to go around. In the acoustics model a source–listener line that crosses a curtain loses `acoustic_loss_db` (default 6 dB).
 - **Spiral stairs** standing on the floor (TU, outside the south-west door) are hard cells inside their radius; people step on and off at the landing.
 - **Groups on loose chairs:** single chairs (one seat, at most 0.6 m) within 1.3 m of each other count as neighbours, so a party sits on neighbouring chairs the same way it pushes touching tables together.
 - **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from the outside landing into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
-- **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall.
-- **Engine** (`NavRouter`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications. Routes keep only the cells where the direction changes.
-- **Browser** (`movement.ts`): A* with a binary heap over the same codes, then line-of-sight smoothing that only accepts shortcuts through free cells at least one cell away from obstacles. Paths are cached. Positions for people standing still (queues, waiting) use a breadth-first search *through the room*, so they also never jump across a wall.
-- A route is a straight line only if that line stays on free floor everywhere.
-- Tests: `test_walking_routes_stay_inside_the_walls` routes from every door and stair landing to every piece of furniture in the TU layouts and checks each segment stays inside the outline; `test_stairs_main_door_and_every_seat_are_connected` checks every seat, the stair landing and the main door are in one connected area of free or soft floor.
+- **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline and its door gaps can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall. (In the Live Music plan the audience chairs by the west end of the counter narrow the way to the stairs door, so routes squeeze past them there.)
+- **Smoothing (both implementations):** a route is a straight line when both ends are walkable and the line only crosses *clear* cells (free floor with free floor all round). Otherwise the grid path is string-pulled over its turning points: from each point the route goes to the farthest later turning point it can see over clear cells, or else follows the grid path to the next one. The ends are then joined straight to the route where that is clear.
+- **Engine** (`NavRouter` in `engine/navigation.py`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications, and smoothed paths cached per pair of cells.
+- **Browser** (`PathFinder` in `movement.ts`): A* with a binary heap over the same codes and costs, the same smoothing, paths cached per pair of cells. Positions for people standing still (queues, waiting) use a breadth-first search *through the room*, so they also never jump across a wall.
+- **Keeping them in step:** `python scripts/check_ts_parity.py` (needs Node and the frontend's `node_modules`) runs both on the shipped layouts. Seating styles and chair positions must match exactly (they do, for all 279 items). Routes agree on length to within a few per cent; they are not always identical because Dijkstra and A* can pick different paths among equally short ones.
+- Tests: `test_walking_routes_stay_inside_the_walls` routes from every door and stair landing to every piece of furniture in the TU layouts and checks each segment stays inside the outline; `test_routes_do_not_cut_through_walls_or_furniture` checks random routes never cross a wall and only rarely (≤ 2 %) a piece of furniture; `test_stairs_main_door_and_every_seat_are_connected` checks every seat, the stair landing and the main door are in one connected area of free or soft floor.
 
 ### 5.4 What is checked before a run (guardrails)
 
@@ -488,6 +494,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 - Between two minutes each person walks the routed path (§5.3) at their persona's walking speed. Start times within the minute are staggered deterministically, group members walk in single file, and a separation step keeps walkers ≥ 0.38 m apart.
 - Arrivals walk in from their stair landing, departures out to the exit landing; a party joining its group walks to the group's table.
 - The **traffic heatmap (last 15 min)** routes every move with the same path finder into a 0.5 m grid; the **noise heatmap** shows the recorded sound field.
+- **Work per frame is kept small:** routes, positions and colours are worked out once per simulated minute; each frame only moves the dots along their routes. The dots are drawn in their own layer (`LiveDotsSource` in `Floorplan.tsx`), so the rest of the plan is not redrawn every frame, and each minute's traffic grid is kept, so the 15-minute heatmap adds up stored grids instead of routing everyone again.
 - Replay speed goes from real time to 15 simulated minutes per second; you can jump to any minute.
 
 ---

@@ -14,8 +14,10 @@ import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
 import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
+import { useUnsavedWarning } from "./hooks";
 import type { FurniturePreset, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
 import { clone, download, greens, heat, KPI_DEFS, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
+import { DialogProvider, useDialog } from "./components/Dialog";
 
 type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
 const TAB_LABEL: Record<Tab, string> = { design: "Architect", live: "Live", results: "Results", compare: "Compare", menu: "Menu", personas: "Personas" };
@@ -58,6 +60,7 @@ function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string)
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
 function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: string }) {
+  const dialog = useDialog();
   const [tab, setTab] = useState<Tab>("design");
   const [layouts, setLayouts] = useState<LayoutSummary[]>([]);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -95,9 +98,11 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   const [toast, setToast] = useState<{ text: string; kind: "ok" | "error" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notify = (text: string, kind: "ok" | "error" = "ok") => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ text, kind });
-    setTimeout(() => setToast(null), kind === "error" ? 6000 : 2500);
+    toastTimer.current = setTimeout(() => setToast(null), kind === "error" ? 6000 : 2500);
   };
 
   const refreshLayouts = () => api.layouts().then(setLayouts);
@@ -121,6 +126,8 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     setHistory([]);
     setFuture([]);
     setSelection(null);
+    // Run settings that override a layout (how busy, ceiling panels, absorption) belong to that layout.
+    setParams((p) => ({ ...p, demand_scale: null, ceiling_baffles: null, absorption_gamma: null }));
   };
 
   useEffect(() => {
@@ -150,20 +157,21 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     return () => clearTimeout(h);
   }, [layout]);
 
+  // The latest layout, read by update/beginEdit so the state updaters stay pure
+  // (React StrictMode runs updaters twice in development).
+  const layoutRef = useRef<Layout | null>(null);
+  layoutRef.current = layout;
+  const pushHistory = () => {
+    const prev = layoutRef.current;
+    if (prev) setHistory((h) => (h[h.length - 1] === prev ? h : [...h.slice(-79), prev]));
+    setFuture([]);
+  };
   const update = useCallback((l: Layout) => {
-    setLayout((prev) => {
-      if (prev) setHistory((h) => [...h.slice(-79), prev]);
-      return l;
-    });
-    setFuture([]);
+    pushHistory();
+    layoutRef.current = l;
+    setLayout(l);
   }, []);
-  const beginEdit = useCallback(() => {
-    setLayout((prev) => {
-      if (prev) setHistory((h) => [...h.slice(-79), prev]);
-      return prev;
-    });
-    setFuture([]);
-  }, []);
+  const beginEdit = useCallback(() => pushHistory(), []);
   const undo = useCallback(() => {
     if (!history.length || !layout) return;
     setFuture((f) => [layout, ...f].slice(0, 80));
@@ -332,7 +340,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     if (!layout) return;
     let l = layout;
     if (asNew) {
-      const name = prompt("Name for the new layout:", `${layout.name ?? layout.layout_id} (copy)`);
+      const name = await dialog.prompt({ title: "Save as a new layout", label: "Name", value: `${layout.name ?? layout.layout_id} (copy)`, ok: "Save" });
       if (!name) return;
       l = { ...layout, name, layout_id: name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "layout" };
     }
@@ -349,12 +357,17 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   const runSim = async () => {
     if (!layout) return;
-    if (validation && validation.n_errors > 0 && !confirm(`${validation.n_errors} layout problem(s) such as overlapping furniture. Simulate anyway?`)) return;
+    if (validation && validation.n_errors > 0 && !(await dialog.confirm({
+      title: "Simulate with layout problems?",
+      body: `${validation.n_errors} problem${validation.n_errors === 1 ? "" : "s"}, such as overlapping furniture, may make the results less realistic.`,
+      ok: "Simulate anyway",
+    }))) return;
     setRunning(true);
+    const simulated = clone(layout);
     try {
-      const r = await api.simulate(layout, { ...params, menu_day: menuDay }, menu);
+      const r = await api.simulate(simulated, { ...params, menu_day: menuDay }, menu);
       setResult(r);
-      setResultLayout(clone(layout));
+      setResultLayout(simulated);
       setResultSel(null);
       setTab(r.playback ? "live" : "results");
       refreshRuns();
@@ -394,6 +407,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   };
 
   const dirty = layout ? JSON.stringify(layout) !== savedJson : false;
+  useUnsavedWarning(dirty);
   const periods: Period[] = result && result.params.end_minute > 390 ? ["morning", "lunch", "extended"] : ["morning", "lunch"];
   const PERIOD_LABEL: Record<Period, string> = { morning: "Morning 08:00–11:00", lunch: "Lunch 11:00–14:30", extended: "Extended 14:30–18:00" };
   const selectedItemMetrics = result && resultSel?.kind === "item" ? result.items[resultSel.id] : undefined;
@@ -478,7 +492,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
       ? [validation.n_errors && `${validation.n_errors} error${validation.n_errors > 1 ? "s" : ""}`, validation.n_warnings && `${validation.n_warnings} warning${validation.n_warnings > 1 ? "s" : ""}`].filter(Boolean).join(" · ")
       : "No issues"
     : "Checking…";
-  const menuItem = (label: string, icon: IconName, fn: () => void, danger = false) => (
+  const menuItem = (label: string, icon: IconName, fn: () => void | Promise<void>, danger = false) => (
     <button role="menuitem" className={danger ? "danger" : ""} onClick={() => { setMenuOpen(false); fn(); }}><Icon name={icon} />{label}</button>
   );
 
@@ -490,9 +504,10 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
           <span className="appbar-sep" />
           <span className="appbar-product">Mensa Co-Creation</span>
           <select className="layout-select" value={layouts.some((l) => l.layout_id === layout.layout_id) ? layout.layout_id : ""} aria-label="Open layout"
-            onChange={(e) => {
-              if (dirty && !confirm("Discard unsaved changes?")) return;
-              openLayout(e.target.value);
+            onChange={async (e) => {
+              const id = e.target.value;   // read before waiting: the select snaps back to the open layout
+              if (dirty && !(await dialog.confirm({ title: "Discard unsaved changes?", body: "Your changes to this layout have not been saved.", ok: "Discard", danger: true }))) return;
+              openLayout(id);
             }}>
             {!layouts.some((l) => l.layout_id === layout.layout_id) && <option value="">{layout.name ?? layout.layout_id} (unsaved)</option>}
             {layouts.map((l) => <option key={l.layout_id} value={l.layout_id}>{l.name}{l.source === "sample" ? " · sample" : ""}</option>)}
@@ -516,9 +531,10 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                 <div className="menu-scrim" onClick={() => setMenuOpen(false)} />
                 <div className="menu" role="menu">
                   {menuItem("Save as…", "copy", () => save(true))}
-                  {menuItem("New empty layout", "file", () => {
-                    if (dirty && !confirm("Discard unsaved changes?")) return;
+                  {menuItem("New empty layout", "file", async () => {
+                    if (dirty && !(await dialog.confirm({ title: "Discard unsaved changes?", body: "Your changes to this layout have not been saved.", ok: "Discard", danger: true }))) return;
                     const t = templates[0];
+                    if (!t) { notify("No room templates loaded from the backend", "error"); return; }
                     const l: Layout = { layout_id: `layout_${Date.now().toString(36)}`, name: "New layout", room: clone(t.room), items: [] };
                     setLayout(l); setSavedJson(""); setHistory([]); setFuture([]); setSelection(null); setTab("design");
                   })}
@@ -528,12 +544,19 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                   {isSaved && <div className="menu-sep" />}
                   {isSaved && menuItem(isSampleId(layout.layout_id) ? "Reset to original" : "Delete layout", "trash", async () => {
                     const sample = isSampleId(layout.layout_id);
-                    if (!confirm(sample ? `Throw away your changes to "${layout.name ?? layout.layout_id}" and go back to the original plan?`
-                      : `Delete saved layout "${layout.layout_id}"? This cannot be undone.`)) return;
-                    await api.deleteLayout(layout.layout_id);
-                    await refreshLayouts();
-                    if (sample) await openLayout(layout.layout_id);
-                    notify(sample ? "Back to the original plan" : "Deleted");
+                    if (!(await dialog.confirm(sample
+                      ? { title: "Go back to the original plan?", body: `Your changes to "${layout.name ?? layout.layout_id}" will be thrown away.`, ok: "Reset", danger: true }
+                      : { title: "Delete this layout?", body: `"${layout.name ?? layout.layout_id}" will be deleted. This cannot be undone.`, ok: "Delete", danger: true }))) return;
+                    try {
+                      await api.deleteLayout(layout.layout_id);
+                      const ls = await api.layouts();
+                      setLayouts(ls);
+                      if (sample) await openLayout(layout.layout_id);
+                      else if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls[0]).layout_id);
+                      notify(sample ? "Back to the original plan" : "Deleted");
+                    } catch (e: any) {
+                      notify(`Could not delete: ${e.message}`, "error");
+                    }
                   }, true)}
                 </div>
               </>
@@ -678,7 +701,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                   </label>
                   <label className="num"><span>Sound absorption γ</span>
                     <input type="number" step={0.1} min={0.5} max={4} value={params.absorption_gamma ?? layout.room.absorption_gamma}
-                      onChange={(e) => setParams({ ...params, absorption_gamma: parseFloat(e.target.value) })} />
+                      onChange={(e) => { const v = parseFloat(e.target.value); setParams({ ...params, absorption_gamma: Number.isFinite(v) && v > 0 ? v : null }); }} />
                   </label>
                 </div>
                 <label className="num"><span>Telemetry file</span>
@@ -823,8 +846,9 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
       {tab === "compare" && <main className="padded"><Scorecard runs={runs} refresh={refreshRuns} onOpen={openRun} /></main>}
 
-      {tab === "menu" && (
-        <main className="padded">
+      {/* Kept mounted so unsaved menu, persona and staff edits survive switching tabs */}
+      {(
+        <main className="padded" hidden={tab !== "menu"}>
           <MenuEditor menus={menus} menu={menu} day={menuDay} layout={layout} notify={notify}
             onSelect={setMenuId} onDay={setMenuDay}
             onSaved={async (m) => { await refreshMenus(); setMenuId(m.menu_id); setMenu(m); }}
@@ -832,8 +856,8 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
         </main>
       )}
 
-      {tab === "personas" && (
-        <main className="padded">
+      {(
+        <main className="padded" hidden={tab !== "personas"}>
           <PersonaEditor personas={personas}
             onSave={async (p) => { await api.savePersonas(p); setPersonas(await api.personas()); }}
             onReset={async () => setPersonas(await api.resetPersonas())} />
@@ -860,5 +884,9 @@ export default function App() {
     setOpenId(id);
     setAdvanced(adv);
   };
-  return advanced ? <AdvancedApp onSimple={() => choose(false)} openId={openId} /> : <SimpleMode onAdvanced={(id) => choose(true, id)} />;
+  return (
+    <DialogProvider>
+      {advanced ? <AdvancedApp onSimple={() => choose(false)} openId={openId} /> : <SimpleMode onAdvanced={(id) => choose(true, id)} />}
+    </DialogProvider>
+  );
 }

@@ -3,6 +3,8 @@ import { api } from "../api";
 import type { Dish, DishCategory, DishDiet, Layout, Menu, MenuSummary } from "../types";
 import { clone, download, foodSlots } from "../util";
 import { Icon } from "../icons";
+import { useUnsavedWarning } from "../hooks";
+import { useDialog } from "./Dialog";
 
 interface Props {
   menus: MenuSummary[];
@@ -26,12 +28,14 @@ function slugify(s: string) {
 }
 
 export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, onSaved, onDeleted, notify }: Props) {
+  const dialog = useDialog();
   const [draft, setDraft] = useState<Menu | null>(menu);
   const [busy, setBusy] = useState("");
   const [preview, setPreview] = useState<{ by_slot: Record<string, string[]>; counters: Record<string, string[]>; slots: Record<string, number> } | null>(null);
 
   useEffect(() => setDraft(menu ? clone(menu) : null), [menu]);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(menu), [draft, menu]);
+  useUnsavedWarning(dirty);
   const slots = useMemo(() => (layout ? foodSlots(layout) : []), [layout]);
   const d = draft?.days[Math.min(day, (draft?.days.length ?? 1) - 1)];
   const summary = menus.find((m) => m.menu_id === menu?.menu_id);
@@ -83,25 +87,28 @@ export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, 
         <p className="muted small">
           Real menus decide what each counter serves. Every visitor picks a dish that fits their diet and budget and that they like, then queues at the
           counter serving it. Friends often split up and meet again at a table. If nothing fits, they buy a snack, come along without food or leave
-          the Mensa. Pick the menu and the day for a run in <b>1 · Design layout</b>.
+          the Mensa. Pick the menu and the day for a run under <b>Simulation</b> in <b>Architect</b>.
         </p>
       </div>
       <div className="row wrap">
         <label className="num"><span>Menu</span>
-          <select value={menu?.menu_id ?? ""} onChange={(e) => onSelect(e.target.value || null)}>
+          <select value={menu?.menu_id ?? ""} onChange={async (e) => {
+            const id = e.target.value || null;
+            if (dirty && !(await dialog.confirm({ title: "Discard unsaved menu changes?", body: "Switching menus throws away your changes to this one.", ok: "Discard", danger: true }))) return;
+            onSelect(id);
+          }}>
             <option value="">No menu (fixed offering per counter)</option>
             {menus.map((m) => <option key={m.menu_id} value={m.menu_id}>{m.name}{m.source === "sample" ? " (built-in)" : ""}</option>)}
           </select>
         </label>
-        <button onClick={() => doImport("bht")} disabled={!!busy}>{busy === "bht" ? "Loading…" : "⤓ Load current BHT menu"}</button>
-        <button onClick={() => doImport("tu")} disabled={!!busy}>{busy === "tu" ? "Loading…" : "⤓ Load current TU menu"}</button>
+        <button onClick={() => doImport("bht")} disabled={!!busy}>{busy === "bht" ? "Loading…" : "Load current BHT menu"}</button>
+        <button onClick={() => doImport("tu")} disabled={!!busy}>{busy === "tu" ? "Loading…" : "Load current TU menu"}</button>
         {draft && <button className="primary" disabled={!dirty} onClick={save}>Save changes</button>}
         {draft && <button onClick={() => download(`${draft.menu_id}.json`, JSON.stringify(draft, null, 2))}>Download JSON</button>}
         {draft && summary?.source === "saved" && (
           <button className="danger" onClick={async () => {
-            if (!confirm(`Delete menu "${draft.name}"?`)) return;
-            await api.deleteMenu(draft.menu_id);
-            await onDeleted();
+            if (!(await dialog.confirm({ title: "Delete this menu?", body: `"${draft.name}" will be deleted. This cannot be undone.`, ok: "Delete", danger: true }))) return;
+            try { await api.deleteMenu(draft.menu_id); await onDeleted(); } catch (e: any) { notify(`Could not delete the menu: ${e.message}`, "error"); }
           }}>Delete</button>
         )}
       </div>
@@ -133,7 +140,7 @@ export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, 
           )}
           <p className="muted small">
             Counters are the food lines of <b>{layout?.name ?? "the layout"}</b>; lines with the same <i>counter</i> name serve the same dishes (set it
-            per food line in the Design tab). Dishes without a counter are placed automatically: the most popular ones on the pairs, the rest on the
+            per food line in <b>Architect</b>). Dishes without a counter are placed automatically: the most popular ones on the pairs, the rest on the
             single counters, soup where there is least demand. Click counter letters below to fix a dish to a counter.
           </p>
 
@@ -160,7 +167,7 @@ export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, 
                   <td><input type="number" step={0.05} min={0} className="price" value={x.popularity} onChange={(e) => setDish(i, { popularity: +e.target.value })} /></td>
                   <td className="tags">
                     {TAG_LIST.map((t) => (
-                      <button key={t} className={`chip ${x.tags.includes(t) ? "on" : ""}`}
+                      <button key={t} className={`tag-chip ${x.tags.includes(t) ? "on" : ""}`}
                         onClick={() => setDish(i, { tags: x.tags.includes(t) ? x.tags.filter((q) => q !== t) : [...x.tags, t] })}>{t}</button>
                     ))}
                   </td>
@@ -169,7 +176,7 @@ export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, 
                       const fixed = x.counters.includes(sl);
                       const auto = !x.counters.length && (preview?.counters[x.dish_id] ?? []).includes(sl);
                       return (
-                        <button key={sl} className={`chip ${fixed ? "on" : auto ? "auto" : ""}`} title={fixed ? "Fixed to this counter" : auto ? "Placed here automatically" : "Fix to this counter"}
+                        <button key={sl} className={`tag-chip ${fixed ? "on" : auto ? "auto" : ""}`} title={fixed ? "Fixed to this counter" : auto ? "Placed here automatically" : "Fix to this counter"}
                           onClick={() => setDish(i, { counters: fixed ? x.counters.filter((q) => q !== sl) : [...x.counters, sl] })}>{sl}</button>
                       );
                     })}

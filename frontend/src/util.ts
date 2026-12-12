@@ -47,9 +47,21 @@ export function minToClock(m: number): string {
   return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
+/** "HH:MM" to minutes after 08:00, the start of the simulated day. Earlier times clamp to 08:00. */
 export function clockToMin(s: string): number {
   const [h, m] = s.split(":").map(Number);
-  return h * 60 + (m || 0) - 8 * 60;
+  return Math.max(0, (h || 0) * 60 + (m || 0) - 8 * 60);
+}
+
+/** Text colour (white or ink) that reads best on a solid background colour. */
+export function inkOn(hex: string): string {
+  const h = hex.replace("#", "");
+  const lin = [0, 2, 4].map((i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const L = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0674 ? "#ffffff" : "#1d2430";
 }
 
 export function activeMode(item: Item, minute: number): Mode | undefined {
@@ -182,11 +194,11 @@ export const JOURNEY = [
   { key: "tray", label: "Take a tray", color: "#8d99ae" },
   { key: "food", label: "Food queue", color: "#e9a400" },
   { key: "extras", label: "Extras: salad, dessert, coffee, croissants", color: "#c38d2c" },
-  { key: "cashier", label: "Cashier", color: "#b5651d" },
-  { key: "cutlery", label: "Cutlery & napkins", color: "#7f8c8d" },
+  { key: "cashier", label: "Cashier", color: "#a85c18" },
+  { key: "cutlery", label: "Cutlery & napkins", color: "#8a9697" },
   { key: "seat", label: "Finding a seat", color: "#9b59b6" },
   { key: "eat", label: "Eating", color: "#2b2d42" },
-  { key: "study", label: "Studying / working", color: "#2e86de" },
+  { key: "study", label: "Studying / working", color: "#4a96e6" },
   { key: "talk", label: "Talking / calls", color: "#17a589" },
   { key: "return", label: "Returning tray", color: "#566573" },
   { key: "stairs", label: "Waiting at the stairs to go down", color: "#a0522d" },

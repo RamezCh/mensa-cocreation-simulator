@@ -7,6 +7,7 @@ import { AREA_TONES, FINISHES } from "../library";
 import { Icon } from "../icons";
 import type { Tool } from "./Floorplan";
 import ModesEditor from "./ModesEditor";
+import { useDialog } from "./Dialog";
 
 interface Props {
   layout: Layout;
@@ -425,13 +426,20 @@ function CurtainInspector({ layout, f, onChange, onSelect }: {
 function RoomInspector({ layout, templates, onChange, validation, onTool }: {
   layout: Layout; templates: RoomTemplate[]; onChange: (l: Layout) => void; validation: Validation | null; onTool?: (t: Tool) => void;
 }) {
+  const dialog = useDialog();
   const room = layout.room;
   const setRoom = (r: Partial<Room>) => onChange({ ...layout, room: { ...room, ...r } });
   const [vtext, setVtext] = useState(JSON.stringify(room.vertices_m));
   const [verr, setVerr] = useState("");
-  const [w, setW] = useState(30);
-  const [d, setD] = useState(10);
+  // Start the rectangle fields at the size of the room that is open now
+  const xs = room.vertices_m.map((v) => v[0]), ys = room.vertices_m.map((v) => v[1]);
+  const [w, setW] = useState(() => (xs.length ? Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10 : 30));
+  const [d, setD] = useState(() => (ys.length ? Math.round((Math.max(...ys) - Math.min(...ys)) * 10) / 10 : 10));
   useEffect(() => setVtext(JSON.stringify(room.vertices_m)), [room.vertices_m]);
+  useEffect(() => {
+    if (xs.length) setW(Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10);
+    if (ys.length) setD(Math.round((Math.max(...ys) - Math.min(...ys)) * 10) / 10);
+  }, [room.vertices_m]);
   const o = roomOutline(room);
   const maxR = o.kind === "polygon" ? Math.max(0, ...o.points.map((_, i) => maxCornerRadius(o.points, i))) : 0;
   const uni = o.kind === "polygon" ? Math.max(0, ...(o.radii ?? [0])) : 0;
@@ -457,8 +465,8 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
         <div className="row-end">
           <Num label="Width (m)" value={w} step={0.5} min={3} onChange={setW} />
           <Num label="Depth (m)" value={d} step={0.5} min={3} onChange={setD} />
-          <button className="btn" onClick={() => {
-            if (!confirm("Replace the walls with a plain rectangle?")) return;
+          <button className="btn" onClick={async () => {
+            if (!(await dialog.confirm({ title: "Replace the walls?", body: `The room becomes a plain ${w} × ${d} m rectangle. Furniture and fixed features stay where they are.`, ok: "Replace" }))) return;
             setRoom(withRoomOutline(room, { kind: "polygon", points: [[0, 0], [w, 0], [w, d], [0, d]], radii: [] }));
           }}>Set</button>
         </div>
@@ -478,8 +486,8 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
         <summary>Room templates and exact corners</summary>
         <div className="col">
           {templates.map((t) => (
-            <button key={t.template_id} className="btn" onClick={() => {
-              if (layout.items.length && !confirm("Replace room geometry and fixed features? Furniture is kept.")) return;
+            <button key={t.template_id} className="btn" onClick={async () => {
+              if (layout.items.length && !(await dialog.confirm({ title: `Use the ${t.label} room?`, body: "The walls, doors, counters and other fixed features are replaced. Furniture is kept.", ok: "Replace" }))) return;
               onChange({ ...layout, room: clone(t.room) });
             }}>{t.label}</button>
           ))}

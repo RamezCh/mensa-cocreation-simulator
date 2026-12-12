@@ -34,7 +34,9 @@ for d in (SAVED_DIR, RUNS_DIR, PERSONA_SETS_DIR, MENUS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="TU Berlin Mensa Co-Creation Simulator", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Only pages served from this computer may call the API: the app itself (Vite on any port) or the built frontend.
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
+                   allow_methods=["*"], allow_headers=["*"])
 
 _SAFE = re.compile(r"^[A-Za-z0-9_\-]{1,80}$")
 

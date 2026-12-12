@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { StaffProfile } from "../types";
 import { clone } from "../util";
 import { Icon } from "../icons";
+import { useUnsavedWarning } from "../hooks";
+import { useDialog } from "./Dialog";
 
 interface Props {
   staff: StaffProfile[];
@@ -10,10 +12,12 @@ interface Props {
 }
 
 export default function StaffEditor({ staff, onSave, onReset }: Props) {
+  const dialog = useDialog();
   const [draft, setDraft] = useState<StaffProfile[]>(clone(staff));
   const [msg, setMsg] = useState("");
   useEffect(() => setDraft(clone(staff)), [staff]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(staff);
+  useUnsavedWarning(dirty);
   const total = draft.reduce((s, x) => s + (x.weight || 0), 0) || 1;
   const set = (i: number, patch: Partial<StaffProfile>) => setDraft(draft.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
@@ -23,7 +27,9 @@ export default function StaffEditor({ staff, onSave, onReset }: Props) {
         <h3>Cashier staff {dirty && <span className="badge warn">unsaved changes</span>}</h3>
         <div className="row">
           {msg && <span className="ok small">{msg}</span>}
-          <button onClick={async () => { if (confirm("Reset cashier profiles to the defaults?")) { await onReset(); setMsg("Reset"); } }}>Reset to defaults</button>
+          <button onClick={async () => {
+            if (await dialog.confirm({ title: "Reset cashier staff?", body: "The cashier profiles go back to the built-in defaults.", ok: "Reset", danger: true })) { await onReset(); setMsg("Reset"); }
+          }}>Reset to defaults</button>
           <button className="primary" disabled={!dirty} onClick={async () => {
             try { await onSave(draft); setMsg("Saved"); } catch (e: any) { setMsg(e.message); }
           }}>Save staff</button>

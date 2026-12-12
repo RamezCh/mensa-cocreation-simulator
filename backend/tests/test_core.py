@@ -195,7 +195,8 @@ def test_tu_follows_the_architects_empty_plan():
     st = f["ST1"]
     assert cell(st.x, st.y) == 3 and cell(st.landing_x, st.landing_y) == 1
     # walls block, door gaps let people through: store room reachable through both doors, not through a wall
-    assert cell(10.5, 9.0) == 3 and cell(f["D5"].x, f["D5"].y) != 3 and cell(f["D4"].x, f["D4"].y) != 3
+    assert cell(10.5, 9.0) == 0, "a wall blocks like the outer wall"
+    assert cell(f["D5"].x, f["D5"].y) in (1, 2) and cell(f["D4"].x, f["D4"].y) in (1, 2), "door gaps are walkable"
     from app.engine import NavRouter
     r = NavRouter(g)
     path = r.route((8.0, 10.5), (11.5, 9.8))
@@ -677,3 +678,79 @@ def test_groups_sit_on_neighbouring_chairs():
     prep = prepare(lay, 1.5, 390)
     r = run_seed(prep, PERSONAS, 3, demand_scale=lay.demand_scale)
     assert r["join_groups"] > 0
+
+
+def _broke_studier():
+    p = next(p for p in PERSONAS if p.persona_id == "P_BACHELOR_LUNCH")
+    return type(p)(**{**p.model_dump(), **{
+        "persona_id": "P_TEST_BROKE", "daily_group_count_mean": 40, "group_size_probs": {"1": 1.0},
+        "arrival_windows": [{"start_min": 200, "end_min": 260, "weight": 1.0}],
+        "activity_sequence": [
+            {"task": "solo_study", "dwell_mean_min": 15, "dwell_std_min": 2, "purchase": "none"},
+            {"task": "eat", "dwell_mean_min": 20, "dwell_std_min": 2, "purchase": "meal"},
+        ],
+        "own_food_prob": 0.0, "balance_mean_eur": 0.0, "has_cash_prob": 0.0, "stress_patience_min": 999,
+    }})
+
+
+def test_seated_people_who_cannot_pay_for_the_next_step_leave():
+    lay = load("bht_mensa")
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, [_broke_studier()], 3, record_telemetry=True)
+    tel = r["telemetry"]
+    studied = {g for g, s in zip(tel["group_id"], tel["state"]) if s == "WORKING"}
+    ate = {g for g, s in zip(tel["group_id"], tel["state"]) if s == "EATING"}
+    assert len(studied) >= 10
+    assert r["p_nocash"].sum() >= 10
+    # nobody who failed to pay sits on and eats a meal they never bought
+    assert not ate
+
+
+def test_nobody_is_counted_twice_in_the_same_minute():
+    from collections import Counter
+    for lid in ("bht_mensa", "tu_mensa"):
+        lay = load(lid)
+        prep = prepare(lay, 1.5, 390)
+        r = run_seed(prep, PERSONAS, 2, record_telemetry=True, demand_scale=lay.demand_scale)
+        tel = r["telemetry"]
+        rows = Counter(zip(tel["minute"], tel["group_id"]))
+        assert max(rows.values()) == 1, (lid, [k for k, c in rows.items() if c > 1][:5])
+        # the people counted each minute never exceed the people who have arrived so far
+        arrived = r["p_arrived"].sum()
+        assert r["state_people"].sum(axis=0).max() <= arrived
+
+
+def test_routes_do_not_cut_through_walls_or_furniture():
+    """Walls and the outside are never crossed. Furniture is only very expensive (people must be able to reach
+    a seat that other furniture boxes in), so a route crosses it only now and then, where going round costs more."""
+    from scipy import ndimage
+    from app.engine import NavRouter, nav_codes, nav_grid
+    # (Live Music is left out of the furniture count: its audience chairs by the counter end narrow
+    # the way to the stairs door, so people squeeze past them there.)
+    for lid in ("tu_mensa", "tu_quiet_active", "bht_mensa"):
+        g = nav_grid(load(lid))
+        code = nav_codes(g)
+        r = NavRouter(g)
+        lab, _ = ndimage.label(code == 1, structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])
+        free = np.argwhere(code == 1)
+        rng = np.random.default_rng(3)
+        centre = lambda c: (g["x0"] + (c[1] + 0.5) * g["cell"], g["y0"] + (c[0] + 0.5) * g["cell"])
+        checked = through_furniture = 0
+        for _ in range(150):
+            a, b = free[rng.integers(len(free))], free[rng.integers(len(free))]
+            if lab[tuple(a)] != lab[tuple(b)]:
+                continue
+            pts = r.route(centre(a), centre(b))
+            kinds = set()
+            for p, q in zip(pts, pts[1:]):
+                for f in np.linspace(0, 1, 50):
+                    x, y = p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
+                    kinds.add(int(code[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]))
+            assert 0 not in kinds, (lid, "route crosses a wall or leaves the room", pts)
+            through_furniture += 3 in kinds
+            checked += 1
+        assert checked > 100
+        assert through_furniture <= 0.02 * checked, (lid, through_furniture, checked)
+    g = nav_grid(load("tu_live_music"))
+    lab, _ = ndimage.label(nav_codes(g) > 0, structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])
+    assert lab.max() == 1, "walls leave every part of the room reachable"

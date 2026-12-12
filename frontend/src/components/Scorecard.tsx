@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { RunSummary } from "../types";
 import { KPI_DEFS } from "../util";
+import { useDialog } from "./Dialog";
 
 interface Props {
   runs: RunSummary[];
@@ -14,6 +15,8 @@ function fmt(v: number | null | undefined, d: number) {
 }
 
 export default function Scorecard({ runs, refresh, onOpen }: Props) {
+  const dialog = useDialog();
+  const [error, setError] = useState<string | null>(null);
   const latestPerLayout = useMemo(() => {
     const seen = new Set<string>();
     const ids: string[] = [];
@@ -31,6 +34,7 @@ export default function Scorecard({ runs, refresh, onOpen }: Props) {
 
   return (
     <div className="scorecard">
+      {error && <div className="issue error" role="alert">{error}</div>}
       <div className="row between">
         <h3>Layout comparison scorecard</h3>
         <span className="muted small">mean ± 95% CI across Monte Carlo seeds · best value per row highlighted</span>
@@ -127,8 +131,8 @@ export default function Scorecard({ runs, refresh, onOpen }: Props) {
                   <button className="small-btn" onClick={() => onOpen(r.run_id)}>Open</button>
                   {r.telemetry_file && <a className="small-btn" href={api.telemetryUrl(r.run_id)}>Telemetry</a>}
                   <button className="small-btn danger" onClick={async () => {
-                    if (!confirm("Delete this run permanently?")) return;
-                    await api.deleteRun(r.run_id);
+                    if (!(await dialog.confirm({ title: "Delete this run?", body: "Its results, playback and telemetry are deleted. This cannot be undone.", ok: "Delete", danger: true }))) return;
+                    try { await api.deleteRun(r.run_id); } catch (e: any) { setError(`Could not delete the run: ${e.message}`); }
                     refresh();
                   }}>Delete</button>
                 </td>

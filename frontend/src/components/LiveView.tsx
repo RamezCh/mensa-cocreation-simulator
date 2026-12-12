@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
-import { chairSpots, clockToMin, seatingStyle, sitOnSpots, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
-import Floorplan from "./Floorplan";
+import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
+import Floorplan, { LiveDotsSource } from "./Floorplan";
 import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
 import { Icon } from "../icons";
 
@@ -33,7 +33,8 @@ const JUMPS = [
 
 function seatBits(mask: number): number[] {
   const out: number[] = [];
-  for (let k = 0; k < 31; k++) if ((mask >>> k) & 1) out.push(k);
+  // Plain arithmetic, not bit operators: those cut numbers to 32 bits, and items can have more seats.
+  for (let k = 0; k < 53 && mask >= 2 ** k; k++) if (Math.floor(mask / 2 ** k) % 2 === 1) out.push(k);
   return out;
 }
 
@@ -161,19 +162,26 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
     return out;
   }, [pb, mNow, layout]);
   const room = layout.room.vertices_m;
-  const trafficLayer = useMemo<HeatLayer | null>(() => {
-    if (!pb || (heatMode !== "traffic" && heatMode !== "both") || !frames.length) return null;
+  // Traffic heat map: each minute's walking is routed once and kept, and the window adds up the kept grids.
+  const trafficGrid = useMemo(() => {
     const xs = room.map((v) => v[0]), ys = room.map((v) => v[1]);
     const cell = 0.5, x0 = Math.min(...xs), y0 = Math.min(...ys);
     const nx = Math.ceil((Math.max(...xs) - x0) / cell), ny = Math.ceil((Math.max(...ys) - y0) / cell);
-    const acc = Array.from({ length: ny }, () => new Array<number>(nx).fill(0));
+    return { cell, x0, y0, nx, ny, byMinute: new Map<number, Float32Array>() };
+  }, [pb, frames, layout, finder]);
+  const minuteTraffic = (m: number): Float32Array => {
+    const G = trafficGrid;
+    const hit = G.byMinute.get(m);
+    if (hit) return hit;
+    const { cell, x0, y0, nx, ny } = G;
+    const acc = new Float32Array(nx * ny);
     const seg = (a: Pt, b: Pt, n: number) => {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (L < 1e-6) return;
       const k = Math.ceil(L / (cell * 0.5)), w = (n * L) / (k + 1);
       for (let s = 0; s <= k; s++) {
         const i = Math.floor((a[0] + ((b[0] - a[0]) * s) / k - x0) / cell), j = Math.floor((a[1] + ((b[1] - a[1]) * s) / k - y0) / cell);
-        if (i >= 0 && i < nx && j >= 0 && j < ny) acc[j][i] += w;
+        if (i >= 0 && i < nx && j >= 0 && j < ny) acc[j * nx + i] += w;
       }
     };
     const add = (a: Pt, b: Pt, n: number) => {
@@ -182,7 +190,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
       for (let q = 1; q < p.length; q++) seg(p[q - 1], p[q], n);
     };
     const center = (e: Entry): [number, number] => (e.item >= 0 && layout.items[e.item] ? [layout.items[e.item].x_m, layout.items[e.item].y_m] : [e.x, e.y]);
-    for (let m = Math.max(1, mNow - TRAFFIC_WINDOW_MIN + 1); m <= mNow; m++) {
+    if (pb && m >= 1 && frames[m]) {
       const A = frames[m - 1], B = frames[m];
       for (const [gi, e] of B) {
         const [, size, ent] = pb.groups[gi];
@@ -196,13 +204,27 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
         add(center(e), toward, pb.groups[gi][1]);
       }
     }
-    const top = Math.max(4, ...acc.flat()) * 0.6;
+    if (G.byMinute.size > 4 * TRAFFIC_WINDOW_MIN) G.byMinute.delete(G.byMinute.keys().next().value as number);
+    G.byMinute.set(m, acc);
+    return acc;
+  };
+  const trafficLayer = useMemo<HeatLayer | null>(() => {
+    if (!pb || (heatMode !== "traffic" && heatMode !== "both") || !frames.length) return null;
+    const { cell, x0, y0, nx, ny } = trafficGrid;
+    const sum = new Float32Array(nx * ny);
+    for (let m = Math.max(1, mNow - TRAFFIC_WINDOW_MIN + 1); m <= mNow; m++) {
+      const g = minuteTraffic(m);
+      for (let c = 0; c < sum.length; c++) sum[c] += g[c];
+    }
+    let peak = 4;
+    for (let c = 0; c < sum.length; c++) if (sum[c] > peak) peak = sum[c];
+    const top = peak * 0.6;
     const both = heatMode === "both";
-    const values = acc.map((row) => row.map((v) => (v > (both ? 0.15 : 0.1) * top ? v : null)));
+    const cut = (both ? 0.15 : 0.1) * top;
+    const values = Array.from({ length: ny }, (_, j) => Array.from(sum.subarray(j * nx, (j + 1) * nx), (v) => (v > cut ? v : null)));
     const tr = (v: number) => Math.sqrt(Math.min(1, v / top));
     return { x0, y0, cell, nx, ny, values, opacity: 0.7, color: (v: number) => (both ? trafficOverlayRgba(tr(v)) : trafficRgb(tr(v))) };
-
-  }, [pb, frames, mNow, heatMode, layout, finder]);
+  }, [trafficGrid, mNow, heatMode]);
   const noiseLayer = useMemo<HeatLayer | null>(() => {
     const ng = pb?.noise_grid;
     if (!ng || (heatMode !== "noise" && heatMode !== "both") || !ng.frames.length) return null;
@@ -215,131 +237,151 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
   const minuteNow = T ? Math.min(T - 1, Math.floor(t)) : 0;
   useEffect(() => { onMinute?.(minuteNow); }, [minuteNow]);
 
-  if (!pb || !T)
+  // Everything that only changes when the simulated minute changes: where each person stands at the
+  // start and end of the minute, the route between, and the colour. Computed once per minute, not per frame.
+  const m0 = T ? Math.min(T - 1, Math.floor(t)) : 0;
+  const m1 = T ? Math.min(T - 1, m0 + 1) : 0;
+  const minuteState = useMemo(() => {
+    if (!pb || !T) return null;
+    const A = frames[m0];
+    const B = frames[m1];
+    const items = layout.items;
+    const states = pb.states;
+    const targetsAt = (m: number): Map<string, Target> => {
+      const hit = targetCache.current.get(m);
+      if (hit) return hit;
+      const out = new Map<string, Target>();
+      const F = frames[m];
+      const taken = new Set<number>();
+      const standing: { key: string; gi: number; k: number; p: Pt }[] = [];
+      let ex: number[] | null = null;
+      for (const [gi, e] of F) {
+        const size = pb.groups[gi][1];
+        if (e.item >= 0 && items[e.item]) {
+          if (!ex) {
+            ex = new Array<number>(items.length).fill(0);
+            for (const [mm, it, d] of pb.chair_moves ?? []) { if (mm > m) break; if (it < ex.length) ex[it] += d; }
+          }
+          const bits = seatBits(e.extra);
+          const it = items[e.item];
+          const cluster = joinedAt(gi, m);
+          const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
+          const spots = cluster
+            ? cluster.flatMap((i) => (items[i] ? chairSpots(items[i], Math.max(1, seatsNow(items[i], m, ex?.[i] ?? 0))) : []))
+            : seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
+          const here = bits.length ? bits.length : size;
+          for (let k = 0; k < here; k++) {
+            const b = bits[k] ?? k;
+            out.set(`${gi}_${k}`, { p: spots[b % spots.length], gi, k });
+          }
+          continue;
+        }
+        const sv = e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
+        const q = sv?.qdir ?? [1, 0];
+        if (sv?.front && sv.turn && sv.row) {
+          const [fx, fy] = sv.front, t = sv.turn, bend = 0.6 * (sv.row - 1);
+          const cx = fx + q[0] * bend, cy = fy + q[1] * bend;
+          const along = (e.x - fx) * q[0] + (e.y - fy) * q[1];
+          const s0 = along <= bend + 0.1 ? along : bend + (e.x - cx) * t[0] + (e.y - cy) * t[1];
+          for (let k = 0; k < size; k++) {
+            const s1 = Math.max(0, s0 + 0.6 * (k - (size - 1) / 2));
+            const a1 = Math.min(s1, bend), b1 = Math.max(0, s1 - bend);
+            standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1] });
+          }
+          continue;
+        }
+        for (let k = 0; k < size; k++) {
+          const off = 0.6 * (k - (size - 1) / 2);
+          standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off] });
+        }
+      }
+      for (const s of standing) {
+        let p = s.p;
+        if (nav) {
+          const c = nearestFree(nav, cellOf(nav, p[0], p[1]), taken);
+          p = cellCenter(nav, c);
+          taken.add(c);
+          taken.add(c + 1); taken.add(c - 1); taken.add(c + nav.nx); taken.add(c - nav.nx);
+        }
+        out.set(s.key, { p, gi: s.gi, k: s.k });
+      }
+      if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
+      targetCache.current.set(m, out);
+      return out;
+    };
+    const counts: Record<string, number> = {};
+    const colorOf = new Map<number, string>();
+    for (const gi of new Set<number>([...A.keys(), ...B.keys()])) {
+      const pidx = pb.groups[gi][0], size = pb.groups[gi][1];
+      const cur = A.get(gi) ?? B.get(gi)!;
+      const server = cur.item < 0 && cur.extra > 0 ? pb.servers[cur.extra - 1] : undefined;
+      const step = journeyStep(states[cur.state], server);
+      if (A.has(gi)) counts[step] = (counts[step] ?? 0) + size;
+      colorOf.set(gi, colorBy === "persona" ? personaColor[pidx] : JOURNEY_COLOR[step]);
+    }
+
+    const TA = targetsAt(m0);
+    const TB = targetsAt(m1);
+    const tbByGroup = new Map<number, Target[]>();
+    for (const x of TB.values()) {
+      const l = tbByGroup.get(x.gi);
+      if (l) l.push(x); else tbByGroup.set(x.gi, [x]);
+    }
+    const movers: Mover[] = [];
+    for (const key of new Set<string>([...TA.keys(), ...TB.keys()])) {
+      const a = TA.get(key), b = TB.get(key);
+      const gi = (a ?? b)!.gi, k = (a ?? b)!.k;
+      const g = pb.groups[gi];
+      let start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
+      let end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
+      if (!a) {
+        const joining = (kids.get(gi) ?? []).filter((c) => A.has(c) && !B.has(c));
+        if (joining.length) {
+          const c = joining[k % joining.length];
+          const ta = TA.get(`${c}_${k % pb.groups[c][1]}`) ?? TA.get(`${c}_0`);
+          if (ta) start = ta.p;
+        }
+      }
+      const par = g[5] ?? -1;
+      if (!b && par >= 0 && B.has(par)) {
+        const pk = tbByGroup.get(par);
+        if (pk?.length) end = pk[k % pk.length].p;
+      }
+      const v = (g[4] ?? 130) / 100;
+      const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
+      const path = moved && finder ? finder.path(start, end) : [start, end];
+      const L = moved ? pathLength(path) : 0;
+      const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
+      const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
+      movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
+    }
+    return { counts, movers };
+  }, [pb, T, frames, m0, m1, layout, nav, finder, colorBy, personaColor, kids, joinsByGroup]);
+
+  // Per frame: only move the dots along their routes.
+  const dotSource = useMemo(() => new LiveDotsSource(), []);
+  const tau = (t - m0) * 60;
+  const dots = useMemo(() => {
+    if (!minuteState) return [];
+    const placed: { k: string; x: number; y: number; c: string; moving: boolean }[] = [];
+    for (const mv of minuteState.movers) {
+      const d = Math.min(mv.L, Math.max(0, (tau - mv.delay) * mv.v));
+      if (mv.enter && tau < mv.delay) continue;
+      if (mv.leave && d >= mv.L - 1e-6 && mv.L > 0) continue;
+      const [x, y] = mv.L > 0 ? pointAlong(mv.path, d) : mv.path[0];
+      placed.push({ k: mv.key, x, y, c: mv.color, moving: mv.L > 0 && d > 0 && d < mv.L });
+    }
+    if (nav) separate(placed, nav);
+    return placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
+  }, [minuteState, tau, nav]);
+  useLayoutEffect(() => { dotSource.set(dots); }, [dots, dotSource]);
+  const heatLayers = useMemo(() => [noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l), [noiseLayer, trafficLayer]);
+  const noSelect = useCallback(() => {}, []);
+
+  if (!pb || !T || !minuteState)
     return <div className="empty">This run has no live recording. Run the simulation again (live recording is on by default).</div>;
 
-  const m0 = Math.min(T - 1, Math.floor(t));
-  const m1 = Math.min(T - 1, m0 + 1);
-  const A = frames[m0];
-  const B = frames[m1];
-  const items = layout.items;
-  const states = pb.states;
-
-  const targetsAt = (m: number): Map<string, Target> => {
-    const hit = targetCache.current.get(m);
-    if (hit) return hit;
-    const out = new Map<string, Target>();
-    const F = frames[m];
-    const taken = new Set<number>();
-    const standing: { key: string; gi: number; k: number; p: Pt }[] = [];
-    let ex: number[] | null = null;
-    for (const [gi, e] of F) {
-      const size = pb.groups[gi][1];
-      if (e.item >= 0 && items[e.item]) {
-        if (!ex) {
-          ex = new Array<number>(items.length).fill(0);
-          for (const [mm, it, d] of pb.chair_moves ?? []) { if (mm > m) break; if (it < ex.length) ex[it] += d; }
-        }
-        const bits = seatBits(e.extra);
-        const it = items[e.item];
-        const cluster = joinedAt(gi, m);
-        const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
-        const spots = cluster
-          ? cluster.flatMap((i) => (items[i] ? chairSpots(items[i], Math.max(1, seatsNow(items[i], m, ex?.[i] ?? 0))) : []))
-          : seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
-        const here = bits.length ? bits.length : size;
-        for (let k = 0; k < here; k++) {
-          const b = bits[k] ?? k;
-          out.set(`${gi}_${k}`, { p: spots[b % spots.length], gi, k });
-        }
-        continue;
-      }
-      const sv = e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
-      const q = sv?.qdir ?? [1, 0];
-      if (sv?.front && sv.turn && sv.row) {
-        const [fx, fy] = sv.front, t = sv.turn, bend = 0.6 * (sv.row - 1);
-        const cx = fx + q[0] * bend, cy = fy + q[1] * bend;
-        const along = (e.x - fx) * q[0] + (e.y - fy) * q[1];
-        const s0 = along <= bend + 0.1 ? along : bend + (e.x - cx) * t[0] + (e.y - cy) * t[1];
-        for (let k = 0; k < size; k++) {
-          const s1 = Math.max(0, s0 + 0.6 * (k - (size - 1) / 2));
-          const a1 = Math.min(s1, bend), b1 = Math.max(0, s1 - bend);
-          standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1] });
-        }
-        continue;
-      }
-      for (let k = 0; k < size; k++) {
-        const off = 0.6 * (k - (size - 1) / 2);
-        standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off] });
-      }
-    }
-    for (const s of standing) {
-      let p = s.p;
-      if (nav) {
-        const c = nearestFree(nav, cellOf(nav, p[0], p[1]), taken);
-        p = cellCenter(nav, c);
-        taken.add(c);
-        taken.add(c + 1); taken.add(c - 1); taken.add(c + nav.nx); taken.add(c - nav.nx);
-      }
-      out.set(s.key, { p, gi: s.gi, k: s.k });
-    }
-    if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
-    targetCache.current.set(m, out);
-    return out;
-  };
-
-  const counts: Record<string, number> = {};
-  const colorOf = new Map<number, string>();
-  for (const gi of new Set<number>([...A.keys(), ...B.keys()])) {
-    const pidx = pb.groups[gi][0], size = pb.groups[gi][1];
-    const cur = A.get(gi) ?? B.get(gi)!;
-    const server = cur.item < 0 && cur.extra > 0 ? pb.servers[cur.extra - 1] : undefined;
-    const step = journeyStep(states[cur.state], server);
-    if (A.has(gi)) counts[step] = (counts[step] ?? 0) + size;
-    colorOf.set(gi, colorBy === "persona" ? personaColor[pidx] : JOURNEY_COLOR[step]);
-  }
-
-  const TA = targetsAt(m0);
-  const TB = targetsAt(m1);
-  const movers: Mover[] = [];
-  for (const key of new Set<string>([...TA.keys(), ...TB.keys()])) {
-    const a = TA.get(key), b = TB.get(key);
-    const gi = (a ?? b)!.gi, k = (a ?? b)!.k;
-    const g = pb.groups[gi];
-    let start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
-    let end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
-    if (!a) {
-      const joining = (kids.get(gi) ?? []).filter((c) => A.has(c) && !B.has(c));
-      if (joining.length) {
-        const c = joining[k % joining.length];
-        const ta = TA.get(`${c}_${k % pb.groups[c][1]}`) ?? TA.get(`${c}_0`);
-        if (ta) start = ta.p;
-      }
-    }
-    const par = g[5] ?? -1;
-    if (!b && par >= 0 && B.has(par)) {
-      const pk = [...TB.values()].filter((x) => x.gi === par);
-      if (pk.length) end = pk[k % pk.length].p;
-    }
-    const v = (g[4] ?? 130) / 100;
-    const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
-    const path = moved && finder ? finder.path(start, end) : [start, end];
-    const L = moved ? pathLength(path) : 0;
-    const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
-    const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
-    movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
-  }
-  const tau = (t - m0) * 60;
-  const placed: { k: string; x: number; y: number; c: string; moving: boolean }[] = [];
-  for (const mv of movers) {
-    const d = Math.min(mv.L, Math.max(0, (tau - mv.delay) * mv.v));
-    if (mv.enter && tau < mv.delay) continue;
-    if (mv.leave && d >= mv.L - 1e-6 && mv.L > 0) continue;
-    const [x, y] = mv.L > 0 ? pointAlong(mv.path, d) : mv.path[0];
-    placed.push({ k: mv.key, x, y, c: mv.color, moving: mv.L > 0 && d > 0 && d < mv.L });
-  }
-  if (nav) separate(placed, nav);
-  const dots = placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
+  const { counts } = minuteState;
   const inside = Object.values(counts).reduce((s, v) => s + v, 0);
   const stairWait = pb.stair_wait?.[m0]?.length
     ? pb.stair_wait[m0].reduce<[number, number]>((a, w) => [a[0] + w[0], a[1] + w[1]], [0, 0]) : null;
@@ -393,9 +435,9 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
           </div>
         </div>}
         <div className="plan-wrap">
-          <Floorplan layout={liveLayout} selection={null} onSelect={() => {}} editable={false} overlay="none" period="lunch"
-            validation={null} result={null} minute={m0} liveDots={dots} liveDb={showNoise ? dbNow : null}
-            heatLayers={[noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l)} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
+          <Floorplan layout={liveLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
+            validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
+            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
@@ -463,7 +505,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
         <ol className="journey">
           {JOURNEY.map((j, i) => (
             <li key={j.key}>
-              <span className="jnum" style={{ background: j.color }}>{i + 1}</span>
+              <span className="jnum" style={{ background: j.color, color: inkOn(j.color) }}>{i + 1}</span>
               <span className="jlabel">{j.label}</span>
               <span className="jbar"><i style={{ width: `${Math.min(100, (100 * (counts[j.key] ?? 0)) / Math.max(20, inside))}%`, background: j.color }} /></span>
               <b className="jcount">{counts[j.key] ?? 0}</b>

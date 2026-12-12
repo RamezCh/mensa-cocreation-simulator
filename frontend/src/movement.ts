@@ -86,7 +86,8 @@ const N8: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1
 function stepOk(g: NavGrid, ci: number, cj: number, di: number, dj: number): boolean {
   const i = ci + di, j = cj + dj;
   if (i < 0 || j < 0 || i >= g.nx || j >= g.ny || !g.inside[j * g.nx + i]) return false;
-  if (di && dj && (!g.inside[cj * g.nx + i] || !g.inside[j * g.nx + ci])) return false;
+  // no corner cutting: a diagonal step needs both cells beside it to be walkable (as in NavRouter)
+  if (di && dj && (!g.walk[cj * g.nx + i] || !g.walk[j * g.nx + ci])) return false;
   return true;
 }
 
@@ -191,7 +192,8 @@ function astar(g: NavGrid, s: number, t: number): number[] | null {
       if (!stepOk(g, ci, cj, di, dj)) continue;
       const n = (cj + dj) * g.nx + ci + di;
       if (closed[n]) continue;
-      const ng = gs[c] + (di && dj ? SQ2 : 1) * (1 + cellCost(g, n));
+      // Same step cost as NavRouter in backend/app/engine/navigation.py: length x (1 + mean of the two cells' costs)
+      const ng = gs[c] + (di && dj ? SQ2 : 1) * (1 + 0.5 * (cellCost(g, c) + cellCost(g, n)));
       if (ng < gs[n]) {
         gs[n] = ng;
         from[n] = c;
@@ -208,6 +210,8 @@ function astar(g: NavGrid, s: number, t: number): number[] | null {
   return path.reverse();
 }
 
+/** Walking routes for the live view. Kept in step with NavRouter (backend/app/engine/navigation.py):
+ *  same grid, same costs, same smoothing, so the dots walk the routes the simulation counted. */
 export class PathFinder {
   private cache = new Map<string, Pt[]>();
   constructor(private g: NavGrid) {}
@@ -238,22 +242,25 @@ export class PathFinder {
     return out;
   }
 
+  /** String-pull a grid path over its turning points: from each point go to the farthest later
+   *  turning point visible over clear cells, else follow the path to the next one.
+   *  Same rules as NavRouter.smooth in backend/app/engine/navigation.py. */
   private smooth(cells: number[]): Pt[] {
     const g = this.g;
-    const pts = cells.map((c) => cellCenter(g, c));
-    if (pts.length <= 2) return pts;
+    const n = cells.length;
+    if (n <= 2) return cells.map((c) => cellCenter(g, c));
+    const turns = [0];
+    for (let k = 1; k < n - 1; k++) if (cells[k] - cells[k - 1] !== cells[k + 1] - cells[k]) turns.push(k);
+    turns.push(n - 1);
+    const pts = turns.map((k) => cellCenter(g, cells[k]));
+    const okEnd = turns.map((k) => g.walk[cells[k]] === 1);
     const out: Pt[] = [pts[0]];
     let i = 0;
     while (i < pts.length - 1) {
-      let j = pts.length - 1;
-      if (g.walk[cells[i]])
-        while (j > i + 1 && !(g.walk[cells[j]] && lineOfSight(g, pts[i], pts[j], g.clear))) j--;
-      else j = i + 1;
-      if (j === i + 1 && g.walk[cells[i]]) {
-        let k = Math.min(pts.length - 1, i + 6);
-        while (k > i + 1 && !lineOfSight(g, pts[i], pts[k], g.walk)) k--;
-        j = k;
-      }
+      let j = i + 1;
+      if (okEnd[i])
+        for (let k = pts.length - 1; k > i; k--)
+          if (okEnd[k] && lineOfSight(g, pts[i], pts[k], g.clear)) { j = k; break; }
       out.push(pts[j]);
       i = j;
     }
