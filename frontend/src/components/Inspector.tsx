@@ -391,6 +391,14 @@ function AreaInspector({ layout, f, onChange, onSelect, onTool }: {
   );
 }
 
+/** Typical sound reduction of curtains used as room dividers. */
+const CURTAIN_DEFAULT_DB = 10;
+const CURTAIN_KINDS = [
+  { label: "Light", db: 5, hint: "A single layer of decorative fabric" },
+  { label: "Acoustic", db: 10, hint: "A multi-layer acoustic curtain: sounds about half as loud" },
+  { label: "Heavy", db: 20, hint: "A heavy multi-layer sound curtain on a ceiling track, closed with no gaps" },
+];
+
 function CurtainInspector({ layout, f, onChange, onSelect }: {
   layout: Layout; f: Feature; onChange: (l: Layout) => void; onSelect: (s: Selection) => void;
 }) {
@@ -410,14 +418,22 @@ function CurtainInspector({ layout, f, onChange, onSelect }: {
         <span>{open ? "open line" : "closed ring"}</span>
       </div>
       {wall && <Num label="Thickness (m)" value={f.width_m ?? 0.15} step={0.01} min={0.03} onChange={(v) => v > 0 && put({ ...f, width_m: v })} />}
-      <Num label={`Sound reduction through the ${wall ? "wall" : "curtain"} (dB)`} value={f.acoustic_loss_db ?? (wall ? 10 : 6)} step={1} min={0}
+      {!wall && (
+        <div className="seg curtain-kinds" role="group" aria-label="Curtain type">
+          {CURTAIN_KINDS.map((k) => (
+            <button key={k.db} className={(f.acoustic_loss_db ?? CURTAIN_DEFAULT_DB) === k.db ? "on" : ""} title={k.hint}
+              onClick={() => put({ ...f, acoustic_loss_db: k.db })}><span>{k.label}</span><small>{k.db} dB</small></button>
+          ))}
+        </div>
+      )}
+      <Num label={`Sound reduction through the ${wall ? "wall" : "curtain"} (dB)`} value={f.acoustic_loss_db ?? (wall ? 10 : CURTAIN_DEFAULT_DB)} step={1} min={0}
         onChange={(v) => put({ ...f, acoustic_loss_db: Math.max(0, v) })} />
       {o?.kind === "polygon" && (
         <div className="btn-row">
           <button className="btn" onClick={() => put(withFeatureOutline(f, { ...o, open: !open }))}>{open ? "Close into a ring" : "Open the ring"}</button>
         </div>
       )}
-      <p className="insp-note">{wall ? "Nobody walks through a wall; leave a gap for a door." : "People can push through a curtain but prefer to walk around it."} Sound crossing it is reduced by the value above.
+      <p className="insp-note">{wall ? "Nobody walks through a wall; leave a gap for a door." : "People can push through a curtain but prefer to walk around it. A 10 dB reduction sounds about half as loud. The high values only hold for a closed curtain hung from the ceiling; gaps above or beside it let sound through, and the simulation does not model sound going round it."} Sound crossing it is reduced by the value above.
         Drag a point to reshape, drag a small dot to add a point, double-click a point to remove it.</p>
     </div>
   );
@@ -447,6 +463,13 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
   return (
     <div className="inspector">
       <Head title={layout.name || layout.layout_id} sub="Layout · nothing selected" />
+      {layout.preset_text && (
+        <div className="setup-note">
+          {layout.preset_source === "architect" && <span className="setup-src">Architect's setup</span>}
+          <p>{layout.preset_text}</p>
+          {layout.preset_tags && <p className="setup-tags">{layout.preset_tags}</p>}
+        </div>
+      )}
       <label>Name<input value={layout.name ?? ""} onChange={(e) => onChange({ ...layout, name: e.target.value })} /></label>
       <div className="grid2">
         <label>File name
@@ -454,6 +477,31 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
         </label>
         <Num label="Visitors ×" value={layout.demand_scale ?? 1} step={0.25} min={0.1} onChange={(v) => v > 0 && onChange({ ...layout, demand_scale: v })} />
       </div>
+      {(layout.zone_presets?.length ?? 0) > 0 && (
+        <Section title="Areas">
+          <p className="muted small">Switch these areas on or off to see how they change noise, seating and comfort.</p>
+          <div className="area-toggles">
+            {layout.zone_presets!.map((z) => {
+              const on = room.features.some((f) => f.id === z.id);
+              return (
+                <label key={z.id} className={`area-toggle ${z.kind}`}>
+                  <input type="checkbox" checked={on} onChange={() => onChange({
+                    ...layout,
+                    room: {
+                      ...room,
+                      features: on
+                        ? room.features.filter((f) => f.id !== z.id)
+                        : [...room.features, { id: z.id, type: "zone", zone_kind: z.kind, label: z.label, x: z.x, y: z.y, width_m: z.width_m, depth_m: z.depth_m }],
+                    },
+                  })} />
+                  <Icon name={z.kind === "calm" ? "leaf" : "volume"} />
+                  <span><b>{z.label}</b><span className="muted">{z.kind === "calm" ? "Calm: quiet study, no calls" : "Loud: group work, calls and talking"}</span></span>
+                </label>
+              );
+            })}
+          </div>
+        </Section>
+      )}
       <Section title="Room">
         <div className="stat-row">
           <span><b>{fmt(polyArea(room.vertices_m))}</b> m²</span>

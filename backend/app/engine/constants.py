@@ -63,10 +63,14 @@ SERVER_DEFAULTS = {
     "station": (12.0, 4, (180, 390)),
     "tray": (4.0, 4, (0, 600)),
 }
-STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "cake": (0, 600), "cutlery": (0, 600),
+STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "vending": (0, 600), "cake": (0, 600), "cutlery": (0, 600),
                  "topup": (0, 600)}
-STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0, "topup": 30.0}
-SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water"}
+STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0, "topup": 30.0, "vending": 25.0}
+SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water", "vending"}
+# Machines people pay at directly (cash, coins or card): a space with these and no counters is a co-working
+# space without food service. A water fountain is free.
+MACHINE_KINDS = ("coffee", "vending", "water")
+MACHINE_SNACK_MIN_COFFEE = 0.3   # chance a coffee-break visitor picks the coffee machine (rest: snack machine)
 SIDE_STATION_MIN_PER_PERSON = 0.5
 QUEUE_SPACING_M = 0.6
 QUEUE_ROW_PEOPLE = 30

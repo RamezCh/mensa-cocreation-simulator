@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Persona, SimResult } from "../types";
-import { minToClock, PERSONA_FALLBACK, STATE_COLORS, STATE_LABEL } from "../util";
+import { minToClock, NOISE_BANDS, PERSONA_FALLBACK, rgbCss, STATE_COLORS, STATE_LABEL } from "../util";
+
+/** A round step (1, 2, 5 × 10ⁿ) giving about `n` ticks up to max. */
+function niceStep(max: number, n = 4) {
+  const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
 
 type View = "task" | "persona" | "exits" | "queues";
 
@@ -29,7 +35,7 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
   const ts = result.timeseries;
   const T = ts.minutes.length;
   const H = 300;
-  const m = { l: 44, r: 48, t: 14, b: 30 };
+  const m = { l: 44, r: 56, t: 34, b: 30 };
   const iw = width - m.l - m.r;
   const ih = H - m.t - m.b;
 
@@ -64,7 +70,9 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
     });
   }, [series, T, stacked]);
 
-  const yMax = Math.max(5, ...cum.map((c) => Math.max(...c.hi))) * 1.08;
+  const dataMax = Math.max(5, ...cum.map((c) => Math.max(...c.hi)));
+  const yStep = niceStep(dataMax);
+  const yMax = Math.ceil((dataMax * 1.04) / yStep) * yStep;
   const x = (t: number) => m.l + (t / Math.max(1, T - 1)) * iw;
   const y = (v: number) => m.t + ih - (v / yMax) * ih;
   const dbMin = 40,
@@ -94,7 +102,7 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
 
   const ticks: number[] = [];
   for (let t = 0; t < T; t += 60) ticks.push(t);
-  const yTicks = Array.from({ length: 5 }, (_, i) => (yMax / 4) * i);
+  const yTicks = Array.from({ length: Math.round(yMax / yStep) + 1 }, (_, i) => i * yStep);
 
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
@@ -104,7 +112,7 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
 
   const title =
     view === "task" ? "Active occupants by task (people, mean over seeds)"
-      : view === "persona" ? "People present by persona (mean over seeds) — watch the early studiers drop out at lunch"
+      : view === "persona" ? "People present by persona (mean over seeds)"
       : view === "queues" ? "People queueing by service point type (mean over seeds)"
       : "Cumulative noise early-exits by persona (people)";
 
@@ -128,18 +136,29 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
             <text x={m.l - 6} y={y(v) + 4} className="axis" textAnchor="end">{Math.round(v)}</text>
           </g>
         ))}
+        {NOISE_BANDS.map((b, i) => {
+          const lo = i === 0 ? dbMin : NOISE_BANDS[i - 1].upTo, hi = Math.min(dbMax, b.upTo);
+          return <rect key={b.label} x={m.l + iw + 1} width={4} y={yDb(hi)} height={yDb(lo) - yDb(hi)} fill={rgbCss(b.rgb)}><title>{`${b.label}: ${b.hint}`}</title></rect>;
+        })}
         {[40, 50, 60, 70, 80].map((v) => (
-          <text key={v} x={m.l + iw + 6} y={yDb(v) + 4} className="axis db">{v} dB</text>
+          <text key={v} x={m.l + iw + 9} y={yDb(v) + 4} className="axis db">{v} dB</text>
         ))}
         {ticks.map((t) => (
           <text key={t} x={x(t)} y={H - 10} className="axis" textAnchor="middle">{minToClock(t)}</text>
         ))}
-        {ANNOTATIONS.filter((a) => a.m < T).map((a, i) => (
-          <g key={a.m}>
-            <line x1={x(a.m)} x2={x(a.m)} y1={m.t} y2={m.t + ih} className="annot" />
-            <text x={x(a.m) + 3} y={m.t + 10 + (i % 2) * 13} className="annot-text">{a.label}</text>
-          </g>
-        ))}
+        {ANNOTATIONS.filter((a) => a.m < T).map((a, i, all) => {
+          // labels sit in the strip above the plot; a label too close to the previous one moves up a row
+          const prev = all[i - 1];
+          const row = prev && x(a.m) - x(prev.m) < 130 && i % 2 === 1 ? 0 : 1;
+          const ly = row === 0 ? 10 : 23;
+          const anchorEnd = x(a.m) > m.l + iw - 120;
+          return (
+            <g key={a.m}>
+              <line x1={x(a.m)} x2={x(a.m)} y1={ly + 3} y2={m.t + ih} className="annot" />
+              <text x={x(a.m) + (anchorEnd ? -4 : 4)} y={ly} className="annot-text" textAnchor={anchorEnd ? "end" : "start"}>{a.label}</text>
+            </g>
+          );
+        })}
         {cum.map((c) =>
           stacked ? (
             <path key={c.key} d={area(c.lo, c.hi)} fill={c.color} opacity={0.85} stroke="#fff" strokeWidth={0.5} />
@@ -150,22 +169,24 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
         <path d={band()} className="db-band" />
         <path d={line(ts.room_db_mean, yDb)} className="db-line" />
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} className="hoverline" />}
-        <text x={m.l} y={m.t - 3} className="axis">people</text>
+        <text x={m.l - 6} y={m.t + 4} className="axis" textAnchor="end" dy={-12}>people</text>
       </svg>
       <div className="legend">
         {cum.map((c) => (
           <span key={c.key}><i style={{ background: c.color }} />{c.label}</span>
         ))}
-        <span><i className="line-swatch" />Avg room level (dB, right axis; band = P10–P90 over seeds)</span>
+        <span><i className="line-swatch" />Room level (dB, right axis; shaded: 8 in 10 simulated days)</span>
       </div>
-      {hover != null && (
-        <div className="tooltip-box">
-          <b>{minToClock(hover)}</b> · room {ts.room_db_mean[hover]} dB
-          {cum.map((c) => (
-            <span key={c.key}> · <i style={{ background: c.color }} />{c.label}: {(c.values[hover] ?? 0).toFixed(1)}</span>
-          ))}
-        </div>
-      )}
+      <div className="tooltip-box" aria-live="off">
+        {hover != null ? (
+          <>
+            <b>{minToClock(hover)}</b> · room {ts.room_db_mean[hover]} dB
+            {cum.filter((c) => (c.values[hover] ?? 0) >= 0.05).map((c) => (
+              <span key={c.key}> · <i style={{ background: c.color }} />{c.label}: {(c.values[hover] ?? 0).toFixed(1)}</span>
+            ))}
+          </>
+        ) : <span className="muted">Point at the chart to read the values at that time.</span>}
+      </div>
     </div>
   );
 }

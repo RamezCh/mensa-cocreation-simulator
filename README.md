@@ -51,7 +51,7 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | ![Where people walk](docs/screenshots/results_traffic.png) | ![What people ate](docs/screenshots/food_results.png) |
 | **Results:** where people walk, averaged over 20 simulated days | **Food results:** sales per dish and counter, outcomes per diet |
 | ![Menu tab](docs/screenshots/menu.png) | ![TU Mensa live view](docs/screenshots/tu_live_view.png) |
-| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: Simple view with Mensa / Hackathon / Empty setups and the architect's five hub scenarios, loud and calm areas, curtains, shared spiral stairs, plain-language dashboard |
+| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: Mensa / Hackathon / Empty setups and the architect's five hub scenarios, loud and calm areas, curtains, shared spiral stairs, plain-language dashboard |
 
 ## Quick start
 

@@ -95,7 +95,10 @@ class QueueMixin:
 
     def next_step(self, g: Group, t: int):
         if not self.visit_next(g, t, g.plan):
-            self.to_lane(g, t)
+            if self.lanes:
+                self.to_lane(g, t)
+            else:
+                self.finish_purchase(g, t)   # paid at the machine
 
     def start_flow(self, g: Group, t: int, server: Optional[Server], state: Optional[str]):
         if g.topup_first:

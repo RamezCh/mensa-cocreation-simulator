@@ -117,7 +117,7 @@ def polygons_overlap(p: np.ndarray, q: np.ndarray) -> bool:
     return bool(segments_cross_polygon_edges(a, b, q, strict=True).any())
 
 
-CURTAIN_DEFAULT_LOSS_DB = 6.0
+CURTAIN_DEFAULT_LOSS_DB = 10.0   # a multi-layer acoustic curtain; light fabric ~5, heavy sealed sound curtains ~20
 
 
 WALL_DEFAULT_THICKNESS_M = 0.15

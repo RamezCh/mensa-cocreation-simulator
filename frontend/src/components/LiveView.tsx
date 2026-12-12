@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
-import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
+import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource } from "./Floorplan";
+import { NoiseLegend, RampLegend } from "./Legends";
 import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
 import { Icon } from "../icons";
 
@@ -10,7 +11,6 @@ interface Props {
   layout: Layout;
   personas: Persona[];
   onMinute?: (m: number) => void;
-  simple?: boolean;
 }
 
 type Entry = { state: number; x: number; y: number; item: number; extra: number };
@@ -30,6 +30,12 @@ const JUMPS = [
   { m: 255, label: "12:15 lunch peak" },
   { m: 330, label: "13:30" },
 ];
+const MACHINE_JUMPS = [
+  { m: 90, label: "09:30 morning" },
+  { m: 255, label: "12:15 lunch break" },
+  { m: 360, label: "14:00 afternoon" },
+  { m: 480, label: "16:00" },
+];
 
 function seatBits(mask: number): number[] {
   const out: number[] = [];
@@ -42,12 +48,13 @@ type Target = { p: Pt; gi: number; k: number };
 type Mover = { key: string; gi: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string };
 const frac = (x: number) => x - Math.floor(x);
 
-export default function LiveView({ result, layout, personas, onMinute, simple }: Props) {
+export default function LiveView({ result, layout, personas, onMinute }: Props) {
   const pb = result.playback;
   const T = pb?.frames.length ?? 0;
   const [t, setT] = useState(30);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(5);
+  const machinesOnly = useMemo(() => !servesFood(layout.room.features), [layout]);
   const [heatMode, setHeatMode] = useState<Heat>("traffic");
   const [colorBy, setColorBy] = useState<"step" | "persona">("step");
   const [showNoise, setShowNoise] = useState(true);
@@ -231,7 +238,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
     const fr = ng.frames[Math.min(ng.frames.length - 1, Math.floor(mNow / ng.every_min))];
     let k = 0;
     const values = ng.inside.map((row) => Array.from(row, (c) => (c === "1" ? fr[k++] : null)));
-    return { ...ng, values, color: (v: number) => heatRgb((v - 50) / 25), opacity: heatMode === "both" ? 0.45 : 0.6 };
+    return { ...ng, values, color: (v: number) => noiseRgb(v), opacity: heatMode === "both" ? 0.5 : 0.75 };
   }, [pb, mNow, heatMode]);
 
   const minuteNow = T ? Math.min(T - 1, Math.floor(t)) : 0;
@@ -315,7 +322,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
       const pidx = pb.groups[gi][0], size = pb.groups[gi][1];
       const cur = A.get(gi) ?? B.get(gi)!;
       const server = cur.item < 0 && cur.extra > 0 ? pb.servers[cur.extra - 1] : undefined;
-      const step = journeyStep(states[cur.state], server);
+      const step = journeyStep(states[cur.state], server, machinesOnly);
       if (A.has(gi)) counts[step] = (counts[step] ?? 0) + size;
       colorOf.set(gi, colorBy === "persona" ? personaColor[pidx] : JOURNEY_COLOR[step]);
     }
@@ -356,7 +363,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
       movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
     }
     return { counts, movers };
-  }, [pb, T, frames, m0, m1, layout, nav, finder, colorBy, personaColor, kids, joinsByGroup]);
+  }, [pb, T, frames, m0, m1, layout, nav, finder, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
 
   // Per frame: only move the dots along their routes.
   const dotSource = useMemo(() => new LiveDotsSource(), []);
@@ -392,6 +399,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
   const clockFull = speed < 1 ? `${clock}:${String(secs).padStart(2, "0")}` : clock;
   const jump = (m: number) => { setT(Math.max(0, Math.min(T - 1, m))); };
   const hotFood = m0 >= 180;
+  const steps = JOURNEY.filter((j) => (machinesOnly ? MACHINE_STEPS : MENSA_STEPS).includes(j.key));
 
   return (
     <div className="live">
@@ -421,11 +429,11 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
               onChange={(e) => { if (e.target.value) { setPlaying(false); jump(clockToMin(e.target.value)); } }} />
           </label>
           <span className="muted small">Quick:</span>
-          {JUMPS.filter((j) => j.m < T).map((j) => (
+          {(machinesOnly ? MACHINE_JUMPS : JUMPS).filter((j) => j.m < T).map((j) => (
             <button key={j.m} className="small-btn" onClick={() => jump(j.m)}>{j.label}</button>
           ))}
         </div>
-        {!simple && <div className="live-jumps">
+        <div className="live-jumps">
           <span className="muted small">Heatmap:</span>
           <div className="seg" role="group" aria-label="Heatmap">
             <button className={heatMode === "none" ? "on" : ""} onClick={() => setHeatMode("none")}>None</button>
@@ -433,26 +441,23 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
             <button className={heatMode === "noise" ? "on" : ""} onClick={() => setHeatMode("noise")} disabled={!pb.noise_grid}>Noise right now</button>
             <button className={heatMode === "both" ? "on" : ""} onClick={() => setHeatMode("both")} disabled={!pb.noise_grid}>Traffic + noise</button>
           </div>
-        </div>}
+        </div>
         <div className="plan-wrap">
+          {(showNoise || heatMode !== "none") && (
+            <div className="map-legend-float">
+              {(showNoise || heatMode === "noise" || heatMode === "both") && (
+                <NoiseLegend title={heatMode === "noise" || heatMode === "both" ? "Noise right now" : "Tables: noise right now"} />
+              )}
+              {heatMode === "traffic" && <RampLegend title={`People walking · last ${TRAFFIC_WINDOW_MIN} min`} low="few" high="many" colors={[0, 0.33, 0.66, 1].map((v) => rgbCss(trafficRgb(v)))} />}
+              {heatMode === "both" && <RampLegend title="People walking (purple on top)" low="few" high="many" colors={[0.1, 0.4, 0.7, 1].map((v) => { const c = trafficOverlayRgba(v); return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; })} />}
+            </div>
+          )}
           <Floorplan layout={liveLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
             heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
-          {showNoise && (
-            <span className="ramp">quiet ≤ 50 dB {[0, 0.25, 0.5, 0.75, 1].map((v) => <i key={v} style={{ background: loudness(v) }} />)} loud ≥ 72 dB</span>
-          )}
-          {heatMode === "traffic" && (
-            <span className="ramp">traffic: few {[0, 0.33, 0.66, 1].map((v) => <i key={v} style={{ background: rgbCss(trafficRgb(v)) }} />)} many people passing</span>
-          )}
-          {heatMode === "both" && (
-            <span className="ramp">traffic (purple): few {[0.1, 0.4, 0.7, 1].map((v) => { const c = trafficOverlayRgba(v); return <i key={v} style={{ background: `rgba(${c[0]},${c[1]},${c[2]},${c[3]})` }} />; })} many</span>
-          )}
-          {(heatMode === "noise" || heatMode === "both") && (
-            <span className="ramp">noise: 50 dB {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => <i key={v} style={{ background: heat(v) }} />)} 75 dB</span>
-          )}
           <span className="muted">Each dot is one person · one simulated day (seed {pb.seed})</span>
         </div>
       </div>
@@ -464,9 +469,13 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
           {stairWait && (
             <div className="now-row"><span>Waiting at the spiral stairs</span><b className={stairWait[0] + stairWait[1] >= 8 ? "bad" : ""}>{stairWait[0]} up · {stairWait[1]} down</b></div>
           )}
-          <div className={`now-food ${hotFood ? "hot" : "bakery"}`}>
-            {hotFood ? "Hot food is being served (from 11:00)" : "Before 11:00: croissants, pastries and coffee only"}
-          </div>
+          {machinesOnly ? (
+            <div className="now-food bakery">No food counter: coffee, snacks and water from the machines (cash, coins or card)</div>
+          ) : (
+            <div className={`now-food ${hotFood ? "hot" : "bakery"}`}>
+              {hotFood ? "Hot food is being served (from 11:00)" : "Before 11:00: croissants, pastries and coffee only"}
+            </div>
+          )}
         </div>
 
         {pb.menu && (
@@ -480,7 +489,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
             <p className="muted small">Friends who want different dishes split up, queue at different counters and meet again at their table.</p>
           </>
         )}
-        {!simple && pb.staff && Object.keys(pb.staff).length > 0 && (
+        {pb.staff && Object.keys(pb.staff).length > 0 && (
           <>
             <h3>Cashiers on duty</h3>
             <ul className="staff-list">
@@ -503,7 +512,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
         <h3>The visitor journey</h3>
         <p className="muted small">Live headcount at every step. Dot colours on the map match.</p>
         <ol className="journey">
-          {JOURNEY.map((j, i) => (
+          {steps.map((j, i) => (
             <li key={j.key}>
               <span className="jnum" style={{ background: j.color, color: inkOn(j.color) }}>{i + 1}</span>
               <span className="jlabel">{j.label}</span>
@@ -513,13 +522,15 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
           ))}
           <li className="exit-step"><span className="jnum exit"><Icon name="check" size={12} strokeWidth={2.4} /></span><span className="jlabel">Exit</span></li>
         </ol>
-        <p className="muted small">Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue.</p>
+        <p className="muted small">{machinesOnly
+          ? "Steps 3–5 (eat, study, talk) are the time spent at a table or in the lounge. Many visitors skip the machines and go straight to a seat."
+          : "Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue."}</p>
 
-        {!simple && <h3>Dot colour</h3>}
-        {!simple && <div className="seg">
+        <h3>Dot colour</h3>
+        <div className="seg">
           <button className={colorBy === "step" ? "on" : ""} onClick={() => setColorBy("step")}>Journey step</button>
           <button className={colorBy === "persona" ? "on" : ""} onClick={() => setColorBy("persona")}>Who (persona)</button>
-        </div>}
+        </div>
         {colorBy === "persona" && (
           <ul className="persona-legend">
             {result.persona_kpis.map((pk, i) => (

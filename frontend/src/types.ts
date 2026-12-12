@@ -102,7 +102,7 @@ export interface Item {
   chairs_one_side?: boolean;
   color?: string;
   /** Drawing style for special furniture: stage platforms (module grid) and table tennis tables. */
-  decor?: "stage" | "table_tennis";
+  decor?: "stage" | "table_tennis" | "table_soccer";
   modules?: [number, number];
 }
 

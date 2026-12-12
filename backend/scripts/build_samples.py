@@ -39,6 +39,13 @@ PRESETS = [
      "dimensions_m": {"width": 1.2, "depth": 1.2, "height": 2.2},
      "properties": props(is_moveable=False, has_power=True, is_call_pod=True, acoustic_loss_db=25.0),
      "modes": [mode("all_day", 0, 600, 1, ["call"])]},
+    # One seat (60 x 60 cm, seat height 40 cm) with a 2 m high back that wraps two sides; the same module is set up
+    # alone, in pairs across a small table, or four back to back as a cross. A power socket in the armrest; the high
+    # back shields some sound (assumed 6 dB, less than a closed pod or a 10 dB curtain, since two sides stay open).
+    {"preset_id": "modular_high_back_chair", "label": "Modular high-back chair",
+     "dimensions_m": {"width": 0.6, "depth": 0.6, "height": 2.0},
+     "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True),
+     "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "socialize", "eat"])]},
     {"preset_id": "modular_lounge_sofa", "label": "Modular Lounge Sofa",
      "dimensions_m": {"width": 2.0, "depth": 0.9, "height": 0.8},
      "properties": props(circular_repo_item=True),
@@ -296,19 +303,25 @@ TU_OPEN_EDGES = [
     [TU_OUT[0], TU_OUT[1], TU_DOOR[0], TU_OUT[1]],
 ]
 # Interior walls as drawn: (label, thickness, points). Gaps are the doors.
+# The hub has no food service any more: the counter line is a light partition that closes the lounge (the box the
+# architect draws behind it); the lounge's only entrance is the gap at its south-west corner, and a door leads on
+# into the storage room, which has its own door to the east wing.
+TU_LOUNGE = (2.6, 9.25, TU_COUNTER[2] + 0.05, TU_DOOR[2] - 0.05)              # lounge interior x0, x1, y0, y1
+TU_COUNTER_CURTAIN = [[2.62, round(TU_COUNTER[2] + 0.12, 3)], [9.27, round(TU_COUNTER[2] + 0.12, 3)]]
 TU_WALLS = [
-    ("Partition west of the counter", 0.075, [[2.529, TU_COUNTER[2]], [2.529, 6.958]]),
-    ("Partition east of the counter", 0.07, [[9.34, TU_COUNTER[2]], [9.34, TU_DOOR[2]]]),
+    ("Steel serving counter (low, stays in place)", 0.08, [[2.529, TU_COUNTER[2]], [9.34, TU_COUNTER[2]]]),
+    ("Lounge partition (west)", 0.075, [[2.529, TU_COUNTER[2]], [2.529, 6.958]]),
+    ("Lounge partition (east)", 0.07, [[9.34, TU_COUNTER[2]], [9.34, TU_DOOR[2]]]),
     ("Wall", 0.16, [[9.296, TU_DOOR[2]], [9.296, 8.742]]),
     ("Wall", 0.135, [[7.175, TU_DOOR[2]], [7.175, 8.742]]),
-    ("Store room wall (north)", 0.15, [[TU_STORE_X, 8.742], [6.142, 8.742]]),
-    ("Store room wall (north)", 0.15, [[6.892, 8.742], [10.575, 8.742]]),
-    ("Store room wall (east)", 0.15, [[10.5, 8.742], [10.5, 9.39]]),
-    ("Store room wall (east)", 0.15, [[10.5, 10.27], [10.5, TU_S]]),
+    ("Storage room wall (north)", 0.15, [[TU_STORE_X, 8.742], [6.142, 8.742]]),
+    ("Storage room wall (north)", 0.15, [[6.892, 8.742], [10.575, 8.742]]),
+    ("Storage room wall (east)", 0.15, [[10.5, 8.742], [10.5, 9.39]]),
+    ("Storage room wall (east)", 0.15, [[10.5, 10.27], [10.5, TU_S]]),
     ("Vestibule wall (north)", 0.19, [[TU_VEST[0], TU_VEST[1]], [TU_E, TU_VEST[1]]]),
     ("Vestibule wall (south)", 0.2, [[TU_VEST[0], TU_VEST[2]], [TU_E, TU_VEST[2]]]),
 ]
-CURTAIN_LOSS_DB = 6.0
+CURTAIN_LOSS_DB = 10.0   # acoustic curtain: about half as loud behind it
 
 
 def tu_room():
@@ -324,33 +337,28 @@ def tu_room():
          "swing": -1, "hinge": "start"},
         {"id": "D3", "type": "entry_door", "label": "Inner vestibule doors", "x": 11.65, "y": vy, "width_m": 2.07,
          "role": "internal", "rotation_deg": 90, "swing": -1, "hinge": "both"},
-        {"id": "D4", "type": "entry_door", "label": "Store room door (north)", "x": 6.517, "y": 8.742, "width_m": 0.75,
+        {"id": "D4", "type": "entry_door", "label": "Door from the lounge to the storage room", "x": 6.517, "y": 8.742, "width_m": 0.75,
          "role": "internal", "rotation_deg": 0, "swing": -1, "hinge": "start"},
-        {"id": "D5", "type": "entry_door", "label": "Store room door (east)", "x": 10.5, "y": 9.83, "width_m": 0.88,
+        {"id": "D5", "type": "entry_door", "label": "Storage room door (east)", "x": 10.5, "y": 9.83, "width_m": 0.88,
          "role": "internal", "rotation_deg": 90, "swing": 1, "hinge": "start"},
         {"id": "ST1", "type": "stairs", "label": "Spiral stairs (to the street)", "x": TU_STAIR[0], "y": TU_STAIR[1],
          "radius_m": TU_STAIR[2], "width_m": 2 * TU_STAIR[2], "depth_m": 2 * TU_STAIR[2], "role": "both",
          "landing_x": 2.87, "landing_y": 10.45, "capacity_ppm": 18.0, "rise_m": 3.0},
-        {"id": "TR1", "type": "tray_station", "label": "Trays & plates", "x": 9.06, "y": y, "width_m": 0.45, "depth_m": 0.45},
-        {"id": "L1", "type": "food_line", "label": "Warme Theke (chalkboard dishes)", "offering": "main",
-         "counter_slot": "Warm", "x": 7.75, "y": y, "rotation_deg": 0, "width_m": 2.1, "depth_m": 0.58,
-         "noise_db": 58.0, "service_s_per_person": 26, "queue_capacity": 8, "queue_dir_deg": 0,
-         "queue_side_deg": 270, "active_min": [180, 390]},
-        {"id": "L2", "type": "food_line", "label": "Kalte Theke (display: salads & snacks)", "offering": "veg",
-         "counter_slot": "Kalt", "x": 5.65, "y": y, "rotation_deg": 0, "width_m": 2.0, "depth_m": 0.58,
-         "noise_db": 56.0, "service_s_per_person": 20, "queue_capacity": 5, "queue_dir_deg": 0,
-         "queue_side_deg": 270, "active_min": [180, 390]},
-        {"id": "S1", "type": "station", "station_kind": "coffee", "label": "Coffee machine (self-service)",
-         "x": 4.33, "y": y, "rotation_deg": 0, "width_m": 0.6, "depth_m": 0.58, "queue_dir_deg": 270},
-        {"id": "K1", "type": "cashier_lane", "label": "Kasse (plexiglass, end of counter)", "x": 3.5, "y": y,
-         "width_m": 0.58, "length_m": 1.0, "rotation_deg": 90, "side_station": False,
-         "service_s_per_person": 18, "queue_capacity": 7, "queue_side_deg": 270,
-         "queue_row_people": 3, "queue_turn_deg": 270},
-        {"id": "CU1", "type": "station", "station_kind": "cutlery", "label": "Cutlery & napkins", "x": 2.79,
-         "y": y, "rotation_deg": 0, "width_m": 0.4, "depth_m": 0.58, "queue_dir_deg": 270},
-        {"id": "DR1", "type": "dish_return", "label": "Tray trolleys", "x": 9.95, "y": 8.3,
-         "rotation_deg": 0, "width_m": 1.1, "depth_m": 0.6, "noise_db": 64.0, "service_s_per_person": 4,
-         "queue_capacity": 4, "queue_dir_deg": 270},
+        # No food service: the hub is a co-creation and co-working space. The old steel counter stays (it can't be
+        # removed) with a curtain on the lounge side against the noise of the hall. Inside the lounge: two snack
+        # machines against the counter, a water fountain by the entrance and a coffee machine at the south wall.
+        # Snack and coffee machines take cash, coins or card; the water fountain is free. The storage room stays empty.
+        {"id": "CT0", "type": "curtain", "label": "Curtain along the counter (lounge side)", "acoustic_loss_db": CURTAIN_LOSS_DB,
+         "outline": {"kind": "polygon", "open": True, "points": TU_COUNTER_CURTAIN, "radii": []}, "vertices_m": TU_COUNTER_CURTAIN},
+        {"id": "M1", "type": "station", "station_kind": "vending", "label": "Snack machine",
+         "x": 3.75, "y": 6.0, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
+        {"id": "M2", "type": "station", "station_kind": "vending", "label": "Snack and drinks machine",
+         "x": 4.75, "y": 6.0, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
+        {"id": "M3", "type": "station", "station_kind": "water", "label": "Water fountain (free)",
+         "x": 4.4, "y": 7.68, "rotation_deg": 0, "width_m": 0.8, "depth_m": 0.4, "queue_dir_deg": 270, "queue_capacity": 3},
+        {"id": "M4", "type": "station", "station_kind": "coffee", "label": "Coffee machine",
+         "x": 8.4, "y": 7.6, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.6, "queue_dir_deg": 270,
+         "service_s_per_person": 40, "queue_capacity": 4},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.17, "y": 0.42, "radius_m": 0.31, "width_m": 0.625},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": TU_R, "y1": 0.0, "x2": round(TU_W - TU_R, 2), "y2": 0.0},
         {"id": "W2", "type": "window_wall", "label": "Glass facade (west)", "x1": 0.0, "y1": TU_R, "x2": 0.0, "y2": round(TU_DOOR[2] - TU_R, 2)},
@@ -465,12 +473,47 @@ def _zone(zid, kind, label, x0, y0, x1, y1, on=False):
             "width_m": round(x1 - x0, 2), "depth_m": round(y1 - y0, 2), "default_on": on}
 
 
-TU_BASE_DESC = ("Room 070 (the TU Mensa hub) as drawn by the architect: glass facade with rounded corners, one concrete "
-                "column at the north glass, the counter with the area behind it, the store room with its two doors, and the "
-                "glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs "
-                "outside the south-west door are the way up from the street. Wavy lines on the plans are curtains: people "
-                "can push through them but prefer not to, and they take about 6 dB off sound passing through. The counter "
-                "stays in every setup.")
+TU_BASE_DESC = ("Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn "
+                "by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where "
+                "the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind "
+                "it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the "
+                "building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old "
+                "counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water "
+                "fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. "
+                "Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about "
+                "10 dB off sound passing through.")
+
+# Without food service fewer people come just for lunch (they bring it or buy a snack from the machines) and more come
+# to study and work together. Scenario-specific numbers below override these.
+TU_COWORK_DEMAND = {"P_BACHELOR_LUNCH": 0.5, "P_MASTER_LUNCH": 0.5, "P_BACHELOR_BREAKFAST": 0.6, "P_PHD": 0.6,
+                    "P_STAFF": 0.3, "P_PROFESSOR": 0.3, "P_EXTERNAL": 0.6, "P_BACHELOR_TEAM": 1.5,
+                    "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.0}
+
+SOFA = {**P["modular_lounge_sofa"], "label": "Lounge sofa", "color": "#b8866b",
+        "modes": [mode("all_day", 0, 600, 3, ["socialize", "eat", "solo_study"])]}
+ARMCHAIR = {**P["lounge_armchair"], "label": "Lounge armchair", "color": "#b8866b"}
+COFFEE_TABLE = {"label": "Coffee table", "color": WOOD, "dimensions_m": {"width": 1.0, "depth": 0.5, "height": 0.4},
+                "properties": props(), "modes": []}
+TABLE_SOCCER = {"label": "Table soccer", "seating": "none", "color": "#6f9a5a",
+                "dimensions_m": {"width": 1.4, "depth": 0.75, "height": 0.9},
+                "properties": props(), "modes": [mode("all_day", 0, 600, 4, ["socialize"])]}
+
+
+def _tu_lounge(b, kind):
+    """Furniture for the lounge (the box behind the old counter). The machines are part of the room; the strip along
+    the south side stays free as the way from the entrance to the storage room door."""
+    if kind == "sofas":
+        b.add(SOFA, 7.9, 6.0)
+        b.add(ARMCHAIR, 6.35, 6.0)
+        b.add(COFFEE_TABLE, 7.9, 6.8)
+    elif kind == "table_soccer":
+        ts = b.add(TABLE_SOCCER, 6.5, 6.55)
+        ts["decor"] = "table_soccer"
+        b.add(ARMCHAIR, 8.6, 6.0)
+    elif kind == "table_tennis":
+        tt = b.add(TABLE_TENNIS, 7.25, 6.35, rot=90)
+        tt["decor"] = "table_tennis"
+
 
 HUB = {k: v for k, v in HUB.items()}
 SCENARIOS = {
@@ -492,20 +535,35 @@ SCENARIOS = {
 }
 
 
-def tu_layout(preset):
+MODULAR_SIDE_TABLE = {"label": "Side table (modular chair)", "color": WOOD,
+                      "dimensions_m": {"width": 0.5, "depth": 0.5, "height": 0.72}, "properties": props(), "modes": []}
+
+
+def _modular_nook(b, x, y, rot):
+    """Where the architect draws a study desk in a curtained nook, the comparison puts one modular high-back chair
+    with its small side table (as in the photos): same spot, same direction, one seat."""
+    a = _m.radians(rot)
+    ux, uy = _m.cos(a), _m.sin(a)                    # along the desk's long side
+    b.add("modular_high_back_chair", round(x - 0.28 * ux, 2), round(y - 0.28 * uy, 2), rot=rot)
+    b.add(MODULAR_SIDE_TABLE, round(x + 0.33 * ux, 2), round(y + 0.33 * uy, 2), rot=rot)
+
+
+def tu_layout(preset, modular=False):
     b = Builder()
     zones, feats = [], []
-    extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0}
+    extra = {"demand_scale": 1.0}
+    lounge = "sofas"
     if preset == "mensa":
         for x0, n in ((0.4, 2), (3.4, 1), (5.9, 2), (8.85, 1)):
             _tu_blocks(b, 1.25, x0, n)
         for x0, n in ((0.4, 2), (3.0, 1), (5.25, 2), (8.15, 1)):
             _tu_blocks(b, 3.6, x0, n)
         zones = [_zone("Z_CALM_WINDOW", "calm", "Calm window row", 0.0, 0.0, TU_W, 2.4),
-                 _zone("Z_LOUD_COUNTER", "loud", "Loud row by the counter", 0.0, 2.4, TU_W, 4.75)]
-        name, label = "TU Mensa Cafeteria – Mensa", "Mensa"
-        desc = (" Mensa setup: 24 small tables with two chairs on one side, set face to face in pairs and pushed into "
-                "rows (48 seats); a party that does not fit one table takes the free touching tables next to it.")
+                 _zone("Z_LOUD_COUNTER", "loud", "Loud row by the machines", 0.0, 2.4, TU_W, 4.0)]
+        name, label = "TU Co-Creation Hub – Co-working", "Co-working"
+        desc = (" Everyday co-working: the hall keeps its 24 small tables with two chairs on one side, set face to face "
+                "in pairs and pushed into rows (48 seats); a party that does not fit one table takes the free touching "
+                "tables next to it. Sofas in the lounge.")
     elif preset == "hackathon":
         for y, xs in ((1.25, (1.3, 3.1, 6.75)), (3.6, (1.2, 3.0, 6.4))):
             for x in xs:
@@ -514,18 +572,19 @@ def tu_layout(preset):
         b.add(TU_DIVIDER, 7.95, 3.4, rot=90)
         zones = [_zone("Z_LOUD_TEAMS", "loud", "Loud team area", 0.0, 0.0, 7.75, 4.75, on=True),
                  _zone("Z_CALM_CORNER", "calm", "Calm corner by the screen", 7.9, 0.05, TU_W, 4.75)]
-        name, label = "TU Mensa Cafeteria – Hackathon", "Hackathon"
+        name, label = "TU Co-Creation Hub – Hackathon", "Hackathon"
         desc = (" Hackathon setup: six team tables with whiteboard tops and power (24 seats, touching tables can be "
                 "joined for bigger teams), a presentation corner with a screen on the east glass behind an acoustic "
-                "divider. More project teams and study sessions, fewer lunch "
-                "guests; the counter stays open for coffee and lunch.")
+                "divider, and a table tennis table in the lounge for breaks. More project teams and study sessions, "
+                "fewer lunch guests.")
+        lounge = "table_tennis"
         extra["persona_demand"] = {"P_BACHELOR_TEAM": 3.0, "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.2,
                                    "P_BACHELOR_LUNCH": 0.4, "P_MASTER_LUNCH": 0.4, "P_BACHELOR_BREAKFAST": 0.5,
                                    "P_PHD": 0.3, "P_STAFF": 0.3, "P_PROFESSOR": 0.3, "P_EXTERNAL": 0.5}
     elif preset in SCENARIOS:
         p = HUB[preset]
         title, num, text, tags = SCENARIOS[preset]
-        name, label = f"TU Mensa Hub – {title}", title
+        name, label = f"TU Co-Creation Hub – {title}", title
         desc = f" Architect's scenario {num}: {text} ({tags})."
         extra["preset_text"] = text
         extra["preset_tags"] = tags
@@ -549,7 +608,10 @@ def tu_layout(preset):
             for x, y in p["tables"]:
                 b.add(GROUP_TABLE, x, y, rot=90)
             for x, y, r in p["nook_desks"]:
-                b.add(NOOK_DESK, x, y, rot=r)
+                if modular:
+                    _modular_nook(b, x, y, r)
+                else:
+                    b.add(NOOK_DESK, x, y, rot=r)
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_LOUD_GROUPS", "loud", "Group work tables", 0.3, 0.3, 6.4, 4.6, on=True),
                      _zone("Z_CALM_NOOKS", "calm", "Study nooks", 6.45, 0.05, 10.25, 4.6, on=True)]
@@ -564,15 +626,24 @@ def tu_layout(preset):
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_LOUD_GAMES", "loud", "Table tennis", 0.2, 0.3, 5.05, 4.4, on=True),
                      _zone("Z_CALM_LOUNGE", "calm", "Lounge", 5.4, 0.05, 10.2, 4.3)]
+            lounge = "table_soccer"
         elif preset == "talks":
             _stage(b, p["stage"], "Stage (5 × 6 modules)")
             _chairs(b, TALK_CHAIR, p["chairs"])
             zones = [_zone("Z_CALM_AUDIENCE", "calm", "Quiet audience", 2.8, 0.35, 8.0, 4.75, on=True)]
     else:
-        name, label = "TU Mensa Cafeteria – Empty room", "Empty room"
-        desc = " Empty setup: only the building (counter, walls, doors, stairs), no furniture. Start from scratch."
+        name, label = "TU Co-Creation Hub – Empty room", "Empty room"
+        desc = " Empty setup: only the building (walls, partitions, doors, stairs, machines), no furniture. Start from scratch."
+        lounge = None
+    if lounge:
+        _tu_lounge(b, lounge)
+    if modular:
+        name, label = name + " (modular chairs)", label + " · modular chairs"
+        desc += (" Comparison version: identical to the architect's plan, except that each study desk in a curtained "
+                 "nook is replaced by one modular high-back chair (60 × 60 cm, 2 m high back on two sides, seat "
+                 "height 40 cm, power socket) with a small side table. Same seats, same curtains, same visitors.")
     lay = {
-        "layout_id": "tu_mensa" if preset == "mensa" else f"tu_{preset}",
+        "layout_id": "tu_mensa" if preset == "mensa" else f"tu_{preset}" + ("_modular" if modular else ""),
         "name": name,
         "description": TU_BASE_DESC + desc,
         "preset_group": "tu",
@@ -583,7 +654,11 @@ def tu_layout(preset):
         "items": b.items,
     }
     lay["room"]["features"] += feats
+    # areas marked "on" are part of the setup; the others can be switched on in the layout panel
+    lay["room"]["features"] += [{"id": z["id"], "type": "zone", "zone_kind": z["kind"], "label": z["label"], "x": z["x"], "y": z["y"],
+                                 "width_m": z["width_m"], "depth_m": z["depth_m"]} for z in zones if z.get("default_on")]
     lay.update(extra)
+    lay["persona_demand"] = {**TU_COWORK_DEMAND, **extra.get("persona_demand", {})}
     if preset == "hackathon":
         lay["room"]["features"].append({"id": "P3", "type": "power_outlet", "label": "Power strip (extension cable)",
                                         "x": 4.6, "y": 2.42})
@@ -711,6 +786,7 @@ def main():
     (DATA / "furniture_presets.json").write_text(json.dumps(PRESETS, indent=2))
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
     tu = [tu_layout(p) for p in ("empty", "hackathon", "mensa", *SCENARIOS)]
+    tu.append(tu_layout("collab_work", modular=True))  # comparison: same plan, modular chairs in the study nooks
     for lay in (baseline(), zoned_hub(), bht_mensa(), *tu):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")

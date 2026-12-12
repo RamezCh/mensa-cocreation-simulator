@@ -1161,7 +1161,7 @@
         {
           "id": "D4",
           "type": "entry_door",
-          "label": "Store room door (north)",
+          "label": "Door from the lounge to the storage room",
           "x": 6.517,
           "y": 8.742,
           "width_m": 0.75,
@@ -1173,7 +1173,7 @@
         {
           "id": "D5",
           "type": "entry_door",
-          "label": "Store room door (east)",
+          "label": "Storage room door (east)",
           "x": 10.5,
           "y": 9.83,
           "width_m": 0.88,
@@ -1198,109 +1198,88 @@
           "rise_m": 3.0
         },
         {
-          "id": "TR1",
-          "type": "tray_station",
-          "label": "Trays & plates",
-          "x": 9.06,
-          "y": 5.775,
-          "width_m": 0.45,
-          "depth_m": 0.45
-        },
-        {
-          "id": "L1",
-          "type": "food_line",
-          "label": "Warme Theke (chalkboard dishes)",
-          "offering": "main",
-          "counter_slot": "Warm",
-          "x": 7.75,
-          "y": 5.775,
-          "rotation_deg": 0,
-          "width_m": 2.1,
-          "depth_m": 0.58,
-          "noise_db": 58.0,
-          "service_s_per_person": 26,
-          "queue_capacity": 8,
-          "queue_dir_deg": 0,
-          "queue_side_deg": 270,
-          "active_min": [
-            180,
-            390
+          "id": "CT0",
+          "type": "curtain",
+          "label": "Curtain along the counter (lounge side)",
+          "acoustic_loss_db": 10.0,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                2.62,
+                5.603
+              ],
+              [
+                9.27,
+                5.603
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              2.62,
+              5.603
+            ],
+            [
+              9.27,
+              5.603
+            ]
           ]
         },
         {
-          "id": "L2",
-          "type": "food_line",
-          "label": "Kalte Theke (display: salads & snacks)",
-          "offering": "veg",
-          "counter_slot": "Kalt",
-          "x": 5.65,
-          "y": 5.775,
+          "id": "M1",
+          "type": "station",
+          "station_kind": "vending",
+          "label": "Snack machine",
+          "x": 3.75,
+          "y": 6.0,
           "rotation_deg": 0,
-          "width_m": 2.0,
-          "depth_m": 0.58,
-          "noise_db": 56.0,
-          "service_s_per_person": 20,
-          "queue_capacity": 5,
-          "queue_dir_deg": 0,
-          "queue_side_deg": 270,
-          "active_min": [
-            180,
-            390
-          ]
+          "width_m": 0.9,
+          "depth_m": 0.8,
+          "queue_dir_deg": 90,
+          "queue_capacity": 4
         },
         {
-          "id": "S1",
+          "id": "M2",
+          "type": "station",
+          "station_kind": "vending",
+          "label": "Snack and drinks machine",
+          "x": 4.75,
+          "y": 6.0,
+          "rotation_deg": 0,
+          "width_m": 0.9,
+          "depth_m": 0.8,
+          "queue_dir_deg": 90,
+          "queue_capacity": 4
+        },
+        {
+          "id": "M3",
+          "type": "station",
+          "station_kind": "water",
+          "label": "Water fountain (free)",
+          "x": 4.4,
+          "y": 7.68,
+          "rotation_deg": 0,
+          "width_m": 0.8,
+          "depth_m": 0.4,
+          "queue_dir_deg": 270,
+          "queue_capacity": 3
+        },
+        {
+          "id": "M4",
           "type": "station",
           "station_kind": "coffee",
-          "label": "Coffee machine (self-service)",
-          "x": 4.33,
-          "y": 5.775,
+          "label": "Coffee machine",
+          "x": 8.4,
+          "y": 7.6,
           "rotation_deg": 0,
-          "width_m": 0.6,
-          "depth_m": 0.58,
-          "queue_dir_deg": 270
-        },
-        {
-          "id": "K1",
-          "type": "cashier_lane",
-          "label": "Kasse (plexiglass, end of counter)",
-          "x": 3.5,
-          "y": 5.775,
-          "width_m": 0.58,
-          "length_m": 1.0,
-          "rotation_deg": 90,
-          "side_station": false,
-          "service_s_per_person": 18,
-          "queue_capacity": 7,
-          "queue_side_deg": 270,
-          "queue_row_people": 3,
-          "queue_turn_deg": 270
-        },
-        {
-          "id": "CU1",
-          "type": "station",
-          "station_kind": "cutlery",
-          "label": "Cutlery & napkins",
-          "x": 2.79,
-          "y": 5.775,
-          "rotation_deg": 0,
-          "width_m": 0.4,
-          "depth_m": 0.58,
-          "queue_dir_deg": 270
-        },
-        {
-          "id": "DR1",
-          "type": "dish_return",
-          "label": "Tray trolleys",
-          "x": 9.95,
-          "y": 8.3,
-          "rotation_deg": 0,
-          "width_m": 1.1,
+          "width_m": 0.9,
           "depth_m": 0.6,
-          "noise_db": 64.0,
-          "service_s_per_person": 4,
-          "queue_capacity": 4,
-          "queue_dir_deg": 270
+          "queue_dir_deg": 270,
+          "service_s_per_person": 40,
+          "queue_capacity": 4
         },
         {
           "id": "C1",
@@ -1416,7 +1395,38 @@
         {
           "id": "WL1",
           "type": "wall",
-          "label": "Partition west of the counter",
+          "label": "Steel serving counter (low, stays in place)",
+          "width_m": 0.08,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                2.529,
+                5.483
+              ],
+              [
+                9.34,
+                5.483
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              2.529,
+              5.483
+            ],
+            [
+              9.34,
+              5.483
+            ]
+          ]
+        },
+        {
+          "id": "WL2",
+          "type": "wall",
+          "label": "Lounge partition (west)",
           "width_m": 0.075,
           "outline": {
             "kind": "polygon",
@@ -1445,9 +1455,9 @@
           ]
         },
         {
-          "id": "WL2",
+          "id": "WL3",
           "type": "wall",
-          "label": "Partition east of the counter",
+          "label": "Lounge partition (east)",
           "width_m": 0.07,
           "outline": {
             "kind": "polygon",
@@ -1476,7 +1486,7 @@
           ]
         },
         {
-          "id": "WL3",
+          "id": "WL4",
           "type": "wall",
           "label": "Wall",
           "width_m": 0.16,
@@ -1507,7 +1517,7 @@
           ]
         },
         {
-          "id": "WL4",
+          "id": "WL5",
           "type": "wall",
           "label": "Wall",
           "width_m": 0.135,
@@ -1538,9 +1548,9 @@
           ]
         },
         {
-          "id": "WL5",
+          "id": "WL6",
           "type": "wall",
-          "label": "Store room wall (north)",
+          "label": "Storage room wall (north)",
           "width_m": 0.15,
           "outline": {
             "kind": "polygon",
@@ -1569,9 +1579,9 @@
           ]
         },
         {
-          "id": "WL6",
+          "id": "WL7",
           "type": "wall",
-          "label": "Store room wall (north)",
+          "label": "Storage room wall (north)",
           "width_m": 0.15,
           "outline": {
             "kind": "polygon",
@@ -1600,9 +1610,9 @@
           ]
         },
         {
-          "id": "WL7",
+          "id": "WL8",
           "type": "wall",
-          "label": "Store room wall (east)",
+          "label": "Storage room wall (east)",
           "width_m": 0.15,
           "outline": {
             "kind": "polygon",
@@ -1631,9 +1641,9 @@
           ]
         },
         {
-          "id": "WL8",
+          "id": "WL9",
           "type": "wall",
-          "label": "Store room wall (east)",
+          "label": "Storage room wall (east)",
           "width_m": 0.15,
           "outline": {
             "kind": "polygon",
@@ -1662,7 +1672,7 @@
           ]
         },
         {
-          "id": "WL9",
+          "id": "WL10",
           "type": "wall",
           "label": "Vestibule wall (north)",
           "width_m": 0.19,
@@ -1693,7 +1703,7 @@
           ]
         },
         {
-          "id": "WL10",
+          "id": "WL11",
           "type": "wall",
           "label": "Vestibule wall (south)",
           "width_m": 0.2,

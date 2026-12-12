@@ -37,7 +37,7 @@ export default function Scorecard({ runs, refresh, onOpen }: Props) {
       {error && <div className="issue error" role="alert">{error}</div>}
       <div className="row between">
         <h3>Layout comparison scorecard</h3>
-        <span className="muted small">mean ± 95% CI across Monte Carlo seeds · best value per row highlighted</span>
+        <span className="muted small">mean ± 95 % confidence interval across simulated days · best value per row highlighted when the layouts differ</span>
       </div>
       <div className="table-wrap">
         <table className="score">
@@ -66,7 +66,9 @@ export default function Scorecard({ runs, refresh, onOpen }: Props) {
                   {cols.map((r, i) => {
                     const s = r.kpis[k.key];
                     const v = vals[i];
-                    const isBest = v != null && best != null && valid.length > 1 && Math.abs(v - best) < 1e-9;
+                    // only worth pointing out when the layouts differ: a row where everyone ties has no best
+                    const spread = valid.length > 1 ? Math.max(...valid) - Math.min(...valid) : 0;
+                    const isBest = v != null && best != null && spread > 1e-9 && Math.abs(v - best) < 1e-9;
                     return (
                       <td key={r.run_id} className={isBest ? "best" : ""}>
                         <div className="cell-val">

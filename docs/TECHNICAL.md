@@ -212,7 +212,7 @@ Two implementations share the same rules (one for the engine's heatmap, one for 
 
 - **Graph:** every cell inside the room, 8 neighbours. A diagonal step is only allowed if both cells beside it are walkable (free or soft), so no route cuts the corner of a wall or a piece of furniture. A step costs 1 (straight) or √2 (diagonal), times 1 + the mean cost of the two cells (table above). The cost is the same both ways.
 - **Interior walls** (`type: "wall"`, a line of points with a thickness `width_m`) block like the outer wall (code `0`) and take `acoustic_loss_db` (default 10 dB) off sound crossing them; gaps between walls are doorways, so a route into the store room goes through one of its doors. Doors with `role: "internal"` are only drawn (with their swing); nobody arrives or leaves there.
-- **Curtains** (`type: "curtain"`, an open or closed line of points) are soft cells: people can push through them but the router prefers to go around. In the acoustics model a source–listener line that crosses a curtain loses `acoustic_loss_db` (default 6 dB).
+- **Curtains** (`type: "curtain"`, an open or closed line of points) are soft cells: people can push through them but the router prefers to go around. In the acoustics model a source–listener line that crosses a curtain loses `acoustic_loss_db` (default 10 dB, an acoustic curtain; the editor offers light 5, acoustic 10 and heavy 20 dB). Sound only travels the straight line in this model, so a curtain removes its full value; real curtains with gaps above or beside them do less.
 - **Spiral stairs** standing on the floor (TU, outside the south-west door) are hard cells inside their radius; people step on and off at the landing.
 - **Groups on loose chairs:** single chairs (one seat, at most 0.6 m) within 1.3 m of each other count as neighbours, so a party sits on neighbouring chairs the same way it pushes touching tables together.
 - **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from the outside landing into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
@@ -553,7 +553,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 
 Every KPI is computed per simulated day, then summarised over the *n* replications: mean, sample standard deviation (ddof = 1), min, max and the 95 % confidence half-width **1.96 · sd / √n**. With the default 20 replications, typical half-widths are ±0.1–1.6 percentage points for balking, ±0.1–0.3 dB for room level and ±10–25 % of the value for peak queue overflow (see §21). More replications narrow the intervals by √n; the UI allows up to 500.
 
-### 16.2 Dashboard for the Simple view
+### 16.2 Day summary (under the live view)
 
 `runner._dashboard` turns the KPIs into plain-language numbers with a status (good / ok / poor):
 

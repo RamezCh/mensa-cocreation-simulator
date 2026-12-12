@@ -153,6 +153,8 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "peak_lunch_throughput_per_h", label: "Peak lunch throughput", unit: "/h", better: "high", digits: 0 },
   { key: "circularity_pct", label: "Circularity score", unit: "%", better: "high", digits: 0 },
   { key: "mean_food_wait_min", label: "Mean meal wait (queue → cashier)", unit: "min", better: "low", digits: 1 },
+  { key: "mean_purchase_wait_min", label: "Wait at the machines", unit: "min", better: "low", digits: 1 },
+  { key: "snacks_sold", label: "Coffee & snack purchases", unit: "", better: "high", digits: 0 },
   { key: "p90_food_wait_min", label: "P90 meal wait", unit: "min", better: "low", digits: 1 },
   { key: "peak_queue_overflow_people", label: "Peak queue overflow (outside lanes)", unit: "people", better: "low", digits: 0 },
   { key: "queue_balk_rate_pct", label: "Left because queue too long", unit: "%", better: "low", digits: 1 },
@@ -179,14 +181,14 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "peak_room_db", label: "Peak room level", unit: "dB", better: "low", digits: 1 },
 ];
 
-export const STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"] as const;
+export const STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water", "vending"] as const;
 export const STATION_LABEL: Record<string, string> = {
   bakery: "Croissants & pastries (until 11:00)", cutlery: "Cutlery & napkins", topup: "Card top-up (notes only)", yoghurt: "Yoghurt", cake: "Cake", dessert: "Dessert", coffee: "Coffee", fruit: "Fruit",
-  salad: "Salad", soup: "Soup", water: "Water refill",
+  salad: "Salad", soup: "Soup", water: "Water refill", vending: "Snack machine",
 };
 export const STATION_COLOR: Record<string, string> = {
   bakery: "#e9b872", cutlery: "#d9dde3", topup: "#9fd3c7", yoghurt: "#f4f1fb", cake: "#f6d3b5", dessert: "#f3c6d8", coffee: "#c9a27a", fruit: "#ffd76a",
-  salad: "#bfe3a5", soup: "#f2b66d", water: "#a9d8f5",
+  salad: "#bfe3a5", soup: "#f2b66d", water: "#a9d8f5", vending: "#d7c3e0",
 };
 
 export const JOURNEY = [
@@ -196,6 +198,7 @@ export const JOURNEY = [
   { key: "extras", label: "Extras: salad, dessert, coffee, croissants", color: "#c38d2c" },
   { key: "cashier", label: "Cashier", color: "#a85c18" },
   { key: "cutlery", label: "Cutlery & napkins", color: "#8a9697" },
+  { key: "machine", label: "At the machines: coffee, snacks, water", color: "#c38d2c" },
   { key: "seat", label: "Finding a seat", color: "#9b59b6" },
   { key: "eat", label: "Eating", color: "#2b2d42" },
   { key: "study", label: "Studying / working", color: "#4a96e6" },
@@ -206,7 +209,13 @@ export const JOURNEY = [
 export type JourneyKey = (typeof JOURNEY)[number]["key"];
 export const JOURNEY_COLOR: Record<string, string> = Object.fromEntries(JOURNEY.map((j) => [j.key, j.color]));
 
-export function journeyStep(state: string, server?: { kind: string; station_kind: string | null }): JourneyKey {
+/** Steps that exist in a canteen with food counters, and in a co-working space with machines only. */
+export const MENSA_STEPS: JourneyKey[] = ["topup", "tray", "food", "extras", "cashier", "cutlery", "seat", "eat", "study", "talk", "return", "stairs"];
+export const MACHINE_STEPS: JourneyKey[] = ["machine", "seat", "eat", "study", "talk", "stairs"];
+export const servesFood = (features: { type: string }[]) => features.some((f) => f.type === "food_line");
+
+export function journeyStep(state: string, server?: { kind: string; station_kind: string | null }, machinesOnly = false): JourneyKey {
+  if (machinesOnly && state === "AT_STATION") return "machine";
   switch (state) {
     case "QUEUE_FOOD": return "food";
     case "QUEUE_CASHIER": return "cashier";
@@ -411,4 +420,31 @@ export function foodSlots(layout: Layout): [string, number][] {
     c.set(sl, (c.get(sl) ?? 0) + 1);
   }
   return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/* ---------- Noise bands ----------
+   Four named bands, the same words the day summary uses (dashboard soundLike): one scale for every
+   noise map, table colour and legend. Light to dark and cream to red, so they also read in greyscale
+   and for red-green colour blindness. */
+export const NOISE_BANDS = [
+  { upTo: 55, label: "Quiet", hint: "like a library", rgb: [244, 241, 228] as [number, number, number] },
+  { upTo: 62, label: "Conversation", hint: "normal talking", rgb: [246, 211, 138] as [number, number, number] },
+  { upTo: 68, label: "Busy", hint: "like a busy restaurant", rgb: [237, 140, 79] as [number, number, number] },
+  { upTo: Infinity, label: "Loud", hint: "hard to concentrate", rgb: [190, 54, 52] as [number, number, number] },
+];
+export function noiseBand(db: number) {
+  return NOISE_BANDS.find((b) => db <= b.upTo) ?? NOISE_BANDS[NOISE_BANDS.length - 1];
+}
+export const noiseRgb = (db: number): [number, number, number] => noiseBand(db).rgb;
+export const noiseCss = (db: number) => rgbCss(noiseRgb(db));
+export const bandRange = (i: number) =>
+  i === 0 ? `≤ ${NOISE_BANDS[0].upTo} dB` : i === NOISE_BANDS.length - 1 ? `> ${NOISE_BANDS[i - 1].upTo} dB` : `${NOISE_BANDS[i - 1].upTo}–${NOISE_BANDS[i].upTo} dB`;
+
+/** Sequential purple for counts (people giving up). */
+export function purples(t: number): string {
+  const x = Math.max(0, Math.min(1, t));
+  const a = [242, 238, 248], b = [158, 127, 196], c = [84, 39, 143];
+  const [p, q, f] = x < 0.6 ? [a, b, x / 0.6] : [b, c, (x - 0.6) / 0.4];
+  const col = p.map((v, k) => Math.round(v + (q[k] - v) * f));
+  return `rgb(${col[0]},${col[1]},${col[2]})`;
 }

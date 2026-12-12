@@ -16,14 +16,17 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 
 1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
-3. The app opens in the **Simple view** for the TU Mensa Cafeteria:
-   - **How will the room be used?** Pick *Mensa*, *Hackathon* or *Empty room*, or one of the five **architect's scenarios** (quiet and active, live music, group and focused work, games and recreation, talks and presentations).
-   - **Add areas:** switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit.
-   - **See what happens:** *Simulate a day* runs 20 simulated days and shows the replay of one day and a dashboard: how full it gets, whether people find a seat, how calm it feels, how well the space is used, the wait for food, who gave up, and whether the spiral stairs become a bottleneck, plus an hour-by-hour chart and short advice.
+3. The app opens in **Architect** with the TU Co-Creation Hub:
+   - **Pick a setup** in the list at the top: *Co-working*, *Hackathon*, *Empty room*, one of the five **architect's scenarios** (quiet and active, live music, group and focused work, games and recreation, talks and presentations), the comparison *Group and focused work (modular chairs)*, the BHT Mensa or one of your own plans. With nothing selected, the right panel shows the architect's description of the setup.
+   - **Areas:** in the same panel, switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit. Areas the setup is meant to have are on already.
+   - **Simulate** runs 20 simulated days and opens the **Live** tab: the replay of one day, and under it a summary of how full it gets, whether people find a seat, how calm it feels, how well the space is used, the wait for food, who gave up and whether the spiral stairs become a bottleneck, with an hour-by-hour chart. **Results** has the detailed numbers and maps.
    - The floor plan zooms with the mouse wheel, by pinching or with **+ / − / Fit**; drag the floor to move around. A scale bar shows the real size. Labels that don't fit their box at the current zoom are hidden and appear when you zoom in (hover shows the full name).
-4. Press **Architect mode** (top right) for the full interface described below. **Simple view** takes you back.
 
-The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts**, **Menu** and **Personas**. For BHT and TU, this week's menu is loaded automatically.
+The tabs at the top follow the order you work in: **Architect → Live → Results**, plus **Compare**, **Menu** and **Personas**. For BHT, this week's menu is loaded automatically.
+
+**The TU hub is a co-creation and co-working space, not a canteen.** There is no food counter, no cashier and no menu. The old steel serving counter stays (it can't be removed) as a low wall, with a curtain on the lounge side against the noise of the hall. Behind it is a **lounge** with two snack machines, a free water fountain and a coffee machine; snack and coffee machines take cash, coins or card, so people pay at the machine and nobody needs a card top-up. The lounge furniture depends on the setup (sofas for co-working, table soccer for games, table tennis for the hackathon). The **storage room** behind the lounge, with its two doors, stays empty. All TU setups share this base room; each setup only adds its own furniture. In the live view the visitor journey is shorter (*At the machines → Finding a seat → Eating / Studying / Talking*), and the Results cards show *Coffee & snack purchases* and *Wait at the machines* instead of meal waits.
+
+**Modular high-back chair (comparison):** one seat, 60 × 60 cm, seat height 40 cm, with a 2 m high back that closes two sides like an L (the other two stay open) and a socket in the armrest. The high back blocks about 6 dB of sound (an assumption: less than a 10 dB curtain, because two sides stay open). *Group and focused work (modular chairs)* is the architect's scenario 3 with each study desk in a curtained nook replaced by one modular chair and a small side table: same seats, same curtains, same visitors. Compare it with the original in **Compare**. You can also place the chair from the library (*Furniture*), alone, in pairs across a small table or four back to back as a cross.
 
 ---
 
@@ -77,7 +80,7 @@ People give up and leave if the queue looks too long, if they find no seat withi
 - **Keyboard:** `R` rotates by 90°, `Shift+R` by 15°, `Delete` removes the item, `Ctrl+D` duplicates it, `Ctrl+Z` undoes, arrow keys nudge it.
 
 ### Editing the plan on the canvas (for architects)
-From the simple view, press **✏️ Edit this plan** under the room choices. The editor opens with that plan. Above the plan there are two modes:
+Open the plan in **Architect**. Above the plan there are two modes:
 
 **Furniture & parts** (default)
 - Click a table, sofa, counter, door, stair, column or area to select it. A dashed blue frame appears with its size in metres.
@@ -96,7 +99,7 @@ From the simple view, press **✏️ Edit this plan** under the room choices. Th
 - The right panel shows the selected corner's exact position and the length of its two walls; type a number to place it exactly.
 - People only ever walk inside the outline. Furniture left outside is flagged in red.
 
-**Saving:** **Save** keeps your changes under the same name: the simple view then uses your version. **Reset to original** brings the original back. **Save as…** stores it as a new plan, which appears in the simple view under **Your plans**.
+**Saving:** **Save** keeps your changes under the same name. **Reset to original** brings the original back. **Save as…** stores it as a new plan, which appears in the setup list at the top.
 
 ### Adding furniture (left panel)
 Click a piece of furniture in the **Furniture palette** to drop it in the middle of the room, then drag it where you want: standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers and phone pods.
@@ -169,7 +172,7 @@ Press **▶ Run simulation**. A run takes a few seconds, then the app opens the 
 - **Replay any moment:** drag the timeline, type a time into **Go to** (for example 12:47), step with **−10 min / −1 min / +1 min / +10 min**, or use the quick buttons (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30). You can pause, jump and play again as often as you like.
 - **Heatmap** (under the controls):
   - **Traffic (last 15 min)**: where people walked and queued in the 15 minutes before the clock time. Pale yellow = a few people, red/purple = many.
-  - **Noise right now**: a sound map of the whole room at that moment (blue = quiet, red = loud).
+  - **Noise right now**: a sound map of the whole room at that moment, in four bands: quiet (up to 55 dB, like a library), conversation (55–62), busy (62–68, like a busy restaurant) and loud (above 68). Tables use the same colours.
   - **Traffic + noise**: both at once: the noise colours underneath, busy walkways shaded purple on top.
   - **None**: just the people.
 - **Dot colours** show the journey step (tray, food queue, cashier, eating, …). Switch to **Who (persona)** to colour by visitor type instead.
@@ -200,18 +203,18 @@ Each number shows "± …": the range you can expect, because every simulated da
 - **Why people found nothing**: no dish for their diet, nothing within their budget, the queue was too long for every dish they would eat, or they didn't fancy any dish.
 - **Who ate what**: each persona against each dish, plus what they spent on average and how many left because nothing fit them.
 
-The **More KPIs** list adds *Left: nothing on the menu for them*, *Bought a snack instead of a meal*, *Came along with friends, no food*, *Groups that split up to buy food*, *Time until a split group is together again* and *Turnover*.
+**All numbers** (folded away at the bottom of the right panel) adds *Left: nothing on the menu for them*, *Bought a snack instead of a meal*, *Came along with friends, no food*, *Groups that split up to buy food*, *Time until a split group is together again* and *Turnover*.
 
 ### The coloured floor plan
-Choose a question above the plan:
-- **How full are the seats?** Table colour = share of seats used (morning or lunch).
+Choose a question above the plan. The legend sits right above the plan, and the colours stay inside the walls.
+- **How full are the seats?** Table colour and the number on it = share of seats used (morning or lunch).
 - **Where do people walk?** A traffic heatmap: how many people pass through each square metre per hour, averaged over all simulated days (morning or lunch). Purple shows the busiest walkways and queue areas.
 - **Walking + noise**: the noise map with the traffic shaded purple on top, to see where busy walkways run through loud areas.
-- **How loud is it?** A noise map; red dots mark where people left because of noise.
-- **How long are the queues?** Every tray cart, counter, station and cashier with its longest queue compared with the space it has. A red ring means the queue spills into the walkway.
-- **Where did people give up?** Seats people wanted but could not get.
+- **How loud is it?** A noise map in the same four bands as the live view (quiet, conversation, busy, loud); the number on each table is the average level there, and dark dots mark where people left because of noise.
+- **How long are the queues?** Every point that had a queue, with a label *longest queue / people the marked area holds*. A red label means the queue spills into the walkway.
+- **Where did people give up?** Tables shaded purple by how many people per day wanted a seat there but found it full or too loud; the number is people per day.
 
-Click a table to see all its numbers on the right. The tables on the right list every service point and every persona (visitors, gave up, left because of noise, average sound level, average wait).
+Click a table to see its numbers on the right. The right panel lists every service point (longest queue, how busy, people served) and, under **Who had a good day?**, every persona: visitors, how many gave up, how many left because it was too loud, the average level they heard against the most they put up with, and their wait.
 
 ### The chart
 It shows how many people are doing what through the day, plus the room sound level (dark red line). **By persona** shows who is in the room when, for example whether the master students studying in the morning leave when the 12:15 lecture-break rush arrives. **Queues** shows queue lengths over time.
@@ -302,7 +305,7 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
   - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
   - Cutlery at the west end of the counter next to the cashier, tray trolleys in the passage east of the counter.
   - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
-  - Eight setups share the same room: **Mensa** (the tables above), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider), **Empty room**, and the architect's five scenarios, measured from the drawings: **1 Quiet and active** (a small stage with 24 event chairs, three curtained study nooks, informal chairs), **2 Live music** (a 6 × 5 module stage, two social circles, audience chairs), **3 Group and focused work** (a 6-seat and a 12-seat table, five curtained study nooks), **4 Games and recreation** (table tennis, a curtained small-group corner, lounge chairs) and **5 Talks and presentations** (a 5 × 6 module stage with 23 audience chairs). Wavy lines on the plans are curtains: people can push through them but prefer to walk around, and they take about 6 dB off the sound passing through. People in a group sit on neighbouring chairs.
+  - Eight setups share the same room: **Mensa** (the tables above), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider), **Empty room**, and the architect's five scenarios, measured from the drawings: **1 Quiet and active** (a small stage with 24 event chairs, three curtained study nooks, informal chairs), **2 Live music** (a 6 × 5 module stage, two social circles, audience chairs), **3 Group and focused work** (a 6-seat and a 12-seat table, five curtained study nooks), **4 Games and recreation** (table tennis, a curtained small-group corner, lounge chairs) and **5 Talks and presentations** (a 5 × 6 module stage with 23 audience chairs). Wavy lines on the plans are curtains: people can push through them but prefer to walk around, and they take about 10 dB off the sound passing through (an acoustic curtain; about half as loud). In the curtain's properties you can switch between light (5 dB), acoustic (10 dB) and heavy (20 dB) curtains. People in a group sit on neighbouring chairs.
   - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
 
   Kitchen depth, counter order and table positions are estimated from the photos.

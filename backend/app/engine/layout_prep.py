@@ -10,6 +10,7 @@ from .. import geometry as G
 from ..acoustics import AcousticField
 from ..schemas import Layout, TASKS
 from .constants import (
+    MACHINE_KINDS,
     BORROW_RADIUS_M, CALM_BLOCKED_TASKS, KIND_OF, LOUNGE_WORDS, PERIODS, QUEUE_ROW_PEOPLE,
     SEAT_PREFS, SERVER_DEFAULTS, STAIR_CLIMB_MIN_PER_M, STATION_HOURS, STATION_SERVICE_S, TASK_IDX,
     ZONE_CALM, ZONE_LOUD,
@@ -127,7 +128,7 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     static_E = np.stack([fld.static_energy(t) for t in range(T)], axis=1) if fld.m else np.zeros((0, T))
     nav = nav_grid(layout)
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
-                          [it.id for it in items], servers, any(s["kind"] == "cashier" for s in servers),
+                          [it.id for it in items], servers, _flow_enabled(servers),
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
                           NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout))
 
@@ -162,6 +163,14 @@ def stair_specs(layout: Layout) -> List[dict]:
                         "ent": [k for k, s in enumerate(ent_src) if s == f.id],
                         "ext": [k for k, s in enumerate(ext_src) if s == f.id]})
     return out
+
+
+def _flow_enabled(servers: List[dict]) -> bool:
+    """People queue and buy when there is a cashier, or, in a space without food service, machines to buy from."""
+    if any(s["kind"] == "cashier" for s in servers):
+        return True
+    return not any(s["kind"] == "food" for s in servers) and any(
+        s["kind"] == "station" and s["station_kind"] in MACHINE_KINDS for s in servers)
 
 
 def _server_specs(layout: Layout) -> List[dict]:

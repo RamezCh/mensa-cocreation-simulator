@@ -1,10 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation, Vec } from "../types";
 import "./floorplan-view.css";
 import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlinePolygon, rectOutline, setOutline, svgPath, wavyPath, withFeatureOutline, type Outline } from "../shapes";
 import { AREA_TONES, LIB_MIME } from "../library";
 import { Icon } from "../icons";
-import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -152,8 +152,6 @@ function heatImage(layer: HeatLayer) {
   }
 }
 
-const DB_MIN = 45;
-const DB_MAX = 75;
 
 type BoxT = { cx: number; cy: number; w: number; d: number; ang: number; circle: boolean; rotatable: boolean; axes: "both" | "w" };
 type Target = { kind: "item" | "feature"; id: string };
@@ -309,6 +307,7 @@ function nearestEdge(poly: [number, number][], x: number, y: number) {
 function Floorplan(p: Props) {
   const live = !!(p.liveDots || p.liveSource);
   const svgRef = useRef<SVGSVGElement>(null);
+  const wallMaskId = `wall-openings-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const [drag, setDrag] = useState<Drag>(null);
   const tool: Tool = p.tool ?? "select";
   const wallEdit = tool === "walls";
@@ -682,7 +681,7 @@ function Floorplan(p: Props) {
       const g = p.result.grid;
       const both = p.overlay === "both";
       if ((p.overlay === "acoustic" || both) && g.layers[p.period])
-        layers.push({ ...g, values: g.layers[p.period], color: (v) => heatRgb((v - DB_MIN) / (DB_MAX - DB_MIN)), opacity: both ? 0.5 : 0.72 });
+        layers.push({ ...g, values: g.layers[p.period], color: (v) => noiseRgb(v), opacity: both ? 0.55 : 0.8 });
       if ((p.overlay === "traffic" || both) && g.traffic?.[p.period]) {
         const top = p95(g.traffic[p.period]);
         const vals = g.traffic[p.period].map((row) => row.map((v) => (v != null && v > (both ? 0.12 : 0.04) * top ? v : null)));
@@ -752,7 +751,6 @@ function Floorplan(p: Props) {
           return (
             <g key={f.id} className={`${cls} swing-door`} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${e.angle})`}>
               <rect x={-w / 2} y={-0.12} width={w} height={0.24} className="door-hit" />
-              <line x1={-w / 2} x2={w / 2} y1={0} y2={0} className="door-gap" />
               {hinges.map(([hx, L], k) => {
                 const dir = hx < 0 ? 1 : -1;
                 return (
@@ -898,7 +896,7 @@ function Floorplan(p: Props) {
           <g key={f.id} className={`${cls} curtain`} onPointerDown={down}>
             <path d={svgPath(pts, closed)} className="curtain-hit" />
             <path d={wavyPath(pts, closed)} className="curtain-line" />
-            <title>{`${f.label ?? "Curtain"} · people can push through but prefer to go around; about ${f.acoustic_loss_db ?? 6} dB less sound through it`}</title>
+            <title>{`${f.label ?? "Curtain"} · people can push through but prefer to go around; about ${f.acoustic_loss_db ?? 10} dB less sound through it`}</title>
           </g>
         );
       }
@@ -976,26 +974,45 @@ function Floorplan(p: Props) {
     }
   }
 
-  function itemFill(it: Item): { fill: string; label?: string } {
+  /** Dark text on light fills, white on dark ones. */
+  const inkFor = (css: string) => {
+    const m = css.match(/\d+(\.\d+)?/g);
+    if (!m) return undefined;
+    const [r, g, b] = m.slice(0, 3).map(Number).map((c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.25 ? "#ffffff" : undefined;
+  };
+  const maxBalk = Math.max(1, ...Object.values(metrics).map((m) => m?.balk_desired ?? 0));
+
+  function itemFill(it: Item): { fill: string; label?: string; ink?: string } {
     const m = metrics[it.id];
     const seating = it.modes.some((mm) => mm.seat_capacity > 0);
     if (p.liveDb) {
       const idx = p.layout.items.indexOf(it);
       const db = p.liveDb[idx];
       if (db == null || !seating) return { fill: "#ececec" };
-      return { fill: loudness((db - 50) / 22) };
+      return { fill: noiseCss(db) };
     }
     if (showResults && m) {
       if (p.overlay === "occupancy") {
         const u = m[`util_${p.period}`];
         if (!seating || u == null) return { fill: "#e6e6e6" };
-        return { fill: greens(u / 100), label: `${Math.round(u)}%` };
+        const f = greens(u / 100);
+        return { fill: f, label: `${Math.round(u)}%`, ink: inkFor(f) };
       }
       if (p.overlay === "acoustic") {
         const db = m[`mean_db_${p.period}`];
-        return { fill: "rgba(255,255,255,0.55)", label: db != null ? `${db}` : undefined };
+        if (db == null || !seating) return { fill: "#e6e6e6" };
+        const f = noiseCss(db);
+        return { fill: f, label: `${Math.round(db)}`, ink: inkFor(f) };
       }
-      if (p.overlay === "balking" || p.overlay === "queues" || p.overlay === "traffic" || p.overlay === "both") return { fill: seating ? "rgba(255,255,255,0.75)" : "#e6e6e6" };
+      if (p.overlay === "balking") {
+        const b = m.balk_desired ?? 0;
+        if (!seating) return { fill: "#e6e6e6" };
+        if (b < 0.05) return { fill: "#f7f6f2" };
+        const f = purples(0.15 + 0.85 * Math.sqrt(b / maxBalk));
+        return { fill: f, label: b >= 10 ? `${Math.round(b)}` : `${round(b, 1)}`, ink: inkFor(f) };
+      }
+      if (p.overlay === "queues" || p.overlay === "traffic" || p.overlay === "both") return { fill: seating ? "rgba(255,255,255,0.75)" : "#e6e6e6" };
     }
     if (it.color) return { fill: it.color };
     if (it.properties.is_call_pod) return { fill: "#d9c8ef" };
@@ -1054,6 +1071,21 @@ function Floorplan(p: Props) {
         </g>
       );
     }
+    if (it.decor === "table_soccer") {
+      // pitch with a halfway line and the player rods across it (rods run along the short side)
+      const long = w >= d, L = long ? w : d, S = long ? d : w;
+      const rods = [-0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375].filter((f) => f !== 0).map((f) => f * L * 0.95);
+      const line = (k: string, a: number, cls: string) => long
+        ? <line key={k} x1={a} x2={a} y1={-S / 2} y2={S / 2} className={cls} />
+        : <line key={k} y1={a} y2={a} x1={-S / 2} x2={S / 2} className={cls} />;
+      return (
+        <g pointerEvents="none" className="tt">
+          <rect x={-w / 2 + 0.05} y={-d / 2 + 0.05} width={w - 0.1} height={d - 0.1} className="tt-edge" />
+          {line("half", 0, "tt-mid")}
+          {rods.map((r, i) => line(`r${i}`, r, "tt-net"))}
+        </g>
+      );
+    }
     return null;
   }
 
@@ -1073,7 +1105,7 @@ function Floorplan(p: Props) {
     const { width: w, depth: d, height: h } = it.dimensions_m;
     const sel = p.selection?.kind === "item" && p.selection.id === it.id;
     const issue = issuesByItem[it.id];
-    const { fill, label } = itemFill(it);
+    const { fill, label, ink } = itemFill(it);
     const mode = activeMode(it, p.minute);
     const tall = h >= 1.4;
     const quiet = !!it.decor || (Math.max(w, d) <= 0.6 && (mode?.seat_capacity ?? 0) <= 1);
@@ -1088,7 +1120,13 @@ function Floorplan(p: Props) {
     ].filter(Boolean).join("\n");
     const minSide = it.shape === "circle" ? w * 0.8 : Math.min(w, d);
     const fsRaw = Math.min(LABEL_MAX_PX / ppm, minSide * 0.36);
-    const fs = fsRaw * ppm >= LABEL_MIN_PX ? fsRaw : 0;
+    let fs = fsRaw * ppm >= LABEL_MIN_PX ? fsRaw : 0;
+    if (label) {
+      // result values (84%, 63 dB) are what the map is for: fit them to the table's width instead
+      const vb = visibleBox(w, d, it.rotation_deg);
+      const fit = Math.min(LABEL_MAX_PX / ppm, minSide * 0.55, (vb.w * 0.9) / (Math.max(2, label.length) * 0.6 * 1.15));
+      fs = fit * ppm >= 7.5 ? fit : 0;
+    }
     return (
       <g key={it.id} transform={`translate(${it.x_m} ${it.y_m}) rotate(${it.rotation_deg})`}
         className={`item ${sel ? "selected" : ""} ${issue ?? ""} ${tall ? "tall" : ""} ${!it.properties.is_moveable ? "fixed" : ""}`}
@@ -1103,7 +1141,7 @@ function Floorplan(p: Props) {
         {softSeat(it)}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">
           {p.liveDb || fs === 0 ? null : label ? (
-            <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15}>{label}</text>
+            <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15} style={ink ? { fill: ink, stroke: "none" } : undefined}>{label}</text>
           ) : (
             <>
               {mode && mode.seat_capacity > 0 && !quiet && <text className="ilabel" y={marks.length ? -fs * 0.1 : fs * 0.35} fontSize={fs}>{mode.seat_capacity}</text>}
@@ -1127,6 +1165,18 @@ function Floorplan(p: Props) {
   }
 
   const markers: JSX.Element[] = [];
+  const placedPills: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  /** Move a label up until it no longer overlaps an earlier one. */
+  const placePill = (cx: number, y: number, w: number, h: number) => {
+    let top = y;
+    for (let k = 0; k < 12; k++) {
+      const hit = placedPills.find((r) => cx - w / 2 < r.x1 && cx + w / 2 > r.x0 && top < r.y1 && top + h > r.y0);
+      if (!hit) break;
+      top = hit.y0 - h - 0.06;
+    }
+    placedPills.push({ x0: cx - w / 2, y0: top, x1: cx + w / 2, y1: top + h });
+    return top;
+  };
   if (p.overlay === "queues" && p.result?.servers) {
     for (const f of room.features) {
       const m = p.result.servers[f.id];
@@ -1139,11 +1189,24 @@ function Floorplan(p: Props) {
         [qx, qy] = queueSpot(qg, 1);
       }
       const over = m.peak_queue > m.queue_capacity;
-      const r = Math.min(1.6, 0.25 + 0.14 * Math.sqrt(m.peak_queue));
+      const peak = Math.round(m.peak_queue);
+      if (peak === 0) continue;
+      const fsq = 11 / ppm;
+      const txt = `${peak} / ${m.queue_capacity}`;
+      const pw = (txt.length * 0.62 + 1.2) * fsq, ph = fsq * 1.75;
+      const r = Math.min(1.4, 0.18 + 0.12 * Math.sqrt(m.peak_queue));
       markers.push(
-        <g key={`q${f.id}`}>
-          <circle cx={qx} cy={qy} r={r} fill={heat(m.utilization_lunch_pct / 100)} className={`queue-marker ${over ? "over" : ""}`} />
-          <text x={qx} y={qy + 0.11} className="ilabel strong" fontSize={0.3}>{`${Math.round(m.peak_queue)}/${m.queue_capacity}`}</text>
+        <g key={`q${f.id}`} className={`queue-pill ${over ? "over" : ""} ${peak === 0 ? "idle" : ""}`}>
+          <circle cx={qx} cy={qy} r={r} className="queue-area" />
+          {(() => {
+            const top = placePill(qx, qy - r - ph - 0.05, pw, ph);
+            return (
+              <>
+                <rect x={qx - pw / 2} y={top} width={pw} height={ph} rx={ph / 2} />
+                <text x={qx} y={top + ph / 2 + fsq * 0.36} fontSize={fsq}>{txt}</text>
+              </>
+            );
+          })()}
           <title>{`${m.label}: peak queue ${m.peak_queue} people (marked area holds ${m.queue_capacity}), mean ${m.mean_queue_lunch} at lunch, utilisation ${m.utilization_lunch_pct}%, served ${m.served_people}/day${m.minutes_over_capacity ? `, ${m.minutes_over_capacity} min over capacity` : ""}`}</title>
         </g>,
       );
@@ -1154,33 +1217,26 @@ function Floorplan(p: Props) {
       const ex = metrics[it.id]?.noise_exits ?? 0;
       if (ex > 0.05)
         markers.push(
-          <circle key={`ex${it.id}`} cx={it.x_m + 0.45} cy={it.y_m - 0.3} r={Math.min(0.55, 0.1 + 0.11 * Math.sqrt(ex))} className="exit-marker">
+          <circle key={`ex${it.id}`} cx={it.x_m + 0.45} cy={it.y_m - 0.3} r={Math.min(0.32, 0.08 + 0.07 * Math.sqrt(ex))} className="exit-marker">
             <title>{`${ex} early noise exits / day (people, mean over seeds)`}</title>
           </circle>,
         );
     }
   if (showResults && p.overlay === "balking") {
-    for (const it of p.layout.items) {
-      const b = metrics[it.id]?.balk_desired ?? 0;
-      if (b > 0.05)
-        markers.push(
-          <g key={`bk${it.id}`}>
-            <circle cx={it.x_m} cy={it.y_m} r={Math.min(0.75, 0.2 + 0.15 * Math.sqrt(b))} className="balk-marker" />
-            <text x={it.x_m} y={it.y_m + 0.1} className="ilabel strong white" fontSize={0.28}>{round(b, 1)}</text>
-            <title>{`${b} unserved visitors / day wanted this seat (mean over seeds)`}</title>
-          </g>,
-        );
-    }
     const db = p.result?.door_balks ?? 0;
     if (db > 0.05)
-      for (const f of room.features.filter((ff) => ff.type === "entry_door"))
+      for (const f of room.features.filter((ff) => ff.type === "entry_door" && ff.role !== "internal")) {
+        const fsq = 11 / ppm, txt = `${round(db, 1)} at the door`;
+        const pw = (txt.length * 0.56 + 1.2) * fsq, ph = fsq * 1.75;
+        const cx = (f.x ?? 0) - 1.6, cy = f.y ?? 0;
         markers.push(
-          <g key={`door${f.id}`}>
-            <circle cx={(f.x ?? 0) + 0.9} cy={f.y} r={0.25 + 0.25 * Math.sqrt(db)} className="balk-marker" />
-            <text x={(f.x ?? 0) + 0.9} y={(f.y ?? 0) + 0.1} className="ilabel strong white" fontSize={0.28}>{round(db, 1)}</text>
+          <g key={`door${f.id}`} className="balk-pill">
+            <rect x={cx - pw / 2} y={cy - ph / 2} width={pw} height={ph} rx={ph / 2} />
+            <text x={cx} y={cy + fsq * 0.36} fontSize={fsq}>{txt}</text>
             <title>{`${db} visitors / day found no furniture allowing their task at all`}</title>
           </g>,
         );
+      }
   }
 
   const editLayer = (() => {
@@ -1389,13 +1445,29 @@ function Floorplan(p: Props) {
         <pattern id="hatch-solid" width="0.2" height="0.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="0.2" stroke="rgba(60,56,52,0.22)" strokeWidth="0.03" />
         </pattern>
+        {/* Heat maps stay inside the room */}
+        <clipPath id={`${wallMaskId}-room`}><polygon points={poly.map((v) => v.join(",")).join(" ")} /></clipPath>
+        {/* Door openings are cut out of the walls and windows (not painted over), so the heat maps show through them */}
+        <mask id={wallMaskId} maskUnits="userSpaceOnUse" x={-1000} y={-1000} width={2000} height={2000}>
+          <rect x={-1000} y={-1000} width={2000} height={2000} fill="white" />
+          {room.features.filter((f) => f.type === "entry_door" && f.swing && f.x != null).map((f) => {
+            const e0 = nearestEdge(poly, f.x!, f.y!);
+            const ang = f.rotation_deg != null ? f.rotation_deg : e0.angle;
+            const w = f.width_m ?? 0.9;
+            return <line key={f.id} x1={-w / 2} x2={w / 2} y1={0} y2={0} stroke="black" strokeWidth={0.3}
+              transform={`translate(${f.x} ${f.y}) rotate(${ang})`} />;
+          })}
+        </mask>
       </defs>
       <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-floor" />
       <g>{gridLines}</g>
-      {heatImgs.map((im, k) => (
-        <image key={k} href={im.href} x={im.x0} y={im.y0} width={im.nx * im.cell} height={im.ny * im.cell}
-          preserveAspectRatio="none" style={{ imageRendering: "auto" }} pointerEvents="none" />
-      ))}
+      <g clipPath={`url(#${wallMaskId}-room)`}>
+        {heatImgs.map((im, k) => (
+          <image key={k} href={im.href} x={im.x0} y={im.y0} width={im.nx * im.cell} height={im.ny * im.cell}
+            preserveAspectRatio="none" style={{ imageRendering: "auto" }} pointerEvents="none" />
+        ))}
+      </g>
+      <g mask={`url(#${wallMaskId})`}>
       {room.open_edges?.length ? (() => {
         const onSeg = (q: [number, number], s: number[]) => {
           const [x1, y1, x2, y2] = s, dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
@@ -1421,8 +1493,10 @@ function Floorplan(p: Props) {
         if (start < 0) return <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />;
         return <>{walls.map((w, k) => <polyline key={k} points={w} className="room-wall" />)}{open}</>;
       })() : <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />}
+      </g>
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
-      {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
+      <g mask={`url(#${wallMaskId})`}>{room.features.filter((f) => f.type === "wall" || f.type === "window_wall").map(renderFeature)}</g>
+      {room.features.filter((f) => !["power_outlet", "tray_station", "zone", "wall", "window_wall"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
       {p.editable && !showResults && !live && (
         <g className="queue-guides" pointerEvents="none">

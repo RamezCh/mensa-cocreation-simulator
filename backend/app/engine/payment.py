@@ -8,6 +8,7 @@ from typing import Dict, Optional
 
 from .agents import Group
 from .constants import (
+    MACHINE_SNACK_MIN_COFFEE,
     CHOICE_QUEUE_WEIGHT, DIET_IDX, NOMATCH_REASONS, NOTHING_UTILITY, PG_IDX, PRICES,
     SNACK_NOTHING_TO_RETURN, SPEND_SPREAD, TRAY_PURCHASES, WANDER_PROB,
 )
@@ -214,9 +215,40 @@ class PaymentMixin:
             c.join_at += int(self.rng.integers(1, 3))
         self.joiners.append(c)
 
+    def machine_purchase(self, g: Group, t: int, kind: str) -> str:
+        """A space without food service (no counters, no cashiers): people buy from the machines and pay there by
+        cash, coins or card, so nobody is turned away for money. A meal becomes a snack from the snack machine
+        (plus a coffee for coffee drinkers); a coffee break is the coffee machine or the snack machine; the water
+        fountain is free and visited on the way back. A long queue at a machine means doing without, not leaving."""
+        p = g.persona
+        coffee = p.station_probs.get("coffee", 0.0)
+        if kind in TRAY_PURCHASES:
+            want = ["vending"] + (["coffee"] if self.rng.random() < coffee else [])
+        else:
+            want = ["coffee" if self.rng.random() < max(MACHINE_SNACK_MIN_COFFEE, min(0.9, coffee + 0.3)) else "vending"]
+        want = [k for k in want if any(sv.is_open(t) for sv in self.stations_by_kind.get(k, []))]
+        post = ["water"] if (self.rng.random() < p.station_probs.get("water", 0.0)
+                             and any(sv.is_open(t) for sv in self.stations_by_kind.get("water", []))) else []
+        if not want and not post:
+            return "skip"
+        first = [sv for sv in self.stations_by_kind[(want or post)[0]] if sv.is_open(t)]
+        if min(sv.work() for sv in first) > p.queue_patience_min:
+            return "skip"
+        g.topup_n, g.topup_first, g.topup_forgot = 0, False, False
+        g.purchase, g.queue_start = ("snack" if want else "none"), t
+        g.plan, g.post, g.paid = want, post, False
+        if not want:
+            g.paid = True
+            self.visit_next(g, t, g.post)
+            return "queued"
+        self.start_flow(g, t, None, None)
+        return "queued"
+
     def begin_purchase(self, g: Group, t: int, kind: str) -> str:
         if not self.flow_on or kind == "none":
             return "skip"
+        if not self.lanes:
+            return self.machine_purchase(g, t, kind)
         open_l = [s for s in self.lanes if s.is_open(t)]
         if not open_l:
             return "skip"

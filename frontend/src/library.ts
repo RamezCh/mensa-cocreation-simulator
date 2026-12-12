@@ -216,12 +216,12 @@ export function buildLibrary(presets: FurniturePreset[], custom: FurniturePreset
     { id: "loud", group: "acoustics", label: "Loud area", meta: "Group work, calls and talking", keywords: "zone social", glyph: { kind: "area", tone: AREA_TONES.loud.stroke, dashed: true },
       make: (c) => area(c, rectOutline(snap10(c.x - 2), snap10(c.y - 1.5), snap10(c.x + 2), snap10(c.y + 1.5), 0.3), { zone_kind: "loud", label: "Loud area" }) },
 
-    { id: "curtain", group: "acoustics", label: "Curtain", meta: "3 m · about −6 dB, people can push through", keywords: "drape partition soft",
+    { id: "curtain", group: "acoustics", label: "Curtain", meta: "3 m · about −10 dB, people can push through", keywords: "drape partition soft",
       glyph: { kind: "curtain" },
       make: (c) => {
         const pts: Vec[] = [[snap10(c.x - 1.5), snap10(c.y)], [snap10(c.x), snap10(c.y)], [snap10(c.x + 1.5), snap10(c.y)]];
         const id = nextFeatureId(c.layout, "CT");
-        return { feature: withFeatureOutline({ id, type: "curtain", label: "Curtain", acoustic_loss_db: 6 }, { kind: "polygon", open: true, points: pts, radii: [] }) };
+        return { feature: withFeatureOutline({ id, type: "curtain", label: "Curtain", acoustic_loss_db: 10 }, { kind: "polygon", open: true, points: pts, radii: [] }) };
       } },
     { id: "floor", group: "environment", label: "Floor area", meta: "Rug, terrace or finish · no effect on people", keywords: "zone rug carpet terrace", glyph: { kind: "area", tone: "#8a837d" },
       make: (c) => area(c, rectOutline(snap10(c.x - 1.5), snap10(c.y - 1), snap10(c.x + 1.5), snap10(c.y + 1)), { label: "Floor area", color: FINISHES[1].color }) },

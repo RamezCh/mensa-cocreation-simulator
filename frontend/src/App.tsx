@@ -9,14 +9,16 @@ import FoodResults from "./components/FoodResults";
 import MenuEditor from "./components/MenuEditor";
 import Inspector from "./components/Inspector";
 import LiveView from "./components/LiveView";
-import SimpleMode from "./components/SimpleMode";
+import DaySummary from "./components/DaySummary";
+import { NoiseLegend, RampLegend, SymbolLegend } from "./components/Legends";
 import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
 import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
 import { useUnsavedWarning } from "./hooks";
 import type { FurniturePreset, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
-import { clone, download, greens, heat, KPI_DEFS, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
+import { clone, download, greens, purples, KPI_DEFS, noiseCss, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
+import { servesFood as foodCounters } from "./util";
 import { DialogProvider, useDialog } from "./components/Dialog";
 
 type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
@@ -49,7 +51,11 @@ const TOOL_HINT: Record<Tool, string> = {
   walls: "Drag a corner to move a wall · drag a small dot to add a corner · double-click a corner to remove it · select a corner to round it",
 };
 
-function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string): string | null {
+/** A menu only matters where food is served at counters (the TU co-working hub has machines only). */
+const servesFood = (l: Layout | null | undefined) => !!l && foodCounters(l.room.features);
+
+function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string, food = true): string | null {
+  if (!food) return null;
   if (preferred && menus.some((m) => m.menu_id === preferred)) return preferred;
   const mensa = layoutId.startsWith("bht") ? "bht" : layoutId.startsWith("tu") ? "tu" : null;
   if (!mensa) return null;
@@ -59,7 +65,17 @@ function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string)
 }
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
-function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: string }) {
+/** Readable names for the per-furniture results. */
+const ITEM_METRIC: Record<string, { label: string; unit: string }> = {
+  seated_groups: { label: "Groups that sat here", unit: "per day" },
+  noise_exits: { label: "Left because it was too loud", unit: "people/day" },
+  chairs_pulled_up: { label: "Extra chairs pulled up", unit: "per day" },
+  balk_desired: { label: "Wanted this seat, gave up", unit: "people/day" },
+  pct_minutes_over_60db: { label: "Time louder than 60 dB", unit: "%" },
+  mean_db_occupied: { label: "Noise while people sat here", unit: "dB" },
+};
+
+function AdvancedApp() {
   const dialog = useDialog();
   const [tab, setTab] = useState<Tab>("design");
   const [layouts, setLayouts] = useState<LayoutSummary[]>([]);
@@ -85,6 +101,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
   const [period, setPeriod] = useState<Period>("lunch");
   const [minute, setMinute] = useState(60);
+  const [liveMinute, setLiveMinute] = useState(0);
   const [params, setParams] = useState<SimParams>({ n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null, end_minute: 390, telemetry: "first_seed", demand_scale: null, playback: true });
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SimResult | null>(null);
@@ -111,8 +128,8 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   useEffect(() => {
     if (!layout) return;
-    setMenuId(pickMenuFor(layout.layout_id, menus, layout.default_menu));
-  }, [layout?.layout_id, menus.length]);
+    setMenuId(pickMenuFor(layout.layout_id, menus, layout.default_menu, servesFood(layout)));
+  }, [layout?.layout_id, menus.length, servesFood(layout)]);
 
   useEffect(() => {
     if (!menuId) { setMenu(null); return; }
@@ -141,7 +158,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
         api.staff().then(setStaff).catch(() => setStaff([]));
         refreshMenus().catch(() => setMenus([]));
         refreshRuns();
-        if (ls.length) await openLayout((ls.find((l) => l.layout_id === openId) ?? ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
+        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
         notify(`Backend not reachable: ${e.message}. Start it with "uvicorn app.main:app --port 8000".`, "error");
       }
@@ -215,7 +232,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
       const wall = drawAs === "wall";
       const id = nextFeatureId(layout, wall ? "WL" : "CT");
       const co: Outline = o.kind === "ellipse" ? smoothPoints(o, 12) : { ...o, open: !closed };
-      const f = withFeatureOutline(wall ? { id, type: "wall", label: "Wall", width_m: 0.15 } : { id, type: "curtain", label: "Curtain", acoustic_loss_db: 6 }, co);
+      const f = withFeatureOutline(wall ? { id, type: "wall", label: "Wall", width_m: 0.15 } : { id, type: "curtain", label: "Curtain", acoustic_loss_db: 10 }, co);
       update({ ...layout, room: { ...layout.room, features: [...layout.room.features, f] } });
       setSelection({ kind: "feature", id });
       setRightTab("props");
@@ -414,52 +431,42 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   const legend = useMemo(() => {
     if (tab !== "results" || !result) return null;
+    const when = PERIOD_LABEL[period];
     if (resultOverlay === "occupancy")
-      return (
-        <div className="map-legend">
-          <span className="ramp">0% {[0, 0.25, 0.5, 0.75, 1].map((t) => <i key={t} style={{ background: greens(t) }} />)} 100% seat utilisation ({PERIOD_LABEL[period]})</span>
-        </div>
-      );
+      return <RampLegend title={`Seats taken · ${when}`} low="empty" high="always full" colors={[0, 0.35, 0.7, 1].map(greens)}
+        note="Share of the period each table's seats are in use (mean over simulated days)." />;
     if (resultOverlay === "acoustic")
       return (
-        <div className="map-legend">
-          <span className="ramp">45 dB {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => <i key={t} style={{ background: heat(t) }} />)} 75 dB Leq ({PERIOD_LABEL[period]}); numbers = mean dB at item</span>
-          <span><i className="exit-swatch" />early noise exits (size ∝ people/day)</span>
-        </div>
+        <>
+          <NoiseLegend title={`Noise · ${when}`} note="Numbers on tables: average level heard there (dB)." />
+          <SymbolLegend swatch={<i className="sw exit-swatch" />}>People who left because it was too loud (bigger dot = more per day)</SymbolLegend>
+        </>
       );
     if (resultOverlay === "traffic") {
       const vals = result.grid.traffic?.[period];
       const top = vals ? p95(vals) : 1;
-      return (
-        <div className="map-legend">
-          <span className="ramp">few {[0, 0.25, 0.5, 0.75, 1].map((t) => <i key={t} style={{ background: rgbCss(trafficRgb(t)) }} />)} ≥ {Math.round(top)} people passing per m² per hour ({PERIOD_LABEL[period]}, mean over days)</span>
-          <span>Includes walking between entrance, counters, cashier, seat, dish return and exit, and shuffling forward in queues.</span>
-        </div>
-      );
+      return <RampLegend title={`People walking · ${when}`} low="few" high={`${Math.round(top)}+ per m² per hour`} colors={[0, 0.33, 0.66, 1].map((t) => rgbCss(trafficRgb(t)))}
+        note="Walking between door, counters, cashier, seat and dish return, and moving up in queues." />;
     }
     if (resultOverlay === "both")
       return (
-        <div className="map-legend">
-          <span className="ramp">noise 45 dB {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => <i key={t} style={{ background: heat(t), opacity: 0.6 }} />)} 75 dB</span>
-          <span className="ramp">traffic: few {[0.1, 0.4, 0.7, 1].map((t) => { const c = trafficOverlayRgba(t); return <i key={t} style={{ background: `rgba(${c[0]},${c[1]},${c[2]},${c[3]})` }} />; })} many people passing</span>
-          <span>({PERIOD_LABEL[period]}, mean over days) — purple shading on top of the noise colours shows the busy walkways.</span>
-        </div>
+        <>
+          <NoiseLegend title={`Noise · ${when}`} />
+          <RampLegend title="People walking (purple on top)" low="few" high="many" colors={[0.1, 0.4, 0.7, 1].map((t) => { const c = trafficOverlayRgba(t); return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; })} />
+        </>
       );
     if (resultOverlay === "queues")
       return (
-        <div className="map-legend">
-          <span className="ramp">utilisation 0% {[0, 0.25, 0.5, 0.75, 1].map((t) => <i key={t} style={{ background: heat(t) }} />)} 100% (lunch)</span>
-          <span>circle size and label = peak queue / people the marked queue area holds; red ring = queue spills into the walkway</span>
-        </div>
+        <>
+          <SymbolLegend swatch={<i className="sw pill" style={{ background: "#fff", border: "1px solid #c9cdd3" }} />}>Longest queue / people the marked queue area holds (lunch). Points that never had a queue are not marked.</SymbolLegend>
+          <SymbolLegend swatch={<i className="sw pill" style={{ background: "#be3634" }} />}>Queue spills into the walkway</SymbolLegend>
+        </>
       );
     if (resultOverlay === "balking")
-      return (
-        <div className="map-legend">
-          <span><i className="balk-swatch" />unserved visitors per day, located at the seat they wanted but found full / too loud (mean over seeds)</span>
-        </div>
-      );
+      return <RampLegend title="Gave up · people per day" low="few" high="many" colors={[0.15, 0.5, 0.8, 1].map(purples)}
+        note="Shown at the seat they wanted but found full or too loud (mean over simulated days)." />;
     return null;
-  }, [tab, ("none" as OverlayMode), resultOverlay, result, period]);
+  }, [tab, result, resultOverlay, period]);
 
   if (!layout)
     return (
@@ -470,14 +477,19 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   const kpiCards = result && (
     <div className="kpis">
-      {KPI_DEFS.filter((k) => ["balking_rate_pct", "noise_exit_rate_pct", "study_cocreation_hours", "peak_lunch_throughput_per_h", "circularity_pct",
-        ...(result.flow_enabled ? ["mean_food_wait_min", "peak_queue_overflow_people"] : ["call_hours"])].includes(k.key)).map((k) => {
+      {KPI_DEFS.filter((k) => ["balking_rate_pct", "noise_exit_rate_pct", "study_cocreation_hours", "circularity_pct",
+        ...(!result.flow_enabled ? ["peak_lunch_throughput_per_h", "call_hours"]
+          : servesFood(resultLayout ?? layout) ? ["peak_lunch_throughput_per_h", "mean_food_wait_min", "peak_queue_overflow_people"]
+          : ["snacks_sold", "mean_purchase_wait_min", "call_hours"])].includes(k.key)).map((k) => {
         const s = result.kpis[k.key];
         return (
-          <div key={k.key} className="kpi">
+          <div key={k.key} className="kpi" title={`${k.label}: ${k.better === "low" ? "lower" : "higher"} is better. ± is the 95 % confidence interval across simulated days.`}>
             <div className="kpi-label">{k.label}</div>
             <div className="kpi-val">{s?.mean == null ? "–" : s.mean.toFixed(k.digits)}<span>{k.unit}</span></div>
-            {s?.ci95 ? <div className="muted small">± {s.ci95.toFixed(k.digits)} (95% CI)</div> : <div className="muted small">&nbsp;</div>}
+            <div className="kpi-foot">
+              {s?.ci95 ? <span>± {s.ci95.toFixed(k.digits)}</span> : <span>&nbsp;</span>}
+              <span className="kpi-better" aria-label={k.better === "low" ? "lower is better" : "higher is better"}>{k.better === "low" ? "↓ better" : "↑ better"}</span>
+            </div>
           </div>
         );
       })}
@@ -500,8 +512,6 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     <div className="app">
       <header className="appbar">
         <div className="appbar-left">
-          <button className="ghost" onClick={onSimple} title="Back to the simple view"><Icon name="arrowLeft" /> Simple view</button>
-          <span className="appbar-sep" />
           <span className="appbar-product">Mensa Co-Creation</span>
           <select className="layout-select" value={layouts.some((l) => l.layout_id === layout.layout_id) ? layout.layout_id : ""} aria-label="Open layout"
             onChange={async (e) => {
@@ -624,7 +634,6 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                 overlay={("none" as OverlayMode)} period={period} validation={validation} result={null} minute={minute} />
               <div className="canvas-hint">{TOOL_HINT[tool]}</div>
             </div>
-            {legend && <div className="stage-legend">{legend}</div>}
             {showIssues && (
               <div className="issues">
                 <div className="issues-head">
@@ -675,7 +684,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                   </select>
                 </label>
               </div>
-              <div className="grid2">
+              {servesFood(layout) ? <div className="grid2">
                 <label className="num"><span>Food served</span>
                   <select value={menuId ?? ""} onChange={(e) => setMenuId(e.target.value || null)}>
                     <option value="">Fixed offering per counter</option>
@@ -687,7 +696,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                     {(menu?.days ?? []).map((d, k) => <option key={k} value={k}>{d.weekday} {d.date}</option>)}
                   </select>
                 </label>
-              </div>
+              </div> : <p className="muted small">No food counters here: people buy from the coffee and snack machines (cash, coins or card).</p>}
               {menu && <button className="link" onClick={() => setTab("menu")}>See or edit what each counter serves</button>}
               <label className="check">
                 <input type="checkbox" checked={params.ceiling_baffles ?? layout.room.ceiling_baffles}
@@ -758,65 +767,86 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                   )}
                 </div>
                 <div className="plan-wrap">
+                  {legend && <div className="map-legend-float">{legend}</div>}
                   {resultLayout ? (
                     <Floorplan layout={resultLayout} selection={resultSel} onSelect={setResultSel} editable={false}
                       overlay={resultOverlay} period={period} validation={null} result={result} minute={period === "morning" ? 60 : period === "lunch" ? 240 : 450} />
                   ) : <div className="empty">Layout snapshot for this run is not available.</div>}
                 </div>
-                {legend}
                 <TimeSeriesChart result={result} personas={personas} />
                 {result.food && <FoodResults food={result.food} personas={personas} personaKpis={result.persona_kpis} />}
               </section>
               <aside className="right">
                 {selectedItemMetrics && resultLayout ? (
                   <div className="inspector">
-                    <h3>{resultLayout.items.find((i) => i.id === resultSel!.id)?.label} ({resultSel!.id})</h3>
-                    <table className="kv"><tbody>
-                      {Object.entries(selectedItemMetrics).map(([k, v]) => <tr key={k}><td>{k.replace(/_/g, " ")}</td><td>{v ?? "–"}</td></tr>)}
-                    </tbody></table>
+                    <h3>{resultLayout.items.find((i) => i.id === resultSel!.id)?.label} <span className="muted small">{resultSel!.id}</span></h3>
+                    <dl className="metric-list">
+                      {Object.entries(selectedItemMetrics).map(([k, v]) => {
+                        const d = ITEM_METRIC[k] ?? (k.startsWith("util_") ? { label: `Seats taken (${k.slice(5)})`, unit: "%" } : k.startsWith("mean_db_") ? { label: `Noise (${k.slice(8)})`, unit: "dB" } : { label: k.replace(/_/g, " "), unit: "" });
+                        return <div key={k}><dt>{d.label}</dt><dd>{v == null ? "–" : <>{v}<span className="unit">{d.unit}</span></>}</dd></div>;
+                      })}
+                    </dl>
                   </div>
                 ) : <div className="muted small pad">Click a furniture item for its metrics.</div>}
                 {result.servers && Object.keys(result.servers).length > 0 && (
                   <>
-                    <h3>Service points (lunch 11:00–14:30)</h3>
-                    <table className="score compact">
-                      <thead><tr><th>Point</th><th>peak / area</th><th>mean queue</th><th>util %</th><th>served</th></tr></thead>
-                      <tbody>
-                        {Object.entries(result.servers).map(([fid, sv]) => (
-                          <tr key={fid}>
-                            <td>{sv.label}{sv.slot && result.food ? <span className="muted small"> · counter {sv.slot}</span> : sv.offering ? <span className="muted small"> · {sv.offering}</span> : null}</td>
-                            <td className={sv.peak_queue > sv.queue_capacity ? "bad" : ""}>{sv.peak_queue} / {sv.queue_capacity}</td>
-                            <td>{sv.mean_queue_lunch}</td>
-                            <td>{sv.utilization_lunch_pct}</td>
-                            <td>{Math.round(sv.served_people)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <h3>Service points <span className="muted small">lunch 11:00–14:30</span></h3>
+                    <ul className="stat-list">
+                      {Object.entries(result.servers).map(([fid, sv]) => {
+                        const over = sv.peak_queue > sv.queue_capacity;
+                        return (
+                          <li key={fid}>
+                            <div className="stat-name" title={sv.label}>{sv.label}{sv.slot && result.food ? <span className="muted"> · counter {sv.slot}</span> : null}</div>
+                            <div className="stat-chips">
+                              <span className={over ? "bad" : ""} title="Longest queue / people the marked queue area holds"><b>{Math.round(sv.peak_queue)}</b> / {sv.queue_capacity} longest queue</span>
+                              <span><b>{Math.round(sv.utilization_lunch_pct)}</b>% busy</span>
+                              <span><b>{Math.round(sv.served_people)}</b> served</span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </>
                 )}
-                <h3>Persona outcomes</h3>
-                <table className="score compact">
-                  <thead><tr><th>Persona</th><th>visitors</th><th>balk %</th><th>noise exit %</th><th>mean dB / limit</th>{result.flow_enabled && <th>wait min</th>}</tr></thead>
-                  <tbody>
-                    {result.persona_kpis.map((pk, i) => (
-                      <tr key={pk.persona_id}>
-                        <td><i className="dot" style={{ background: personas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % 8] }} /> {pk.name}</td>
-                        <td>{pk.visitors.toFixed(0)}</td>
-                        <td className={pk.balk_pct > 10 ? "bad" : ""}>{pk.balk_pct.toFixed(1)}</td>
-                        <td className={pk.noise_exit_pct > 25 ? "bad" : ""}>{pk.noise_exit_pct.toFixed(1)}</td>
-                        <td>{pk.mean_experienced_db ?? "–"} / {pk.noise_limit_db}</td>
-                        {result.flow_enabled && <td>{pk.mean_purchase_wait_min ?? "–"}</td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <h3>More KPIs</h3>
-                <table className="kv"><tbody>
-                  {Object.entries(result.kpis).map(([k, s]) => (
-                    <tr key={k}><td>{k.replace(/_/g, " ")}</td><td>{s.mean == null ? "–" : round(s.mean, 2)}{s.std ? <span className="muted"> (sd {round(s.std, 2)})</span> : null}</td></tr>
-                  ))}
-                </tbody></table>
+                <h3>Who had a good day? <span className="muted small">per persona</span></h3>
+                <ul className="stat-list">
+                  {result.persona_kpis.map((pk, i) => {
+                    const db = pk.mean_experienced_db;
+                    const tooLoud = db != null && db > pk.noise_limit_db;
+                    return (
+                      <li key={pk.persona_id}>
+                        <div className="stat-name" title={pk.name}>
+                          <i className="dot" style={{ background: personas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % 8] }} /> {pk.name}
+                        </div>
+                        <div className="stat-chips">
+                          <span><b>{pk.visitors.toFixed(0)}</b> visitors</span>
+                          <span className={pk.balk_pct > 10 ? "bad" : ""}><b>{pk.balk_pct.toFixed(1)}</b>% gave up</span>
+                          <span className={pk.noise_exit_pct > 25 ? "bad" : ""}><b>{pk.noise_exit_pct.toFixed(1)}</b>% left: too loud</span>
+                          <span className={tooLoud ? "bad" : ""} title={`Average level they heard, against the most they put up with (${pk.noise_limit_db} dB)`}>
+                            <i className="dot" style={{ background: db != null ? noiseCss(db) : "#eee" }} /><b>{db ?? "–"}</b> / {pk.noise_limit_db} dB
+                          </span>
+                          {result.flow_enabled && pk.mean_purchase_wait_min != null && <span><b>{pk.mean_purchase_wait_min}</b> min wait</span>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <details className="all-numbers">
+                  <summary>All numbers</summary>
+                  <dl className="metric-list">
+                    {Object.entries(result.kpis).map(([k, s]) => {
+                      const d = KPI_DEFS.find((x) => x.key === k);
+                      const digits = d?.digits ?? 1;
+                      return (
+                        <div key={k}>
+                          <dt>{d?.label ?? k.replace(/_/g, " ")}</dt>
+                          <dd>{s.mean == null ? "–" : <>{s.mean.toFixed(digits)}<span className="unit">{d?.unit ?? ""}</span>{s.ci95 ? <span className="ci"> ± {s.ci95.toFixed(digits)}</span> : null}</>}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  <p className="muted small">± is the 95 % confidence interval across the simulated days.</p>
+                </details>
                 {result.validation.n_errors > 0 && (
                   <div className="issue error small">This layout had {result.validation.n_errors} validation error(s) when simulated.</div>
                 )}
@@ -837,7 +867,8 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                 <div className="muted small">Press play to watch one simulated day. Tables turn red where it gets loud.</div>
               </div>
             </div>
-            <LiveView result={result} layout={resultLayout} personas={personas} />
+            <LiveView result={result} layout={resultLayout} personas={personas} onMinute={setLiveMinute} />
+            {result.dashboard && <div className="live-summary"><DaySummary dashboard={result.dashboard} minute={liveMinute} /></div>}
           </main>
         ) : (
           <div className="empty">Nothing to show yet. Open <b>Architect</b> and press <b>Simulate</b>.</div>
@@ -852,7 +883,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
           <MenuEditor menus={menus} menu={menu} day={menuDay} layout={layout} notify={notify}
             onSelect={setMenuId} onDay={setMenuDay}
             onSaved={async (m) => { await refreshMenus(); setMenuId(m.menu_id); setMenu(m); }}
-            onDeleted={async () => { const ms = await refreshMenus(); setMenuId(pickMenuFor(layout.layout_id, ms, layout.default_menu)); }} />
+            onDeleted={async () => { const ms = await refreshMenus(); setMenuId(pickMenuFor(layout.layout_id, ms, layout.default_menu, servesFood(layout))); }} />
         </main>
       )}
 
@@ -872,21 +903,10 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   );
 }
 
-const VIEW_KEY = "mensa.view.v1";
-
 export default function App() {
-  const [advanced, setAdvanced] = useState(() => {
-    try { return localStorage.getItem(VIEW_KEY) === "advanced"; } catch { return false; }
-  });
-  const [openId, setOpenId] = useState<string | undefined>(undefined);
-  const choose = (adv: boolean, id?: string) => {
-    try { localStorage.setItem(VIEW_KEY, adv ? "advanced" : "simple"); } catch {}
-    setOpenId(id);
-    setAdvanced(adv);
-  };
   return (
     <DialogProvider>
-      {advanced ? <AdvancedApp onSimple={() => choose(false)} openId={openId} /> : <SimpleMode onAdvanced={(id) => choose(true, id)} />}
+      <AdvancedApp />
     </DialogProvider>
   );
 }

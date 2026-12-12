@@ -162,18 +162,24 @@ def test_tu_real_layout_valid_and_runs():
     prep = prepare(lay, 1.5, 390)
     assert prep.flow_enabled
     r = run_seed(prep, PERSONAS, 2)
-    assert r["meals_sold"] > 0
+    # co-working: no food counters, people buy at the coffee and snack machines and pay there
+    assert r["meals_sold"] == 0 and r["snacks_sold"] > 0 and r["revenue"] > 0
+    assert all(n > 0 for n in r["s_served"])
     kinds = [f.type for f in lay.room.features]
     doors = [f for f in lay.room.features if f.type == "entry_door"]
     assert len(doors) == 5 and [f.id for f in doors if f.role != "internal"] == ["D1"] and kinds.count("stairs") == 1
     assert kinds.count("wall") >= 8
-    assert kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
+    assert kinds.count("cashier_lane") == 0 and kinds.count("food_line") == 0 and kinds.count("tray_station") == 0
+    machines = {f.station_kind for f in lay.room.features if f.type == "station"}
+    assert machines == {"water", "coffee", "vending"}
+    assert any(f.type == "curtain" and "counter" in f.label for f in lay.room.features)  # the steel counter stays
     area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
                          zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
     assert 148 < area < 160  # hall, counter area, store room and vestibule (~115 m2) + the stair landing outside (~39 m2)
     small = [it for it in lay.items if it.properties.joinable]
     assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
-    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 48
+    assert sum(m.seat_capacity for it in small for m in it.modes[:1]) == 48
+    assert sum(it.label == "Lounge sofa" for it in lay.items) == 1  # lounge behind the old counter
 
 
 def test_tu_follows_the_architects_empty_plan():
@@ -461,9 +467,7 @@ def test_counter_assignment_pairs_middles_and_hints():
     soup = ctx["dishes"][ctx["soup"]]
     assert soup["category"] == "soup" and len(soup["counters"]) == 1
     _, tu = menu_ctx("tu_mensa", "tu_cafeteria_board", 0)
-    assert tu["slots"] == {"Warm": 1, "Kalt": 1}
-    salad = next(d for d in tu["dishes"] if "Salate" in d["name"])
-    assert salad["counters"] == ["Kalt"]
+    assert tu is None  # the TU hub is a co-working space now: no food counters, so a menu has nothing to assign
 
 
 def test_menu_choice_splits_groups_and_they_regroup_at_a_table():
@@ -546,7 +550,7 @@ def test_seating_style_tables_get_chairs_and_seats_are_sat_on():
     for lid in ("bht_mensa", "tu_mensa"):
         for it in load(lid).items:
             lab = it.label.lower()
-            if "table" in lab and max(m.seat_capacity for m in it.modes) > 0:
+            if "table" in lab and max((m.seat_capacity for m in it.modes), default=0) > 0:
                 assert seating_style(it) in ("chairs", "benches", "stools"), it.label
 
 
@@ -635,6 +639,7 @@ def test_drawn_areas_polygon_zones_and_solid_areas():
 
 
 def test_architect_scenarios_follow_the_plans():
+    OURS = {"Lounge sofa", "Lounge armchair", "Coffee table", "Table soccer"}
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
     from tu_hub_plans import PLANS
@@ -645,8 +650,9 @@ def test_architect_scenarios_follow_the_plans():
         assert raw["preset_source"] == "architect" and raw["preset_tags"] and raw["zone_presets"]
         assert raw["room"]["vertices_m"] == mensa["room"]["vertices_m"]
         lay = Layout(**raw)
-        assert sum(max([m.seat_capacity for m in it.modes] or [0]) for it in lay.items) == seats, lid
-        assert sum(f.type == "curtain" for f in lay.room.features) == curtains, lid
+        hall = [it for it in lay.items if it.label not in OURS]  # the lounge furniture is ours, not the architect's
+        assert sum(max([m.seat_capacity for m in it.modes] or [0]) for it in hall) == seats, lid
+        assert sum(f.type == "curtain" and f.id != "CT0" for f in lay.room.features) == curtains, lid
         v = validate_layout(lay)
         assert not [i for i in v["issues"] if i["code"] in ("COLLISION", "OUTSIDE_ROOM", "FEATURE_COLLISION", "COLUMN_COLLISION")], lid
     games = Layout(**json.loads((DATA / "layouts" / "tu_games.json").read_text()))
@@ -662,7 +668,9 @@ def test_curtains_soften_sound_and_can_be_walked_through():
     with_c = tiny_layout([near, far], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, curtain])
     without = tiny_layout([near, far], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}])
     a, b = AcousticField(with_c, 1.5), AcousticField(without, 1.5)
-    assert np.isclose(10 * np.log10(b.coef[0, 1] / a.coef[0, 1]), 6.0)
+    assert np.isclose(10 * np.log10(b.coef[0, 1] / a.coef[0, 1]), 10.0), "an acoustic curtain by default"
+    heavy = tiny_layout([near, far], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, {**curtain, "acoustic_loss_db": 20}])
+    assert np.isclose(10 * np.log10(b.coef[0, 1] / AcousticField(heavy, 1.5).coef[0, 1]), 20.0)
     g = nav_grid(with_c)
     code = nav_codes(g)
     assert code[int((3 - g["y0"]) / g["cell"]), int((5 - g["x0"]) / g["cell"])] == 2

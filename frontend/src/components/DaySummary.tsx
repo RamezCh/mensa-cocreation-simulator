@@ -109,7 +109,7 @@ function HourChart({ d, minute }: { d: Dashboard; minute?: number | null }) {
   );
 }
 
-export default function SimpleDashboard({ dashboard: d, minute }: { dashboard: Dashboard; minute?: number | null }) {
+export default function DaySummary({ dashboard: d, minute }: { dashboard: Dashboard; minute?: number | null }) {
   const v = verdict(d);
   const m = minute != null && d.people_inside.length ? Math.max(0, Math.min(d.people_inside.length - 1, Math.round(minute))) : null;
   const seatedNow = m != null && d.seats ? d.seats - (d.free_seats[m] ?? d.seats) : 0;
