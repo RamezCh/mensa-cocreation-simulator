@@ -104,6 +104,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
         self.blocked = np.zeros(self.n, dtype=bool)
         self.chairs_moved = 0
         self.borrow_groups = 0
+        # spare chairs kept in a storage room that visitors may fetch when no chair nearby is free
+        self.storage_left = int(getattr(self.prep.layout, "storage_spare_chairs", 0) or 0)
+        self.storage_used = 0
         self.join_groups = 0
         self.join_tables = 0
         self.item_chairs_in = np.zeros(self.n)
@@ -290,6 +293,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
             "snacks_sold": self.snacks_sold,
             "breakfasts_sold": self.breakfasts_sold,
             "chairs_moved": self.chairs_moved,
+            "storage_chairs": self.storage_used,
             "own_food": self.own_food,
             "p_nocash": self.p_nocash,
             "p_forgot": self.p_forgot,

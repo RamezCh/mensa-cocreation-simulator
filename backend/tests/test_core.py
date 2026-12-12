@@ -789,3 +789,16 @@ def test_tu_hub_uses_survey_visitors_and_is_open_until_20():
     r = run_seed(prepare(lay, 1.5, 720), hub, 3)
     late = r["persona_people"][:, 600:].sum()          # people are still there after 18:00
     assert late > 0 and r["meals_sold"] == 0 and r["snacks_sold"] > 0
+
+
+def test_modular_chairs_combine_and_storage_lends_chairs():
+    from app.engine.furniture import join_neighbours
+    lay = load("tu_mensa_modular")
+    mods = [i for i, it in enumerate(lay.items) if it.label == "Modular high-back chair"]
+    adj = join_neighbours(lay.items)
+    assert all(it.properties.joinable for it in lay.items if it.label == "Modular high-back chair")
+    assert all(adj[i] for i in mods)                      # every chair has neighbours a group can pull together
+    assert json.loads((DATA / "layouts" / "tu_mensa.json").read_text())["storage_spare_chairs"] > 0
+    hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+    used = sum(run_seed(prepare(lay, 1.5, 720), hub, s)["storage_chairs"] for s in range(4))
+    assert used > 0                                        # some groups fetch stacking chairs from storage

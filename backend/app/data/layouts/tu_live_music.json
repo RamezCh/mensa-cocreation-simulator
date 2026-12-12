@@ -2586,5 +2586,6 @@
     "P_HUB_TEAM": 0.2
   },
   "persona_set": "tu_hub",
+  "storage_spare_chairs": 16,
   "close_minute": 720
 }

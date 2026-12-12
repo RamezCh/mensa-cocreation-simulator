@@ -82,7 +82,10 @@ class SeatingMixin:
         self.occ[g.item] -= g.size
         for k, c in g.borrowed:
             self.chair_move(t, g.item, -c)
-            self.chair_move(t, k, +c)
+            if k >= 0:
+                self.chair_move(t, k, +c)
+            else:                       # a chair fetched from the storage room goes back there
+                self.storage_left += c
         g.borrowed = []
         g.last_item = g.item
         g.item = -1
@@ -109,9 +112,17 @@ class SeatingMixin:
                     got += take
                     if got >= need:
                         break
+            if got < need and self.storage_left >= need - got:
+                # nothing (more) free nearby: someone fetches stacking chairs from the storage room
+                plan.append((-1, need - got))
+                got = need
             if got >= need:
                 for k, c in plan:
-                    self.chair_move(t, k, -c)
+                    if k >= 0:
+                        self.chair_move(t, k, -c)
+                    else:
+                        self.storage_left -= c
+                        self.storage_used += c
                     self.chair_move(t, j, +c)
                 g.borrowed = plan
                 self.chairs_moved += need

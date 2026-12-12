@@ -2437,7 +2437,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2476,7 +2477,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2515,7 +2517,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2554,7 +2557,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2593,7 +2597,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2632,7 +2637,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2671,7 +2677,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2733,7 +2740,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2795,7 +2803,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2947,5 +2956,6 @@
     "P_HUB_TEAM": 0.2
   },
   "persona_set": "tu_hub",
+  "storage_spare_chairs": 16,
   "close_minute": 720
 }

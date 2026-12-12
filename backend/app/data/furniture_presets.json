@@ -156,7 +156,8 @@
       "is_call_pod": false,
       "acoustic_loss_db": 6.0,
       "circular_repo_item": true,
-      "daisy_chain": true
+      "daisy_chain": true,
+      "joinable": true
     },
     "modes": [
       {

@@ -44,7 +44,8 @@ PRESETS = [
     # back shields some sound (assumed 6 dB, less than a closed pod or a 10 dB curtain, since two sides stay open).
     {"preset_id": "modular_high_back_chair", "label": "Modular high-back chair", "decor": "modular_chair", "color": "#c65a3a",
      "dimensions_m": {"width": 0.6, "depth": 0.6, "height": 2.0},
-     "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True),
+     # joinable: a group turns and pulls neighbouring modular chairs together (pairs, a cross of four, a circle)
+     "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True, joinable=True),
      "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "socialize", "eat"])]},
     {"preset_id": "modular_lounge_sofa", "label": "Modular Lounge Sofa",
      "dimensions_m": {"width": 2.0, "depth": 0.9, "height": 0.8},
@@ -790,6 +791,9 @@ def tu_layout(preset, modular=False):
                     "games": {"P_HUB_EVENING": 1.5, "P_HUB_BREAK": 1.5, "P_HUB_SOLO": 0.7}}
     lay["persona_demand"] = {**event_demand.get(preset, {}), **extra.get("persona_demand", {})}
     lay["persona_set"] = "tu_hub"      # visitors from the student survey, not the Mensa personas
+    # stacking chairs kept in the storage room: visitors may fetch them when no chair nearby is free (16 is an
+    # assumption); the room itself stays closed for walking through
+    lay["storage_spare_chairs"] = 16
     lay["close_minute"] = TU_CLOSE     # open 08:00-20:00
     for it in lay["items"]:
         for m in it["modes"]:

@@ -163,6 +163,8 @@ export const KPI_DEFS: { key: string; label: string; unit: string; better: "low"
   { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
   { key: "brought_own_food", label: "Brought own lunch", unit: "people", better: "high", digits: 0 },
   { key: "groups_joining_tables", label: "Groups pushing tables together", unit: "groups", better: "high", digits: 0 },
+  { key: "chairs_borrowed", label: "Chairs pulled up to other tables", unit: "chairs", better: "high", digits: 0 },
+  { key: "chairs_from_storage", label: "Chairs fetched from the storage room", unit: "chairs", better: "high", digits: 0 },
   { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
   { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
   { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },

@@ -1058,7 +1058,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1097,7 +1098,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1159,7 +1161,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1198,7 +1201,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1260,7 +1264,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1299,7 +1304,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1361,7 +1367,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1400,7 +1407,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1462,7 +1470,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1501,7 +1510,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1563,7 +1573,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1602,7 +1613,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1664,7 +1676,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1703,7 +1716,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1765,7 +1779,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1804,7 +1819,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1866,7 +1882,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1905,7 +1922,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -1967,7 +1985,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2006,7 +2025,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2068,7 +2088,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2107,7 +2128,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2169,7 +2191,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2208,7 +2231,8 @@
         "is_call_pod": false,
         "acoustic_loss_db": 6.0,
         "circular_repo_item": true,
-        "daisy_chain": true
+        "daisy_chain": true,
+        "joinable": true
       },
       "modes": [
         {
@@ -2857,5 +2881,6 @@
   "demand_scale": 1.0,
   "persona_demand": {},
   "persona_set": "tu_hub",
+  "storage_spare_chairs": 16,
   "close_minute": 720
 }

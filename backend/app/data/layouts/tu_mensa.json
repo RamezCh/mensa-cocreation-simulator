@@ -2149,5 +2149,6 @@
   "demand_scale": 1.0,
   "persona_demand": {},
   "persona_set": "tu_hub",
+  "storage_spare_chairs": 16,
   "close_minute": 720
 }
