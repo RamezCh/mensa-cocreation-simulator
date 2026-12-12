@@ -7,6 +7,7 @@ const PATHS: Record<string, JSX.Element> = {
   rect: <rect x="4" y="6" width="16" height="12" rx="1" />,
   ellipse: <ellipse cx="12" cy="12" rx="8.5" ry="6.5" />,
   polygon: <><path d="M5 18l2-11 8-3 4 8-6 7z" /><circle cx="5" cy="18" r="1.3" /><circle cx="7" cy="7" r="1.3" /><circle cx="15" cy="4" r="1.3" /><circle cx="19" cy="12" r="1.3" /><circle cx="13" cy="19" r="1.3" /></>,
+  wallline: <><path d="M4 18V8h9v-3h7" strokeWidth="3" /><circle cx="4" cy="18" r="1.4" fill="currentColor" /><circle cx="20" cy="5" r="1.4" fill="currentColor" /></>,
   walls: <><path d="M4 5h16v14H4z" strokeWidth="2.4" /><circle cx="4" cy="5" r="1.6" fill="currentColor" /><circle cx="20" cy="19" r="1.6" fill="currentColor" /></>,
   undo: <path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />,
   redo: <path d="M15 14l5-5-5-5m5 5H9.5a5.5 5.5 0 000 11H13" />,

@@ -64,7 +64,7 @@
 .floorplan .edit-layer .handle.h-nw, .floorplan .edit-layer .handle.h-se { cursor: nwse-resize; }
 .floorplan .edit-layer .handle.rot { fill: var(--select); cursor: grab; }
 .floorplan .edit-layer .rot-stem { stroke: var(--select); stroke-width: 0.03; pointer-events: none; }
-.floorplan .dim-label, .floorplan .edit-layer .wall-len { fill: #1d3a7a; text-anchor: middle; font-weight: 600; pointer-events: none;
+.floorplan .dim-label, .floorplan .edit-layer .wall-len { fill: var(--select, #8a4a6b); text-anchor: middle; font-weight: 600; pointer-events: none;
   paint-order: stroke; stroke: #fff; stroke-width: 0.06; }
 .floorplan .edit-layer .wall-vertex { fill: #fff; stroke: #1b1d21; stroke-width: 0.05; cursor: move; }
 .floorplan .edit-layer .wall-vertex.pt { stroke: var(--select); }
@@ -76,7 +76,7 @@
 .floorplan.walls-mode .room-wall { stroke: #1b1d21; }
 
 /* curtains, stages, table tennis */
-.curtain .curtain-hit { fill: none; stroke: transparent; stroke-width: 0.35; pointer-events: stroke; }
+.curtain .curtain-hit, .inner-wall .curtain-hit { fill: none; stroke: transparent; stroke-width: 0.35; pointer-events: stroke; }
 .curtain .curtain-line { fill: none; stroke: #2a2d33; stroke-width: 0.035; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .feature.selected.curtain .curtain-line { stroke: var(--select); stroke-width: 0.05; }
 .stage-grid { stroke: #8f887e; stroke-width: 0.02; }
@@ -96,3 +96,7 @@ polyline.room-wall { stroke-linecap: round; }
 /* modular high-back chair: dark L-shaped back (2 m), lighter seat */
 .mc-back { fill: #7a2e1f; }
 .mc-seat { fill: #e48a6c; }
+
+/* wall tool: the line being drawn shows the real wall thickness; a ring marks a snap onto a wall or corner */
+.floorplan .draft-line.draft-wall { stroke: var(--ink, #3a2a20); stroke-linecap: square; opacity: 0.75; }
+.floorplan .snap-ring { fill: none; stroke: var(--select, #8a4a6b); stroke-width: 0.04; }

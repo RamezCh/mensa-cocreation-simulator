@@ -40,6 +40,7 @@ const TOOLS: { t: Tool; icon: IconName; label: string; key: string }[] = [
   { t: "rect", icon: "rect", label: "Rectangle", key: "M" },
   { t: "ellipse", icon: "ellipse", label: "Ellipse", key: "O" },
   { t: "polygon", icon: "polygon", label: "Polygon: click points", key: "P" },
+  { t: "wall", icon: "wallline", label: "Draw a wall: click corners", key: "L" },
   { t: "walls", icon: "walls", label: "Edit room walls", key: "W" },
 ];
 const TOOL_HINT: Record<Tool, string> = {
@@ -48,6 +49,7 @@ const TOOL_HINT: Record<Tool, string> = {
   rect: "Drag to draw · Shift for a square · Alt turns off snapping",
   ellipse: "Drag to draw · Shift for a circle · Alt turns off snapping",
   polygon: "Click to add points · click the first point to close, double-click or press Enter to finish (curtains stay open) · Backspace removes the last point · Shift keeps 45° angles",
+  wall: "Click corners to draw a wall · points snap onto other walls and the room edge (a ring shows the snap) · lines snap straight · double-click or Enter to finish · click the first point for a closed room · Backspace undoes a point · Alt turns off snapping",
   walls: "Drag a corner to move a wall · drag a small dot to add a corner · double-click a corner to remove it · select a corner to round it",
 };
 
@@ -147,9 +149,14 @@ function AdvancedApp() {
   }, [menuId]);
 
   const openLayout = async (id: string) => {
-    const l = await api.layout(id);
+    const raw = await api.layout(id);
+    // An older version overwrote a wall's thickness with its length when it was moved or reshaped: walls
+    // thicker than 1 m can only come from that, so they go back to 15 cm (saved again with the next Save).
+    const fixed = raw.room.features.some((f) => f.type === "wall" && (f.width_m ?? 0) > 1);
+    const l = fixed ? { ...raw, room: { ...raw.room, features: raw.room.features.map((f) => (f.type === "wall" && (f.width_m ?? 0) > 1 ? { ...f, width_m: 0.15 } : f)) } } : raw;
     setLayout(l);
-    setSavedJson(JSON.stringify(l));
+    setSavedJson(JSON.stringify(raw));
+    if (fixed) notify("Some walls were several metres thick (an old editing bug); they are back to 15 cm. Save to keep it.");
     setHistory([]);
     setFuture([]);
     setSelection(null);
@@ -238,8 +245,8 @@ function AdvancedApp() {
 
   const drawShape = (o: Outline, closed: boolean) => {
     if (!layout) return;
-    if (drawAs === "curtain" || drawAs === "wall") {
-      const wall = drawAs === "wall";
+    if (tool === "wall" || drawAs === "curtain" || drawAs === "wall") {
+      const wall = tool === "wall" || drawAs === "wall";
       const id = nextFeatureId(layout, wall ? "WL" : "CT");
       const co: Outline = o.kind === "ellipse" ? smoothPoints(o, 12) : { ...o, open: !closed };
       const f = withFeatureOutline(wall ? { id, type: "wall", label: "Wall", width_m: 0.15 } : { id, type: "curtain", label: "Curtain", acoustic_loss_db: 10 }, co);
@@ -286,7 +293,7 @@ function AdvancedApp() {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
-      if (tool === "polygon" && ["Escape", "Enter", "Backspace", "Delete"].includes(e.key)) return;
+      if ((tool === "polygon" || tool === "wall") && ["Escape", "Enter", "Backspace", "Delete"].includes(e.key)) return;
       if (!mod && !e.altKey) {
         const hit = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
         if (hit) { chooseTool(hit.t); return; }
@@ -611,7 +618,7 @@ function AdvancedApp() {
                   <label className="time-slider" title="Furniture can change use over the day; this shows the plan at that time">
                     <Icon name="clock" />
                     <b>{minToClock(minute)}</b>
-                    <input type="range" min={0} max={599} step={5} value={minute} onChange={(e) => setMinute(parseInt(e.target.value))} aria-label="Time of day shown on the plan" />
+                    <input type="range" min={0} max={((layout as Layout & { close_minute?: number }).close_minute ?? 600) - 1} step={5} value={minute} onChange={(e) => setMinute(parseInt(e.target.value))} aria-label="Time of day shown on the plan" />
                   </label>
                 </div>
               )}

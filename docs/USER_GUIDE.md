@@ -91,7 +91,13 @@ Open the plan in **Architect**. Above the plan there are two modes:
 - **Window walls:** drag either end.
 - Moving a spiral stair also moves its landing (where people step on and off).
 
-**Walls**
+**Drawing an interior wall (tool L, the angled-line icon)**
+- Click the corners of the wall one by one; double-click or press **Enter** to finish, **Esc** to cancel, **Backspace** to take back the last corner. Click the first corner again to close it into a room.
+- Corners snap onto other walls, curtains and the room outline (a ring shows the snap), so a new wall meets an existing one exactly. Lines within a few degrees of straight snap straight; **Shift** keeps 45° steps, **Alt** turns snapping off.
+- The wall is 15 cm thick; change its thickness and sound reduction in the right panel. Leave a gap for a door.
+- To change a wall later, select it: drag a corner (it snaps onto other walls too), drag a small middle dot to add a corner, double-click a corner to remove it.
+
+**Room walls (tool W)**
 - Every corner of the room outline gets an orange dot, and every wall shows its length.
 - **Move a wall:** drag a corner. It snaps to 10 cm and lines up with its neighbouring corners, so straight walls stay straight; hold **Alt** for 1 cm. Arrow keys nudge the selected corner.
 - **Add a corner:** drag one of the small dots in the middle of a wall.

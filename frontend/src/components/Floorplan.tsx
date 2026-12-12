@@ -36,7 +36,7 @@ interface Props {
   joinedBoxes?: [number, number, number, number][] | null;
 }
 
-export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "walls";
+export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "wall" | "walls";
 
 export type LiveDot = { k: string; x: number; y: number; c: string; r?: number; tip?: string };
 
@@ -58,7 +58,9 @@ function LiveDotsLayer({ source }: { source: LiveDotsSource }) {
     </g>
   );
 }
-const DRAW_TOOLS: Tool[] = ["rect", "ellipse", "polygon"];
+const DRAW_TOOLS: Tool[] = ["rect", "ellipse", "polygon", "wall"];
+/** Tools that draw point by point (a pen): the polygon and the wall line. */
+const PEN_TOOLS: Tool[] = ["polygon", "wall"];
 
 const LABEL_MIN_PX = 9;
 const CHAR_W = 0.64;
@@ -493,15 +495,48 @@ function Floorplan(p: Props) {
     p.onSelect(owner ? { kind: "feature", id: owner } : null);
   };
 
-  /** Grid snap (10 cm, Alt = 1 cm) plus magnetism to room corners and the first pen point. */
+  /** Corners and lines a new or moved point can snap to: room corners and edges, wall and curtain points and lines. */
+  const snapTargets = (L: Layout, skipOwner?: string): { pts: Vec[]; segs: [Vec, Vec][] } => {
+    const pts: Vec[] = [], segs: [Vec, Vec][] = [];
+    const add = (v: Vec[], closed: boolean) => {
+      pts.push(...v);
+      for (let i = 0; i < v.length - (closed ? 0 : 1); i++) segs.push([v[i], v[(i + 1) % v.length]]);
+    };
+    const room = L.room.vertices_m as Vec[];
+    if (room?.length && skipOwner !== "") add(room, true);
+    for (const f of L.room.features) {
+      if ((f.type !== "wall" && f.type !== "curtain") || f.id === skipOwner) continue;
+      const o = featureOutline(f);
+      if (o?.kind === "polygon") add(o.points as Vec[], !o.open);
+    }
+    return { pts, segs };
+  };
+  /** Snap a point: to a nearby corner first, then onto a nearby wall or room edge, else to the 10 cm grid. */
+  const magnet = (x: number, y: number, T: { pts: Vec[]; segs: [Vec, Vec][] }): { q: Vec; hit: boolean } => {
+    const tol = 10 / Math.max(1e-6, ppm);
+    let best: Vec | null = null, bd = tol;
+    for (const c of T.pts) { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = [c[0], c[1]]; } }
+    if (best) return { q: best, hit: true };
+    bd = tol * 0.8;
+    for (const [a, b] of T.segs) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      if (L2 < 1e-9) continue;
+      const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+      const px = a[0] + u * dx, py = a[1] + u * dy, d = Math.hypot(px - x, py - y);
+      if (d < bd) { bd = d; best = [round(px, 3), round(py, 3)]; }
+    }
+    return best ? { q: best, hit: true } : { q: [x, y], hit: false };
+  };
+  const [snapHit, setSnapHit] = useState(false);
+  /** Grid snap (10 cm, Alt = 1 cm) plus magnetism to room corners, walls and the first pen point. */
   const snapPoint = (x: number, y: number, alt: boolean): Vec => {
     const st = alt ? 0.01 : 0.1;
-    let q: Vec = [round(snap(x, st), 2), round(snap(y, st), 2)];
+    const q: Vec = [round(snap(x, st), 2), round(snap(y, st), 2)];
     if (alt) return q;
-    const tol = 9 / Math.max(1e-6, ppm);
-    const cands: Vec[] = [...(outlinePts(layoutRef.current) ?? []), ...(pen.length ? [pen[0]] : [])];
-    for (const c of cands) if (Math.hypot(c[0] - x, c[1] - y) < tol) { q = [c[0], c[1]]; break; }
-    return q;
+    const T = snapTargets(layoutRef.current);
+    if (pen.length) T.pts.unshift(pen[0]);
+    const m = magnet(x, y, T);
+    return m.hit ? m.q : q;
   };
   const constrain = (from: Vec, x: number, y: number): [number, number] => {
     const L = Math.hypot(x - from[0], y - from[1]);
@@ -510,11 +545,24 @@ function Floorplan(p: Props) {
   };
   const penPoint = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }): Vec => {
     let { x, y } = toWorld(e);
-    if (e.shiftKey && pen.length) [x, y] = constrain(pen[pen.length - 1], x, y);
-    return snapPoint(x, y, e.altKey);
+    const last = pen[pen.length - 1];
+    if (e.shiftKey && last) [x, y] = constrain(last, x, y);
+    else if (last && !e.altKey) {
+      // lines within 4 degrees of straight across or up and down snap straight (walls are mostly square)
+      const a = Math.atan2(y - last[1], x - last[0]), r = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+      if (Math.abs(a - r) < (4 * Math.PI) / 180) [x, y] = Math.abs(Math.cos(r)) > 0.5 ? [x, last[1]] : [last[0], y];
+    }
+    const T = snapTargets(layoutRef.current);
+    if (pen.length) T.pts.unshift(pen[0]);
+    const m = e.altKey ? { q: [x, y] as Vec, hit: false } : magnet(x, y, T);
+    if (m.hit !== snapHit) setSnapHit(m.hit);
+    if (m.hit) return m.q;
+    const st = e.altKey ? 0.01 : 0.1;
+    return [round(snap(x, st), 2), round(snap(y, st), 2)];
   };
   const finishPen = (pts: Vec[] = pen, closed = false) => {
-    const clean = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-6);
+    // a double-click lands its first click as a point too: drop points closer than 5 cm to the one before
+    const clean = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.05);
     if (clean.length > 3 && Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) < 1e-6) clean.pop();
     setPen([]);
     setHover(null);
@@ -522,7 +570,7 @@ function Floorplan(p: Props) {
   };
 
   const startDraw = (e: React.PointerEvent) => {
-    if (tool === "polygon") {
+    if (PEN_TOOLS.includes(tool)) {
       const q = penPoint(e);
       if (pen.length >= 3 && Math.hypot(q[0] - pen[0][0], q[1] - pen[0][1]) * ppm < 10) { finishPen(pen, true); return; }
       const last = pen[pen.length - 1];
@@ -535,7 +583,7 @@ function Floorplan(p: Props) {
   };
 
   useEffect(() => {
-    if (tool !== "polygon") return;
+    if (!PEN_TOOLS.includes(tool)) return;
     const key = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
@@ -601,6 +649,9 @@ function Floorplan(p: Props) {
               if (Math.abs(w.x - nb[0]) < tol) nx = nb[0];
               if (Math.abs(w.y - nb[1]) < tol) ny = nb[1];
             }
+            // a wall's end point locks onto other walls and the room outline, so walls meet cleanly
+            const m = magnet(w.x, w.y, snapTargets(L, drag.owner ?? ""));
+            if (m.hit) [nx, ny] = m.q;
           }
           if (v[k][0] === nx && v[k][1] === ny) return;
           v[k] = [nx, ny];
@@ -1396,14 +1447,16 @@ function Floorplan(p: Props) {
         </g>
       );
     }
-    if (tool === "polygon" && (pen.length || hover)) {
+    if (PEN_TOOLS.includes(tool) && (pen.length || hover)) {
       const pts = hover ? [...pen, hover] : pen;
       const last = pen[pen.length - 1];
       const closing = !!hover && pen.length >= 3 && Math.hypot(hover[0] - pen[0][0], hover[1] - pen[0][1]) * ppm < 10;
       return (
         <g className="draft" pointerEvents="none">
-          {pts.length >= 3 && <path d={svgPath(pts)} className="draft-fill" />}
-          <polyline points={pts.map((q) => q.join(",")).join(" ")} className="draft-line" />
+          {pts.length >= 3 && tool === "polygon" && <path d={svgPath(pts)} className="draft-fill" />}
+          <polyline points={pts.map((q) => q.join(",")).join(" ")} className={`draft-line ${tool === "wall" ? "draft-wall" : ""}`}
+            style={tool === "wall" ? { strokeWidth: 0.15 } : undefined} />
+          {hover && snapHit && <circle cx={hover[0]} cy={hover[1]} r={8 * handleScale} className="snap-ring" />}
           {pen.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={(i === 0 && closing ? 6 : 4) * handleScale} className={`draft-pt ${i === 0 ? "first" : ""}`} />)}
           {hover && last && (
             <text x={(hover[0] + last[0]) / 2} y={(hover[1] + last[1]) / 2 - 8 * handleScale} className="dim-label" style={{ fontSize: `${fs}px` }}>
@@ -1443,11 +1496,11 @@ function Floorplan(p: Props) {
         panStart(e);
       }}
       onPointerMove={(e) => {
-        if (canEdit && tool === "polygon") setHover(penPoint(e));
+        if (canEdit && PEN_TOOLS.includes(tool)) setHover(penPoint(e));
         panMove(e);
       }}
-      onPointerLeave={() => { if (tool === "polygon") setHover(null); }}
-      onDoubleClick={() => { if (canEdit && tool === "polygon") finishPen(); }}
+      onPointerLeave={() => { if (PEN_TOOLS.includes(tool)) setHover(null); }}
+      onDoubleClick={() => { if (canEdit && PEN_TOOLS.includes(tool)) finishPen(); }}
       onPointerUp={panEnd} onPointerCancel={panEnd}>
       <defs>
         <pattern id="hatch" width="0.25" height="0.25" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

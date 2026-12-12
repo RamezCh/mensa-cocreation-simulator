@@ -585,7 +585,7 @@ function VertexInspector({ layout, index, owner, onChange, onSelect }: {
       <div className="btn-row">
         <button className="btn" onClick={() => onSelect({ kind: "vertex", id: String((index + v.length - 1) % v.length), owner })}><Icon name="chevronLeft" size={14} /> Previous</button>
         <button className="btn" onClick={() => onSelect({ kind: "vertex", id: String((index + 1) % v.length), owner })}>Next <Icon name="chevronRight" size={14} /></button>
-        {owner && <button className="btn" onClick={() => onSelect({ kind: "feature", id: owner })}>{o.open ? "Whole curtain" : "Whole shape"}</button>}
+        {owner && <button className="btn" onClick={() => onSelect({ kind: "feature", id: owner })}>{({ wall: "Whole wall", curtain: "Whole curtain" } as Record<string, string>)[layout.room.features.find((x) => x.id === owner)?.type ?? ""] ?? "Whole shape"}</button>}
       </div>
       {!owner && <p className="insp-note">The room outline is one closed line of corners. Furniture outside it is flagged, and people only walk inside it.</p>}
     </div>

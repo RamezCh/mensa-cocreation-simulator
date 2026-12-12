@@ -211,9 +211,14 @@ export function featureOutline(f: Feature): Outline | null {
 export function withFeatureOutline(f: Feature, o: Outline): Feature {
   const poly = outlinePolygon(o);
   const b = polyBBox(poly);
+  // For a wall, width_m is its thickness, not the size of its box: keep it when the wall is drawn, moved or
+  // reshaped (a thickness over 1 m can only come from the old bug that overwrote it, so it goes back to 15 cm).
+  const wall = f.type === "wall";
+  const thick = f.width_m && f.width_m > 0 && f.width_m <= 1 ? f.width_m : 0.15;
   return {
     ...f, outline: o, vertices_m: poly,
-    x: r2((b.x0 + b.x1) / 2), y: r2((b.y0 + b.y1) / 2), width_m: r2(b.x1 - b.x0), depth_m: r2(b.y1 - b.y0), radius_m: undefined,
+    x: r2((b.x0 + b.x1) / 2), y: r2((b.y0 + b.y1) / 2),
+    width_m: wall ? thick : r2(b.x1 - b.x0), depth_m: wall ? f.depth_m : r2(b.y1 - b.y0), radius_m: undefined,
   };
 }
 
