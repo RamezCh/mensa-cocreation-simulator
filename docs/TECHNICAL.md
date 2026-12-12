@@ -715,8 +715,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
 | **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`, `tu_quiet_active`, `tu_live_music`, `tu_collab_work`, `tu_games`, `tu_talks`) | Room 070 (the hub) on its raised platform, measured from the architect's plans (1 grid cell = 0.625 m; chairs 0.45 m and the 1.525 × 2.74 m table tennis table confirm the scale): glass façade with rounded corners (outline with corner radii, editable in Architect mode), the column at the north glass, the counter, the east vestibule, the area behind the counter, the store room with its two doors, the glass vestibule with inner and outer double doors, interior walls, and the spiral stairs outside the south-west door. Mensa: one counter, one cashier, 24 joinable 2-seat tables = 48 seats. The five architect's scenarios are generated from `backend/scripts/tu_hub_plans.py`, which holds the furniture, stages and curtains measured from the drawings. |
-| **Baseline grid** (`baseline_grid`) | Concept: 30 × 10 m hall, 26 fixed tables, no zoning, no service flow |
-| **Zoned hub** (`zoned_hub`) | Concept: same hall with a quiet zone (window desks, dividers, phone pods), a co-creation zone (whiteboard islands, flip-top tables) and a dining zone; 93 % reused furniture |
+| **Baseline grid**, **Zoned hub** | Concept halls from the start of the project. No longer offered in the app (only TU and BHT layouts are); kept in `backend/tests/fixtures/` because the engine tests use them |
 
 ### 21.2 What is traced and what is estimated
 

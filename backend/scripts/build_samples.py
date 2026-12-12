@@ -697,7 +697,7 @@ def tu_layout(preset, modular=False):
         title, num, text, tags = SCENARIOS[preset]
         name, label = f"TU Co-Creation Hub – {title}", title
         desc = f" Architect's scenario {num}: {text} ({tags})."
-        if preset in ("quiet_active", "collab_work", "games"):
+        if preset in ("collab_work", "games"):
             desc += (" The single seats for quiet work and calls (study nooks, informal and lounge chairs) are modular "
                      "high-back chairs: 60 x 60 cm, 2 m high L-shaped back, seat height 40 cm.")
         extra["preset_text"] = text
@@ -706,13 +706,18 @@ def tu_layout(preset, modular=False):
         if preset == "quiet_active":
             _stage(b, p["stage"], "Small stage (7 modules)")
             _chairs(b, EVENT_CHAIR, p["event_chairs"])
-            _modular_chairs(b, p["informal_chairs"], power=False)   # no outlet within cable reach of this corner
-            for x, y, r in p["nook_desks"]:
-                _modular_nook(b, x, y, r)
+            if modular:
+                _modular_chairs(b, p["informal_chairs"], power=False)   # no outlet within cable reach of this corner
+                for x, y, r in p["nook_desks"]:
+                    _modular_nook(b, x, y, r)
+            else:    # as the architect drew it
+                _chairs(b, INFORMAL_CHAIR, p["informal_chairs"])
+                for x, y, r in p["nook_desks"]:
+                    b.add(NOOK_DESK, x, y, rot=r)
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_CALM_NOOKS", "calm", "Quiet study nooks", 5.1, 0.35, 10.0, 4.75, on=True),
                      _zone("Z_LOUD_EVENT", "loud", "Event area", 0.3, 0.05, 4.35, 4.8)]
-            extra["persona_demand"] = {"P_HUB_SOLO": 1.4, "P_HUB_EVENING": 1.5}
+            extra["persona_demand"] = {"P_HUB_SOLO": 1.4, "P_HUB_EVENING": 1.5, "P_HUB_TEAM": 0.2}
         elif preset == "live_music":
             _stage(b, p["stage"], "Performance stage (6 × 5 modules)")
             _chairs(b, AUDIENCE_CHAIR, p["chairs"])
@@ -752,6 +757,11 @@ def tu_layout(preset, modular=False):
         desc += (" Comparison version: identical, except that the calm window row (12 small tables, 24 seats) is set "
                  "with 24 modular high-back chairs (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm, power "
                  "socket), in pairs facing across a small side table. Same seats, same visitors.")
+    elif modular and preset == "quiet_active":
+        name, label = name + " (modular chairs)", label + " · modular chairs"
+        desc += (" Comparison version: identical to the architect's plan, except that the 3 study desks in the "
+                 "curtained nooks and the 6 informal chairs are modular high-back chairs (60 x 60 cm, 2 m high "
+                 "L-shaped back, seat height 40 cm; the nooks keep a small side table). Same seats, same visitors.")
     elif modular:
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical to the architect's plan, except that each study desk in a curtained "
@@ -774,8 +784,9 @@ def tu_layout(preset, modular=False):
                                  "width_m": z["width_m"], "depth_m": z["depth_m"]} for z in zones if z.get("default_on")]
     lay.update(extra)
     # event setups draw more people in the evening and fewer quiet studiers (assumption, not from the survey)
-    event_demand = {"live_music": {"P_HUB_EVENING": 3.0, "P_HUB_BREAK": 1.3, "P_HUB_SOLO": 0.6},
-                    "talks": {"P_HUB_EVENING": 2.5, "P_HUB_SOLO": 0.7},
+    # setups without group tables (events, single chairs only) draw few project teams
+    event_demand = {"live_music": {"P_HUB_EVENING": 3.0, "P_HUB_BREAK": 1.3, "P_HUB_SOLO": 0.6, "P_HUB_TEAM": 0.2},
+                    "talks": {"P_HUB_EVENING": 2.5, "P_HUB_SOLO": 0.7, "P_HUB_TEAM": 0.2},
                     "games": {"P_HUB_EVENING": 1.5, "P_HUB_BREAK": 1.5, "P_HUB_SOLO": 0.7}}
     lay["persona_demand"] = {**event_demand.get(preset, {}), **extra.get("persona_demand", {})}
     lay["persona_set"] = "tu_hub"      # visitors from the student survey, not the Mensa personas
@@ -912,10 +923,16 @@ def main():
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
     (DATA / "personas_tu_hub.json").write_text(json.dumps(TU_HUB_PERSONAS, indent=2))
     tu = [tu_layout(p) for p in ("empty", "hackathon", "mensa", *SCENARIOS)]
-    tu.append(tu_layout("mensa", modular=True))        # comparison: everyday co-working, window row with modular chairs
-    for lay in (baseline(), zoned_hub(), bht_mensa(), *tu):
+    tu.append(tu_layout("mensa", modular=True))
+    tu.append(tu_layout("quiet_active", modular=True))  # comparison: architect's scenario 1 with modular chairs        # comparison: everyday co-working, window row with modular chairs
+    for lay in (bht_mensa(), *tu):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")
+    # the two concept halls are not offered in the app any more; the engine tests still use them
+    fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+    fixtures.mkdir(exist_ok=True)
+    for lay in (baseline(), zoned_hub()):
+        (fixtures / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
 
 
 if __name__ == "__main__":

@@ -16,8 +16,12 @@ DATA = Path(__file__).resolve().parents[1] / "app" / "data"
 PERSONAS = [Persona(**p) for p in json.loads((DATA / "personas.json").read_text())]
 
 
+FIXTURES = Path(__file__).resolve().parent / "fixtures"   # concept halls kept for engine tests only, not in the app
+
+
 def load(lid):
-    return Layout(**json.loads((DATA / "layouts" / f"{lid}.json").read_text()))
+    p = DATA / "layouts" / f"{lid}.json"
+    return Layout(**json.loads((p if p.exists() else FIXTURES / f"{lid}.json").read_text()))
 
 
 def tiny_layout(items, features=None):
@@ -112,8 +116,9 @@ def test_api_roundtrip(tmp_path):
     c = TestClient(app)
     assert c.get("/api/health").json()["ok"]
     ids = [l["layout_id"] for l in c.get("/api/layouts").json()]
-    assert {"baseline_grid", "zoned_hub"} <= set(ids)
-    lay = c.get("/api/layouts/baseline_grid").json()
+    assert {"tu_mensa", "bht_mensa"} <= set(ids)
+    assert not {"baseline_grid", "zoned_hub"} & set(ids)    # only TU and BHT layouts are offered in the app
+    lay = load("baseline_grid").model_dump(mode="json")
     r = c.post("/api/simulate", json={"layout": lay, "params": {"n_seeds": 2, "telemetry": "none"}, "save_run": False})
     assert r.status_code == 200, r.text
     body = r.json()

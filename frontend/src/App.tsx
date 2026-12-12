@@ -168,7 +168,7 @@ function AdvancedApp() {
         api.staff().then(setStaff).catch(() => setStaff([]));
         refreshMenus().catch(() => setMenus([]));
         refreshRuns();
-        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
+        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "bht_mensa"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
         notify(`Backend not reachable: ${e.message}. Start it with "uvicorn app.main:app --port 8000".`, "error");
       }

@@ -2582,7 +2582,8 @@
   "persona_demand": {
     "P_HUB_EVENING": 3.0,
     "P_HUB_BREAK": 1.3,
-    "P_HUB_SOLO": 0.6
+    "P_HUB_SOLO": 0.6,
+    "P_HUB_TEAM": 0.2
   },
   "persona_set": "tu_hub",
   "close_minute": 720

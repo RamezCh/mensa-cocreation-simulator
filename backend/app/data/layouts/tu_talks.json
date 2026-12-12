@@ -2069,7 +2069,8 @@
   "preset_source": "architect",
   "persona_demand": {
     "P_HUB_EVENING": 2.5,
-    "P_HUB_SOLO": 0.7
+    "P_HUB_SOLO": 0.7,
+    "P_HUB_TEAM": 0.2
   },
   "persona_set": "tu_hub",
   "close_minute": 720
