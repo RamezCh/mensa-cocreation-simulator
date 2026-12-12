@@ -325,3 +325,4 @@ button.link { background: none; border: none; color: #3558c6; padding: 0; cursor
 
 .joined-tables { fill: none; stroke: #2f6fae; stroke-width: 0.06; stroke-dasharray: 0.18 0.1; }
 .joined-swatch { display: inline-block; width: 14px; height: 10px; border: 2px dashed #2f6fae; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+.edit-hint { margin: 6px 2px 0; line-height: 1.4; }

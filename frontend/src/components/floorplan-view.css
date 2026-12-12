@@ -25,3 +25,20 @@
 .zone-pill { stroke-width: 0.04; }
 .zone-pill.calm { fill: rgba(232, 246, 238, 0.95); stroke: #2e8b57; }
 .zone-pill.loud { fill: rgba(253, 240, 225, 0.95); stroke: #d4691b; }
+
+.floorplan .edit-layer .sel-outline { fill: none; stroke: #1f6feb; stroke-width: 0.035; stroke-dasharray: 0.12 0.08; pointer-events: none; }
+.floorplan .edit-layer .handle { fill: #fff; stroke: #1f6feb; stroke-width: 0.04; cursor: pointer; }
+.floorplan .edit-layer .handle.h-e, .floorplan .edit-layer .handle.h-w { cursor: ew-resize; }
+.floorplan .edit-layer .handle.h-n, .floorplan .edit-layer .handle.h-s { cursor: ns-resize; }
+.floorplan .edit-layer .handle.h-ne, .floorplan .edit-layer .handle.h-sw { cursor: nesw-resize; }
+.floorplan .edit-layer .handle.h-nw, .floorplan .edit-layer .handle.h-se { cursor: nwse-resize; }
+.floorplan .edit-layer .handle.rot { fill: #1f6feb; cursor: grab; }
+.floorplan .edit-layer .rot-stem { stroke: #1f6feb; stroke-width: 0.03; pointer-events: none; }
+.floorplan .edit-layer .dim-label, .floorplan .edit-layer .wall-len { fill: #1f3b66; text-anchor: middle; font-weight: 600; pointer-events: none;
+  paint-order: stroke; stroke: #fff; stroke-width: 0.06; }
+.floorplan .edit-layer .wall-vertex { fill: #fff; stroke: #c2410c; stroke-width: 0.05; cursor: move; }
+.floorplan .edit-layer .wall-vertex.sel { fill: #c2410c; }
+.floorplan .edit-layer .wall-mid { fill: #fde7d6; stroke: #c2410c; stroke-width: 0.03; cursor: copy; opacity: 0.85; }
+.floorplan .edit-layer .wall-mid:hover { opacity: 1; fill: #fff; }
+.floorplan.walls-mode .item, .floorplan.walls-mode .feature { pointer-events: none; opacity: 0.5; }
+.floorplan.walls-mode .room-wall { stroke: #c2410c; }

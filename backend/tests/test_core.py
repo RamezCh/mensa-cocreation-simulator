@@ -167,10 +167,10 @@ def test_tu_real_layout_valid_and_runs():
     assert kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
     area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
                          zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
-    assert 105 < area < 120
+    assert 125 < area < 140
     small = [it for it in lay.items if it.properties.joinable]
     assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
-    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 62
+    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 74
 
 
 def test_tu_one_terrace_behind_the_gate_and_no_floor_in_the_stair_opening():
@@ -185,7 +185,9 @@ def test_tu_one_terrace_behind_the_gate_and_no_floor_in_the_stair_opening():
     assert not inside([0.0 + ox, 4.0 + ox, 1.0 + ox], [10.0, 13.5, 14.5]).any()
     assert inside([5.08 + ox], [11.5])[0] and not inside([5.08 + ox], [13.5])[0]
     terrace = [it for it in lay.items if "errace" in (it.label or "")]
-    assert len(terrace) == 3 and all(it.x_m > 5.23 + ox and it.y_m > 11.5 for it in terrace)
+    assert len(terrace) == 5 and all(it.x_m > 5.23 + ox and it.y_m > 11.5 for it in terrace)
+    benches = [it for it in terrace if it.modes[0].seat_capacity == 6]
+    assert len(benches) == 4 and len({it.y_m for it in benches}) == 2 and len({it.x_m for it in benches}) == 2
 
 
 def test_tu_presets_empty_hackathon_mensa():
@@ -233,7 +235,7 @@ def test_calm_zone_blocks_calls_and_quietens_speech():
     lay = Layout(**raw)
     zk = item_zones(lay)
     calm = np.where(zk == ZONE_CALM)[0]
-    assert len(calm) == 3
+    assert len(calm) == 5
     prep = prepare(lay, 1.5, 390)
     for task in ("call", "socialize", "group_work"):
         assert not prep.allowed[TASK_IDX[task], calm, :].any()
@@ -548,3 +550,38 @@ def test_no_furniture_is_walkable_floor():
                 i, j = int((x - x0) / cell), int((y - y0) / cell)
                 if 0 <= j < walk.shape[0] and 0 <= i < walk.shape[1]:
                     assert not walk[j, i], (lid, it.label, x, y)
+
+
+def test_walking_routes_stay_inside_the_walls():
+    from app.engine import NavRouter, nav_grid
+    for lid in ("tu_mensa", "tu_hackathon"):
+        lay = load(lid)
+        poly = np.array(lay.room.vertices_m)
+        router = NavRouter(nav_grid(lay))
+        ends = [(f.x, f.y) for f in lay.room.features if f.type == "entry_door"]
+        ends += [(f.landing_x, f.landing_y) for f in lay.room.features if f.type == "stairs"]
+        targets = [(it.x_m, it.y_m) for it in lay.items]
+        for a in ends:
+            for b in targets:
+                pts = router.route(a, b)
+                for p, q in zip(pts[1:-2], pts[2:-1]):
+                    f = np.linspace(0, 1, 25)
+                    xs, ys = p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f
+                    assert G.points_in_polygon(xs, ys, poly).all(), (lid, a, b)
+
+
+def test_seats_on_the_terrace_reach_the_stairs_through_aisles():
+    from scipy import ndimage
+    from app.engine import nav_codes, nav_grid
+    lay = load("tu_mensa")
+    g = nav_grid(lay)
+    code = nav_codes(g)
+    lab, _ = ndimage.label((code == 1) | (code == 2), structure=np.ones((3, 3)))
+    cell = lambda x, y: lab[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]
+    st = next(f for f in lay.room.features if f.type == "stairs")
+    door = next(f for f in lay.room.features if f.type == "entry_door")
+    home = cell(st.landing_x, st.landing_y)
+    assert home > 0 and home == cell(door.x - 0.4, door.y)
+    for it in lay.items:
+        if "errace" in (it.label or "") and it.modes[0].seat_capacity == 6:
+            assert cell(it.x_m, it.y_m - 0.9) == home or cell(it.x_m, it.y_m + 0.9) == home

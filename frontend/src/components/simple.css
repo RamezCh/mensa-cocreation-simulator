@@ -70,3 +70,9 @@
   .sm-step { padding: 14px; }
   .sm-plan, .sm-dash { padding: 10px; }
 }
+
+.simple .sm-sub { font-size: 0.85rem; margin: 14px 0 6px; color: var(--sm-muted, #5b6573); font-weight: 600; }
+.simple .sm-edit { margin-top: 12px; width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 10px 14px;
+  border: 1.5px dashed #1f6feb; border-radius: 12px; background: #f3f7ff; color: #174ea6; font-weight: 600; font-size: 0.95rem; cursor: pointer; text-align: left; }
+.simple .sm-edit:hover { background: #e6efff; }
+.simple .sm-edit-sub { font-weight: 400; font-size: 0.82rem; color: #3d5a8a; flex-basis: 100%; padding-left: 26px; }

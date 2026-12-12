@@ -27,7 +27,7 @@ function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string)
 }
 const CUSTOM_KEY = "mensa.customPresets.v1";
 
-function AdvancedApp({ onSimple }: { onSimple: () => void }) {
+function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: string }) {
   const [tab, setTab] = useState<Tab>("design");
   const [layouts, setLayouts] = useState<LayoutSummary[]>([]);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -43,6 +43,7 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [validation, setValidation] = useState<Validation | null>(null);
   const [designOverlay, setDesignOverlay] = useState<OverlayMode>("none");
+  const [wallEdit, setWallEdit] = useState(false);
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
   const [period, setPeriod] = useState<Period>("lunch");
   const [minute, setMinute] = useState(60);
@@ -97,7 +98,7 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
         api.staff().then(setStaff).catch(() => setStaff([]));
         refreshMenus().catch(() => setMenus([]));
         refreshRuns();
-        if (ls.length) await openLayout((ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
+        if (ls.length) await openLayout((ls.find((l) => l.layout_id === openId) ?? ls.find((l) => l.layout_id === "tu_mensa") ?? ls.find((l) => l.layout_id === "baseline_grid"))?.layout_id ?? ls[0].layout_id);
       } catch (e: any) {
         notify(`Backend not reachable: ${e.message}. Start it with "uvicorn app.main:app --port 8000".`, "error");
       }
@@ -160,6 +161,42 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
       const tag = (e.target as HTMLElement).tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+      if (e.key === "Escape") { setSelection(null); if (wallEdit) setWallEdit(false); return; }
+      const del = e.key === "Delete" || e.key === "Backspace";
+      const arrow = e.key.startsWith("Arrow") ? ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key] : null;
+      if (selection?.kind === "vertex") {
+        const k = +selection.id;
+        const v = layout.room.vertices_m;
+        if (!v[k]) return;
+        if (del && v.length > 3) {
+          update({ ...layout, room: { ...layout.room, shape: "custom_polygon", vertices_m: v.filter((_, i) => i !== k) } });
+          setSelection(null);
+        } else if (arrow) {
+          e.preventDefault();
+          const st = e.altKey ? 0.01 : 0.1;
+          update({ ...layout, room: { ...layout.room, shape: "custom_polygon",
+            vertices_m: v.map((q, i) => (i === k ? [round(q[0] + arrow[0] * st, 2), round(q[1] + arrow[1] * st, 2)] : q)) } });
+        }
+        return;
+      }
+      if (selection?.kind === "feature") {
+        const f = layout.room.features.find((x) => x.id === selection.id);
+        if (!f) return;
+        if (del) {
+          update({ ...layout, room: { ...layout.room, features: layout.room.features.filter((x) => x.id !== f.id) } });
+          setSelection(null);
+        } else if (arrow && f.x != null && f.y != null) {
+          e.preventDefault();
+          const st = e.altKey ? 0.1 : 0.5;
+          const dx = arrow[0] * st, dy = arrow[1] * st;
+          const nf = { ...f, x: round(f.x + dx), y: round(f.y + dy),
+            ...(f.landing_x != null ? { landing_x: round(f.landing_x + dx) } : {}), ...(f.landing_y != null ? { landing_y: round(f.landing_y + dy) } : {}) };
+          update({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? nf : x)) } });
+        } else if (e.key.toLowerCase() === "r" && f.rotation_deg != null) {
+          update({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? { ...f, rotation_deg: ((f.rotation_deg ?? 0) + (e.shiftKey ? 15 : 90)) % 360 } : x)) } });
+        }
+        return;
+      }
       if (selection?.kind !== "item") return;
       const it = layout.items.find((i) => i.id === selection.id);
       if (!it) return;
@@ -183,7 +220,7 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, layout, selection, update, undo]);
+  }, [tab, layout, selection, update, undo, wallEdit]);
 
   const save = async (asNew = false) => {
     if (!layout) return;
@@ -366,11 +403,14 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           {layouts.find((l) => l.layout_id === layout.layout_id)?.source === "saved" && (
             <button className="danger" onClick={async () => {
-              if (!confirm(`Delete saved layout "${layout.layout_id}"? This cannot be undone.`)) return;
+              const isSample = ["tu_mensa", "tu_hackathon", "tu_empty"].includes(layout.layout_id) || layout.layout_id.startsWith("bht");
+              if (!confirm(isSample ? `Throw away your changes to "${layout.name ?? layout.layout_id}" and go back to the original plan?`
+                : `Delete saved layout "${layout.layout_id}"? This cannot be undone.`)) return;
               await api.deleteLayout(layout.layout_id);
               await refreshLayouts();
-              notify("Deleted");
-            }}>Delete</button>
+              if (isSample) await openLayout(layout.layout_id);
+              notify(isSample ? "Back to the original plan" : "Deleted");
+            }}>{["tu_mensa", "tu_hackathon", "tu_empty"].includes(layout.layout_id) ? "Reset to original" : "Delete"}</button>
           )}
         </div>
         <nav>
@@ -395,6 +435,12 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
                 <button className={designOverlay === "none" ? "on" : ""} onClick={() => setDesignOverlay("none")}>Plan</button>
                 <button className={designOverlay === "egress" ? "on" : ""} onClick={() => setDesignOverlay("egress")}>Egress check</button>
               </div>
+              <div className="seg">
+                <button className={!wallEdit ? "on" : ""} onClick={() => { setWallEdit(false); if (selection?.kind === "vertex") setSelection(null); }}
+                  title="Move, resize and turn furniture, counters, doors and stairs">Furniture &amp; parts</button>
+                <button className={wallEdit ? "on" : ""} onClick={() => { setWallEdit(true); setSelection(null); }}
+                  title="Drag corners to move walls, drag a small dot on a wall to add a corner, double-click a corner to remove it">Walls</button>
+              </div>
               <label className="small time-slider">
                 Show modes at <b>{minToClock(minute)}</b>
                 <input type="range" min={0} max={599} step={5} value={minute} onChange={(e) => setMinute(parseInt(e.target.value))} />
@@ -406,7 +452,12 @@ function AdvancedApp({ onSimple }: { onSimple: () => void }) {
             </div>
             <div className="plan-wrap">
               <Floorplan layout={layout} selection={selection} onSelect={setSelection} onBeginEdit={beginEdit} onPreview={setLayout}
-                editable overlay={designOverlay} period={period} validation={validation} result={null} minute={minute} />
+                editable wallEdit={wallEdit} overlay={designOverlay} period={period} validation={validation} result={null} minute={minute} />
+            </div>
+            <div className="edit-hint muted small">
+              {wallEdit
+                ? "Walls: drag an orange corner to move it (snaps to 10 cm and lines up with its neighbours; hold Alt for 1 cm). Drag a small dot on a wall to add a corner. Double-click a corner or press Delete to remove it. Arrow keys nudge the selected corner."
+                : "Click anything to select it. Drag to move. Drag the white squares to resize and the blue dot to turn it. Delete removes, R turns by 90°, Ctrl+Z undoes. Add parts from the right panel (click an empty spot first)."}
             </div>
             {legend}
             <div className="validation-list">
@@ -645,9 +696,11 @@ export default function App() {
   const [advanced, setAdvanced] = useState(() => {
     try { return localStorage.getItem(VIEW_KEY) === "advanced"; } catch { return false; }
   });
-  const choose = (adv: boolean) => {
+  const [openId, setOpenId] = useState<string | undefined>(undefined);
+  const choose = (adv: boolean, id?: string) => {
     try { localStorage.setItem(VIEW_KEY, adv ? "advanced" : "simple"); } catch {}
+    setOpenId(id);
     setAdvanced(adv);
   };
-  return advanced ? <AdvancedApp onSimple={() => choose(false)} /> : <SimpleMode onAdvanced={() => choose(true)} />;
+  return advanced ? <AdvancedApp onSimple={() => choose(false)} openId={openId} /> : <SimpleMode onAdvanced={(id) => choose(true, id)} />;
 }

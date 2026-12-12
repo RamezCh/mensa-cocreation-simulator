@@ -76,6 +76,28 @@ People give up and leave if the queue looks too long, if they find no seat withi
 - **Drag** to move it. It snaps to half-metre steps; hold **Alt** for finer steps.
 - **Keyboard:** `R` rotates by 90°, `Shift+R` by 15°, `Delete` removes the item, `Ctrl+D` duplicates it, `Ctrl+Z` undoes, arrow keys nudge it.
 
+### Editing the plan on the canvas (for architects)
+From the simple view, press **✏️ Edit this plan** under the room choices. The editor opens with that plan. Above the plan there are two modes:
+
+**Furniture & parts** (default)
+- Click a table, sofa, counter, door, stair, column or area to select it. A dashed blue frame appears with its size in metres.
+- **Move:** drag it.
+- **Resize:** drag one of the white squares. The opposite side stays put. Sizes snap to 5 cm; hold **Alt** for 1 cm. Round things (columns, round tables, spiral stairs, round areas) have one square for the size.
+- **Turn:** drag the blue dot above it. It snaps to 15°; hold **Alt** to turn freely. Doors and counters without a set rotation follow their wall.
+- **What it does:** the right panel shows everything else: name, seats, which activities are allowed at which time of day (modes), power, whiteboard, acoustic shielding; for building parts the service time, queue, stairs capacity, and for areas whether it is *calm*, *loud* or just a floor finish.
+- **Window walls:** drag either end.
+- Moving a spiral stair also moves its landing (where people step on and off).
+
+**Walls**
+- Every corner of the room outline (including the terrace) gets an orange dot, and every wall shows its length.
+- **Move a wall:** drag a corner. It snaps to 10 cm and lines up with its neighbouring corners, so straight walls stay straight; hold **Alt** for 1 cm. Arrow keys nudge the selected corner.
+- **Add a corner:** drag one of the small dots in the middle of a wall.
+- **Remove a corner:** double-click it, or select it and press **Delete**.
+- The right panel shows the selected corner's exact position and the length of its two walls; type a number to place it exactly.
+- People only ever walk inside the outline. Furniture left outside is flagged in red.
+
+**Saving:** **Save** keeps your changes under the same name: the simple view then uses your version. **Reset to original** brings the original back. **Save as…** stores it as a new plan, which appears in the simple view under **Your plans**.
+
 ### Adding furniture (left panel)
 Click a piece of furniture in the **Furniture palette** to drop it in the middle of the room, then drag it where you want: standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers and phone pods.
 
@@ -87,6 +109,8 @@ Click an empty spot on the plan, then use the buttons:
 | Button | What it is | What it does in the simulation |
 |---|---|---|
 | **+ Stairs** (choose *entrance* / *exit*) | a staircase | where people come in and leave; also an escape route |
+| **+ Spiral stairs** | a narrow spiral stair used both ways | people going up and down share it and slow each other down |
+| **+ Loud area** / **+ Calm area** | an area on the floor | loud: group work and calls allowed; calm: quiet study, no calls, softer talking |
 | **+ Door** | a level door | escape route and step-free access |
 | **+ Elevator** | a lift | step-free access (the app warns you if a floor only has stairs) |
 | **Card top-up** | top-up machine (notes only) | visitors whose balance is too low top up here first; forgetful ones are sent back from the cashier |
@@ -279,7 +303,7 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
   - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
   - Cutlery on the kitchen wall, tray trolleys in the south-west corner by the south door.
   - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
-  - The **terrace** lies along the south side of store room 070A, behind a wooden fence with a gate, between the curved wall of 070A and the railing. In the Mensa setup it has two wooden tables with benches along the railing and a red standing table (14 places).
+  - The **terrace** lies along the south side of store room 070A, behind a wooden fence with a gate, between the curved wall of 070A and the railing. In the Mensa setup it has four wooden tables with benches in two rows of two and a red standing table (26 places). It is drawn about 5.5 m deep, deeper than the 1:100 plan suggests, because the photos show two rows of tables; drag its corners in the editor if you measure it.
   - Three setups share the same room: **Empty room** (only the building: counter, doors, stairs, fence), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider, the terrace as a calm focus area; more project teams and study sessions, fewer lunch guests) and **Mensa** (the tables above).
   - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
 

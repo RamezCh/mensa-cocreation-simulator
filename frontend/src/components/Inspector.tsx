@@ -155,12 +155,16 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         {f.type === "cashier_lane" && [n("width_m", "lane width (m)", 0.1), n("length_m", "lane length (m)", 0.5), n("rotation_deg", "rotation °", 90),
           n("service_s_per_person", "cashier s/person", 1), n("queue_capacity", "lane holds (people)", 1)]}
         {f.type === "dish_return" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.1), n("service_s_per_person", "s/person", 1), n("noise_db", "clatter dB", 1)]}
-        {f.type === "stairs" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5), n("rotation_deg", "rotation °", 90),
-          n("landing_x", "landing x (where people step off)", 0.5), n("landing_y", "landing y", 0.5)]}
+        {f.type === "stairs" && (f.capacity_ppm
+          ? [n("radius_m", "radius (m)", 0.05), n("capacity_ppm", "people per minute (one way)", 1), n("rise_m", "height climbed (m)", 0.5),
+            n("landing_x", "landing x (where people step off)", 0.1), n("landing_y", "landing y", 0.1)]
+          : [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5), n("rotation_deg", "rotation °", 90),
+            n("landing_x", "landing x (where people step off)", 0.5), n("landing_y", "landing y", 0.5)])}
         {f.type === "station" && [n("width_m", "width (m)", 0.2), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation ° (blank = wall)", 90),
           n("service_s_per_person", "s/person", 1), n("queue_capacity", "queue area (people)", 1)]}
         {f.type === "elevator" && [n("width_m", "width (m)", 0.1), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation °", 90)]}
         {f.type === "zone" && [n("radius_m", "radius (m, 0 = rect)", 0.5), n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5)]}
+        {f.type === "tray_station" && n("width_m", "size (m)", 0.1)}
       </div>
       {QUEUE_FEATURES.includes(f.type) && (
         <div className="queue-dir">
@@ -236,6 +240,15 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         <label className="check"><input type="checkbox" checked={f.side_station ?? true} onChange={(e) => update({ ...f, side_station: e.target.checked })} />
           Side station in lane (salad / pasta / fruit / yoghurt / cake)</label>
       )}
+      {f.type === "zone" && (
+        <label>What happens here
+          <select value={f.zone_kind ?? ""} onChange={(e) => update({ ...f, zone_kind: (e.target.value || undefined) as Feature["zone_kind"] })}>
+            <option value="">floor finish only (no effect)</option>
+            <option value="calm">calm area: quiet study, no calls, softer talking</option>
+            <option value="loud">loud area: group work, calls and talking</option>
+          </select>
+        </label>
+      )}
       {f.type === "stairs" && (
         <label>Role
           <select value={f.role ?? "both"} onChange={(e) => update({ ...f, role: e.target.value as Feature["role"] })}>
@@ -252,7 +265,7 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
             onChange={(e) => update({ ...f, active_min: [f.active_min?.[0] ?? 180, clockToMin(e.target.value)] })} />
         </div>
       )}
-      <p className="muted small">Doors and counters snap to the nearest wall for orientation. Drag point features on the plan.</p>
+      <p className="muted small">Drag it on the plan to move it; drag the white squares to resize and the blue dot to turn it. Doors and counters without a set rotation line up with the nearest wall.</p>
     </div>
   );
 }
@@ -288,7 +301,11 @@ function RoomInspector({ layout, templates, onChange, validation }: {
       : type === "dish_return" ? { id, type, label: "Dish return", x: Math.max(...xs) - 0.4, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 0.8, service_s_per_person: 6, noise_db: 66 }
       : type === "station" ? { id, type, station_kind: kind ?? "dessert", label: STATION_LABEL[kind ?? "dessert"], x: cx, y: y0 + 0.4, service_s_per_person: kind === "water" ? 15 : 12, queue_capacity: 4 }
       : type === "elevator" ? { id, type, label: "Elevator", x: Math.min(...xs) + 2, y: y0 + 2, width_m: 2, depth_m: 2.2 }
-      : type === "zone" ? { id, type, label: "Floor zone", x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 5 }
+      : type === "zone" ? (kind === "loud" || kind === "calm"
+        ? { id, type, zone_kind: kind, label: kind === "calm" ? "Calm area" : "Loud area", x: cx, y: (y0 + Math.max(...ys)) / 2, width_m: 4, depth_m: 3 }
+        : { id, type, label: "Floor zone", x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 5 })
+      : type === "stairs" && kind === "spiral" ? { id, type, label: "Spiral stairs", role: "both", x: Math.min(...xs) + 1.5, y: (y0 + Math.max(...ys)) / 2,
+          radius_m: 1.4, width_m: 2.8, depth_m: 2.8, capacity_ppm: 18, rise_m: 3, landing_x: Math.min(...xs) + 1.5, landing_y: (y0 + Math.max(...ys)) / 2 - 1.7 }
       : type === "stairs" ? { id, type, label: "Stairs", role: "entrance", x: Math.min(...xs) + 2, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 4, rotation_deg: 0 }
       : { id, type, x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 0.4 };
     setRoom({ features: [...room.features, f] });
@@ -354,7 +371,10 @@ function RoomInspector({ layout, templates, onChange, validation }: {
         <button className="small-btn" onClick={() => addFeature("tray_station")}>+ Tray station</button>
         <button className="small-btn" onClick={() => addFeature("dish_return")}>+ Dish return</button>
         <button className="small-btn" onClick={() => addFeature("stairs")}>+ Stairs</button>
+        <button className="small-btn" onClick={() => addFeature("stairs", "spiral")}>+ Spiral stairs</button>
         <button className="small-btn" onClick={() => addFeature("zone")}>+ Floor zone</button>
+        <button className="small-btn" onClick={() => addFeature("zone", "loud")}>+ Loud area</button>
+        <button className="small-btn" onClick={() => addFeature("zone", "calm")}>+ Calm area</button>
         <button className="small-btn" onClick={() => addFeature("elevator")}>+ Elevator</button>
       </div>
       <h4>Self-service stations</h4>
@@ -374,8 +394,37 @@ function RoomInspector({ layout, templates, onChange, validation }: {
   );
 }
 
+function VertexInspector({ layout, index, onChange, onSelect }: { layout: Layout; index: number; onChange: (l: Layout) => void; onSelect: (s: Selection) => void }) {
+  const v = layout.room.vertices_m;
+  const q = v[index];
+  if (!q) return null;
+  const setV = (nv: number[][]) => onChange({ ...layout, room: { ...layout.room, shape: "custom_polygon", vertices_m: nv as [number, number][] } });
+  const len = (a: number[], b: number[]) => Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(2);
+  const prev = v[(index + v.length - 1) % v.length], next = v[(index + 1) % v.length];
+  return (
+    <div className="inspector">
+      <div className="row between">
+        <h3>Wall corner {index + 1} of {v.length}</h3>
+        <button className="danger small-btn" disabled={v.length <= 3}
+          onClick={() => { setV(v.filter((_, k) => k !== index)); onSelect(null); }}>Remove corner</button>
+      </div>
+      <div className="grid2">
+        <Num label="x (m)" value={q[0]} step={0.05} onChange={(x) => setV(v.map((p, k) => (k === index ? [x, p[1]] : p)))} />
+        <Num label="y (m)" value={q[1]} step={0.05} onChange={(y) => setV(v.map((p, k) => (k === index ? [p[0], y] : p)))} />
+      </div>
+      <p className="muted small">Wall to the previous corner: {len(prev, q)} m · to the next corner: {len(q, next)} m.</p>
+      <div className="row">
+        <button className="small-btn" onClick={() => onSelect({ kind: "vertex", id: String((index + v.length - 1) % v.length) })}>← Previous corner</button>
+        <button className="small-btn" onClick={() => onSelect({ kind: "vertex", id: String((index + 1) % v.length) })}>Next corner →</button>
+      </div>
+      <p className="muted small">The room outline is one closed line of corners. Furniture outside it is flagged, and people only walk inside it.</p>
+    </div>
+  );
+}
+
 export default function Inspector(p: Props) {
   const sel = p.selection;
+  if (sel?.kind === "vertex") return <VertexInspector layout={p.layout} index={+sel.id} onChange={p.onChange} onSelect={p.onSelect} />;
   const issuesFor = (id: string) => (p.validation?.issues ?? []).filter((i) => i.item_ids.includes(id) || i.feature_ids.includes(id)).map((i) => i.message);
   if (sel?.kind === "item") {
     const item = p.layout.items.find((i) => i.id === sel.id);

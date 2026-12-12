@@ -323,7 +323,7 @@ export interface FoodResults {
   revenue_eur: number;
 }
 
-export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | null;
+export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | { kind: "vertex"; id: string } | null;
 
 export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffic" | "both" | "balking" | "queues";
 

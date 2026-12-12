@@ -58,13 +58,14 @@ function pickMenu(layout: Layout, menus: MenuSummary[]): string | null {
   return (saved[0] ?? mine[0])?.menu_id ?? null;
 }
 
-export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
+export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: string) => void }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [byPreset, setByPreset] = useState<Partial<Record<PresetKey, Layout>>>({});
+  const [byPreset, setByPreset] = useState<Record<string, Layout>>({});
+  const [mine, setMine] = useState<Layout[]>([]);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [menus, setMenus] = useState<MenuSummary[]>([]);
-  const [chosen, setChosen] = useState<PresetKey | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [zonesOn, setZonesOn] = useState<Record<string, boolean>>({});
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
   const base = chosen ? byPreset[chosen] ?? null : null;
   const zones = base?.zone_presets ?? [];
 
-  const select = (key: PresetKey, from: Partial<Record<PresetKey, Layout>> = byPreset) => {
+  const select = (key: string, from: Record<string, Layout> = byPreset) => {
     const l = from[key];
     if (!l) return;
     setChosen(key);
@@ -98,14 +99,21 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
           .filter((s) => s.preset_group === "tu" || wanted.has(s.layout_id))
           .map((s) => s.layout_id);
         const loaded = await Promise.all(ids.map((id) => api.layout(id).catch(() => null)));
-        const found: Partial<Record<PresetKey, Layout>> = {};
+        const found: Record<string, Layout> = {};
+        const own: Layout[] = [];
         for (const l of loaded) {
           if (!l) continue;
           if (l.preset_group && l.preset_group !== "tu") continue;
           const k = presetOf(l);
-          if (k && !found[k]) found[k] = l;
+          if (wanted.has(l.layout_id) && k) found[k] = l;
+          else { found[l.layout_id] = l; own.push(l); }
+        }
+        for (const l of loaded) {
+          const k = l ? presetOf(l) : null;
+          if (l && k && !found[k]) found[k] = l;
         }
         setByPreset(found);
+        setMine(own);
         const first = found.mensa ? "mensa" : (["hackathon", "empty"] as PresetKey[]).find((k) => found[k]);
         if (first) select(first, found);
       } catch (e: any) {
@@ -159,7 +167,7 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
           <span>TU Mensa Cafeteria</span>
         </div>
         <label className="sm-switch" title="Show the full interface with all settings">
-          <input type="checkbox" role="switch" checked={false} onChange={onAdvanced} />
+          <input type="checkbox" role="switch" checked={false} onChange={() => onAdvanced()} />
           <span className="sm-track"><span className="sm-knob" /></span>
           <span className="sm-switch-label">Advanced</span>
         </label>
@@ -191,6 +199,30 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: () => void }) {
                 );
               })}
             </div>
+            {mine.length > 0 && (
+              <>
+                <h3 className="sm-sub">Your plans</h3>
+                <div className="sm-cards" role="radiogroup" aria-label="Your saved plans">
+                  {mine.map((l) => (
+                    <button key={l.layout_id} type="button" role="radio" aria-checked={chosen === l.layout_id}
+                      className={`sm-card${chosen === l.layout_id ? " on" : ""}`} disabled={running}
+                      onClick={() => select(l.layout_id)}>
+                      <span className="sm-card-icon" aria-hidden>📐</span>
+                      <span className="sm-card-text">
+                        <b>{l.name ?? l.layout_id}</b>
+                        <span>{`Your own plan${l.preset_label ? `, started from ${l.preset_label}` : ""}`}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {base && (
+              <button type="button" className="sm-edit" disabled={running} onClick={() => onAdvanced(base.layout_id)}>
+                <span aria-hidden>✏️</span> Edit this plan
+                <span className="sm-edit-sub">walls, terrace, doors, stairs, furniture</span>
+              </button>
+            )}
             {loading && <p className="sm-muted">Loading rooms…</p>}
           </Step>
 

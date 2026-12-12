@@ -165,7 +165,7 @@ The app keeps **four separate grids**, each built for one purpose, all derived f
 | Grid | Cell | Built in | Used for | What blocks a cell |
 |---|---|---|---|---|
 | **Validation raster** | 0.1 m | `validation.py` | Fire-egress check, collision overlay | Furniture footprints, columns, counters, walls (doors opened to the outside) |
-| **Walkable grid** (`nav`) | 0.3 m | `engine.nav_grid` | Routing people (engine heatmap + live view) | See below: every piece of furniture, chairs, counters, stairs, lifts |
+| **Walkable grid** (`nav`) | 0.2 m | `engine.nav_grid` | Routing people (engine heatmap + live view) | See below: walls absolutely; furniture, counters and lifts as hard; chairs and benches as soft |
 | **Acoustic grid** | 1.0 m | `acoustics.py` | Noise heatmap | Nothing (it samples the sound field everywhere inside the room) |
 | **Traffic grid** | 0.5 m | `engine.traffic_grid_spec` | "Where do people walk?" heatmap | Nothing (it counts footfall; routes already avoid obstacles) |
 
@@ -189,28 +189,30 @@ Every seating item has a **seating style** that decides where its guests sit. Th
 
 ### 5.2 What is walkable
 
-The walkable grid has 0.3 m cells. A cell is walkable only if **all** of these hold:
+The walkable grid has 0.2 m cells. Every cell gets one of four codes (sent to the browser as one digit per cell):
 
-1. Its centre lies inside the room polygon, at least 0.12 m (the clearance) from every wall.
-2. **No part** of the cell, grown by the 0.12 m clearance, touches any item footprint (tables, sofas, armchairs, benches, pods, dividers …). The test samples 21 points on and around the cell, so a cell half-covered by a table edge is blocked.
-3. It doesn't touch any **chair or stool** (at the same positions the editor draws, for the item's largest seat count) or **bench strip**.
-4. It doesn't touch a column, a counter, a station, a tray cart, a stair, a lift or the dish return.
-5. **Cashier lanes** are the one exception: a lane where people queue *inside* (a booth design) stays walkable; a lane with the queue beside it (BHT, TU) is blocked, because that is where trays slide.
-6. It belongs to the **largest connected walkable area**. Small pockets enclosed by furniture (a gap between chairs, the inside of a sofa corner) are removed, so nobody is ever routed into a place they can't get out of.
+| Code | Meaning | Cost to step into it |
+|---|---|---|
+| `0` | outside the room (beyond a wall) | never: no route ever enters it |
+| `1` | free floor | 0, or +0.6 next to an obstacle so routes keep to the middle of aisles |
+| `2` | soft: a chair, a stool, a bench strip, or within 0.12 m of a wall | +2.5 (people squeeze past chairs, but prefer aisles) |
+| `3` | hard: inside a table, sofa, pod, divider, column, counter, station, tray cart, straight stair or lift (grown by the 0.12 m clearance) | +40 (only used to get up from or sit down at a table) |
 
-A test (`test_no_furniture_is_walkable_floor`) samples 15 × 15 points inside every item of the BHT and TU layouts: none falls on a walkable cell.
+Spiral stairs (`capacity_ppm` set) don't block: their opening lies outside the room outline, and the landing is where people step on and off. **Cashier lanes** where people queue *inside* (a booth design) stay free; a lane with the queue beside it (BHT, TU) is hard. Decorative floor zones, power outlets and windows don't block anything.
 
-Decorative floor zones, power outlets and windows don't block anything.
+A test (`test_no_furniture_is_walkable_floor`) samples 15 × 15 points inside every item of the BHT and TU layouts: none falls on a free cell.
 
 ### 5.3 How routes are found
 
 Two implementations share the same rules (one for the engine's heatmap, one for the animation):
 
-- **Graph:** 8 neighbours, diagonal moves only if both side cells are free (no corner cutting), cost 1 per straight step and √2 per diagonal, **plus 1.5 for every cell next to an obstacle**, so routes stay in the middle of aisles instead of hugging table edges.
-- **Snapping:** a start or end point inside furniture (a chair, a queue spot at a counter) is connected to its nearest walkable cell. Only that first or last short step enters a blocked cell (someone getting up from or sitting down on a chair).
-- **Engine** (`NavRouter`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications.
-- **Browser** (`movement.ts`): A* with a binary heap, then line-of-sight smoothing that only accepts shortcuts through cells at least one cell away from obstacles. Paths are cached.
-- A route is a straight line only if that line keeps the clearance everywhere.
+- **Graph:** every cell inside the room, 8 neighbours. A diagonal step is only allowed if both side cells are inside the room, so no route cuts a wall corner. A step costs 1 (straight) or √2 (diagonal), times 1 + the cost of the cell it enters (table above).
+- **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from a terrace table into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
+- **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall.
+- **Engine** (`NavRouter`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications. Routes keep only the cells where the direction changes.
+- **Browser** (`movement.ts`): A* with a binary heap over the same codes, then line-of-sight smoothing that only accepts shortcuts through free cells at least one cell away from obstacles. Paths are cached. Positions for people standing still (queues, waiting) use a breadth-first search *through the room*, so they also never jump across a wall.
+- A route is a straight line only if that line stays on free floor everywhere.
+- Tests: `test_walking_routes_stay_inside_the_walls` routes from every door and stair landing to every piece of furniture in the TU layouts and checks each segment stays inside the outline; `test_seats_on_the_terrace_reach_the_stairs_through_aisles` checks the terrace tables, the stair landing and the main door are in one connected area of free or soft floor.
 
 ### 5.4 What is checked before a run (guardrails)
 
@@ -702,7 +704,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
-| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`) | Room 070 on its raised platform, the spiral stairs to the street and the terrace south of store room 070A, traced from the 1:100 floor plan (102 m², glass façade with rounded corners), the 3D model, photos and the street view. Three setups on the same room: empty; hackathon (six team tables with power, presentation screen, calm terrace); mensa (one counter, one cashier, 24 joinable 2-seat tables = 48 seats, 14 places on the terrace) |
+| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`) | Room 070 on its raised platform, the spiral stairs to the street and the terrace south of store room 070A, traced from the 1:100 floor plan (102 m², glass façade with rounded corners), the 3D model, photos and the street view. Three setups on the same room: empty; hackathon (six team tables with power, presentation screen, calm terrace); mensa (one counter, one cashier, 24 joinable 2-seat tables = 48 seats, 26 places on the terrace: four 6-seat bench tables in two rows of two and a red standing table; the terrace is drawn about 5.5 m deep, deeper than the plan's 3.1 m, because the photos show two rows of tables and a 1.2 m aisle along 070A) |
 | **Baseline grid** (`baseline_grid`) | Concept: 30 × 10 m hall, 26 fixed tables, no zoning, no service flow |
 | **Zoned hub** (`zoned_hub`) | Concept: same hall with a quiet zone (window desks, dividers, phone pods), a co-creation zone (whiteboard islands, flip-top tables) and a dining zone; 93 % reused furniture |
 
@@ -721,24 +723,24 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 
 | KPI | Baseline grid | Zoned hub | BHT | TU |
 |---|---|---|---|---|
-| Seats | 124 | 102 | 274 | 62 |
+| Seats | 124 | 102 | 274 | 74 |
 | Visitors / day | 305 | 305 | ~1,100 | ~305 |
-| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 9.5 % ± 2.2 |
-| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 12.1 % |
+| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 4.1 % ± 1.4 |
+| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 10.4 % |
 | Morning studiers (Master) leaving for noise | 85 % | 33 % | 97 % | 88 % |
-| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 64.9 dB ± 0.4 |
-| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 3.0 / 5.7 min |
+| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 63.9 dB ± 0.3 |
+| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 2.9 / 5.2 min |
 | Longest queues | – | – | the 3 cashiers (~18–22 people) | warm counter (~12), cashier (~10) |
-| Peak queue overflow | – | – | 36 ± 8 people | 5 ± 2 people |
-| Meals / breakfasts sold | – | – | ~705 / ~93 | ~74 / 0 (+ ~99 snacks) |
-| Groups that split up to buy food | – | – | ~190 | ~7 |
-| Turnover | – | – | ~2,350 € | ~482 € |
+| Peak queue overflow | – | – | 36 ± 8 people | 4 ± 2 people |
+| Meals / breakfasts sold | – | – | ~705 / ~93 | ~72 / 0 (+ ~95 snacks) |
+| Groups that split up to buy food | – | – | ~190 | ~6 |
+| Turnover | – | – | ~2,350 € | ~465 € |
 | Circularity | 0 % | 93 % | 8 % | 0 % |
 
 **Reading the results:**
 - The zoned hub's dividers and quiet zone keep most morning studiers in when lunch starts and make the hall ~4.5 dB quieter, at the cost of fewer seats (more balking).
 - At BHT the three cashiers are the bottleneck at the 12:15 lecture break.
-- The TU cafeteria (Mensa setup) is small and full at lunch: 9.5 % of visitors find no seat. About 21 parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there (peak below 1 person, about 0.4 min per trip including the climb), but at three times the demand up to about 13 people queue at the busiest moment. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
+- The TU cafeteria (Mensa setup) is small and full at lunch: 4.1 % of visitors find no seat even with 26 terrace places. About 14 parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there (peak about 1–2 people, about 0.4 min per trip including the climb), but at three times the demand up to about 13 people queue at the busiest moment. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
 - In both real Mensas the morning studiers and professors are the groups most often driven out by noise: the main argument for acoustic zoning.
 
 ## 22. Assumptions and limitations

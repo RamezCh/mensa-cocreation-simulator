@@ -348,53 +348,54 @@ def _server_specs(layout: Layout) -> List[dict]:
     return out
 
 
-NAV_CELL_M = 0.3
+NAV_CELL_M = 0.2
 NAV_CLEARANCE_M = 0.12
 NAV_WALKABLE_FEATURES = {"cashier_lane", "power_outlet", "zone", "window_wall", "entry_door"}
+NAV_SOFT_COST = 2.5
+NAV_HARD_COST = 40.0
+NAV_EDGE_COST = 0.6
+
+
+def nav_codes(nav: dict) -> np.ndarray:
+    return np.array([[ord(ch) - 48 for ch in row] for row in nav["walk"]], dtype=np.int8)
 
 
 class NavRouter:
-    EDGE_COST = 1.5
-    CACHE = 1500
-
     def __init__(self, nav: dict):
         from scipy import ndimage, sparse
         self.x0, self.y0, self.cell, self.nx, self.ny = nav["x0"], nav["y0"], nav["cell"], nav["nx"], nav["ny"]
-        walk = np.array([[ch == "1" for ch in row] for row in nav["walk"]], dtype=bool)
-        lab, n = ndimage.label(walk)
-        if n == 0:
+        code = nav_codes(nav)
+        inside = code > 0
+        if not inside.any():
             self.ok = False
             return
         self.ok = True
-        sizes = ndimage.sum(walk, lab, index=np.arange(1, n + 1))
-        main = lab == (int(np.argmax(sizes)) + 1)
-        self.main = main
-        _, (ii, jj) = ndimage.distance_transform_edt(~main, return_indices=True)
+        self.code = code
+        self.free = code == 1
+        _, (ii, jj) = ndimage.distance_transform_edt(~inside, return_indices=True)
         self.snap_idx = (ii * self.nx + jj).astype(np.int32)
-        clear = ndimage.binary_erosion(main, structure=np.ones((3, 3), dtype=bool))
-        ny, nx = main.shape
+        clear = ndimage.binary_erosion(self.free, structure=np.ones((3, 3), dtype=bool))
+        cost = np.where(code == 1, np.where(clear, 0.0, NAV_EDGE_COST),
+                        np.where(code == 2, NAV_SOFT_COST, NAV_HARD_COST))
+        ny, nx = code.shape
         idx = np.arange(nx * ny).reshape(ny, nx)
         rows, cols, wts = [], [], []
-        pen = np.where(clear, 0.0, self.EDGE_COST)
         for dj, di, w in ((0, 1, 1.0), (1, 0, 1.0), (1, 1, math.sqrt(2)), (1, -1, math.sqrt(2))):
-            a = main[max(0, -dj):ny - max(0, dj), max(0, -di):nx - max(0, di)]
-            j0, j1 = max(0, dj), ny - max(0, -dj)
-            i0, i1 = max(0, di), nx - max(0, -di)
-            b = main[j0:j1, i0:i1]
-            ok = a & b
+            sa = (slice(max(0, -dj), ny - max(0, dj)), slice(max(0, -di), nx - max(0, di)))
+            sb = (slice(max(0, dj), ny - max(0, -dj)), slice(max(0, di), nx - max(0, -di)))
+            ok = inside[sa] & inside[sb]
             if dj and di:
-                ok &= main[max(0, -dj):ny - max(0, dj), i0:i1] & main[j0:j1, max(0, -di):nx - max(0, di)]
-            ia = idx[max(0, -dj):ny - max(0, dj), max(0, -di):nx - max(0, di)][ok]
-            ib = idx[j0:j1, i0:i1][ok]
-            pb_ = pen.ravel()[ib]
-            pa_ = pen.ravel()[ia]
+                ok &= inside[sa[0], sb[1]] & inside[sb[0], sa[1]]
+            ia, ib = idx[sa][ok], idx[sb][ok]
+            ca, cb = cost.ravel()[ia], cost.ravel()[ib]
             rows += [ia, ib]
             cols += [ib, ia]
-            wts += [w + pb_, w + pa_]
+            wts += [w * (1.0 + cb), w * (1.0 + ca)]
         self.graph = sparse.csr_matrix((np.concatenate(wts), (np.concatenate(rows), np.concatenate(cols))),
                                        shape=(nx * ny, nx * ny))
         self.trees: Dict[int, np.ndarray] = {}
-        self.flat_main = main.ravel()
+
+    CACHE = 1500
 
     def cell_of(self, p) -> int:
         i = min(self.nx - 1, max(0, int((p[0] - self.x0) / self.cell)))
@@ -412,7 +413,7 @@ class NavRouter:
         j = ((a[1] + (b[1] - a[1]) * f - self.y0) / self.cell).astype(int)
         if (i < 0).any() or (j < 0).any() or (i >= self.nx).any() or (j >= self.ny).any():
             return False
-        return bool(self.main[j, i].all())
+        return bool(self.free[j, i].all())
 
     def route(self, a, b) -> list:
         if not self.ok or self.clear_line(a, b):
@@ -443,8 +444,14 @@ class NavRouter:
             guard += 1
         if root == s:
             cells.reverse()
-        pts = [self.center(c) for c in cells[::3]] + [self.center(cells[-1])]
-        return [a] + pts + [b]
+        keep = [cells[0]]
+        for k in range(1, len(cells) - 1):
+            d0 = cells[k] - cells[k - 1]
+            d1 = cells[k + 1] - cells[k]
+            if d0 != d1:
+                keep.append(cells[k])
+        keep.append(cells[-1])
+        return [a] + [self.center(c) for c in keep] + [b]
 
 
 CHAIR_BLOCK_R = 0.2
@@ -517,15 +524,18 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
     X, Y = np.meshgrid(cx, cy)
     px, py = X.ravel(), Y.ravel()
     c = NAV_CLEARANCE_M
-    offs = [(0, 0), (c, 0), (-c, 0), (0, c), (0, -c)]
-    walk = G.points_in_polygon(px, py, room)
-    for dx, dy in offs[1:]:
-        walk &= G.points_in_polygon(px + dx, py + dy, room)
+    inside = G.points_in_polygon(px, py, room)
+    margin = inside.copy()
+    for dx, dy in ((c, 0), (-c, 0), (0, c), (0, -c), (c, c), (c, -c), (-c, c), (-c, -c)):
+        margin &= G.points_in_polygon(px + dx, py + dy, room)
+    margin = inside & ~margin
+    hard = np.zeros_like(inside)
+    soft = margin.copy()
     h = cell / 2 + c
     q = cell / 2
-    touch = [(0, 0), (h, 0), (-h, 0), (0, h), (0, -h), (h, h), (h, -h), (-h, h), (-h, -h),
-             (q, q), (q, -q), (-q, q), (-q, -q), (h, q), (h, -q), (-h, q), (-h, -q), (q, h), (-q, h), (q, -h), (-q, -h)]
-    polys = [G.item_polygon(it) for it in layout.items]
+    touch = [(0, 0), (h, 0), (-h, 0), (0, h), (0, -h), (q, q), (q, -q), (-q, q), (-q, -q)]
+    hard_polys = [G.item_polygon(it) for it in layout.items]
+    soft_polys = []
     for it in layout.items:
         style = seating_style(it)
         if style not in ("chairs", "stools", "benches"):
@@ -534,37 +544,40 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
         if n <= 0:
             continue
         if style == "benches":
-            polys += bench_polygons(it)
+            soft_polys += bench_polygons(it)
             continue
         for cx_, cy_ in chair_spots(it, n):
-            dx_ = np.maximum(np.abs(px - cx_) - cell / 2, 0.0)
-            dy_ = np.maximum(np.abs(py - cy_) - cell / 2, 0.0)
-            walk &= np.hypot(dx_, dy_) > CHAIR_BLOCK_R + c
+            soft |= np.hypot(px - cx_, py - cy_) < CHAIR_BLOCK_R + c
     for f in layout.room.features:
         if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None):
             continue
+        if f.type == "stairs" and f.capacity_ppm:
+            continue
         if f.type == "column":
-            dx_ = np.maximum(np.abs(px - f.x) - cell / 2, 0.0)
-            dy_ = np.maximum(np.abs(py - f.y) - cell / 2, 0.0)
-            walk &= np.hypot(dx_, dy_) > (f.radius_m or 0.3) + c
+            hard |= np.hypot(px - f.x, py - f.y) < (f.radius_m or 0.3) + c
             continue
         fp = G.feature_footprint(f, room)
         if fp is not None:
-            polys.append(fp)
-    for poly in polys:
-        x_lo, y_lo = poly.min(axis=0) - c - cell
-        x_hi, y_hi = poly.max(axis=0) + c + cell
-        sel = (px > x_lo) & (px < x_hi) & (py > y_lo) & (py < y_hi) & walk
-        if not sel.any():
-            continue
-        idx = np.nonzero(sel)[0]
-        hit = np.zeros(len(idx), dtype=bool)
-        for dx, dy in touch:
-            hit |= G.points_in_polygon(px[idx] + dx, py[idx] + dy, poly)
-        walk[idx[hit]] = False
-    rows = walk.reshape(ny, nx)
+            hard_polys.append(fp)
+
+    def mark(polys, offs, out):
+        for poly in polys:
+            x_lo, y_lo = poly.min(axis=0) - c - cell
+            x_hi, y_hi = poly.max(axis=0) + c + cell
+            sel = (px > x_lo) & (px < x_hi) & (py > y_lo) & (py < y_hi) & inside
+            if not sel.any():
+                continue
+            idx = np.nonzero(sel)[0]
+            hit = np.zeros(len(idx), dtype=bool)
+            for dx, dy in offs:
+                hit |= G.points_in_polygon(px[idx] + dx, py[idx] + dy, poly)
+            out[idx[hit]] = True
+
+    mark(hard_polys, touch, hard)
+    mark(soft_polys, [(0, 0)], soft)
+    code = np.where(~inside, 0, np.where(hard, 3, np.where(soft, 2, 1))).reshape(ny, nx)
     return {"x0": float(x0), "y0": float(y0), "cell": cell, "nx": nx, "ny": ny,
-            "walk": ["".join("1" if v else "0" for v in row) for row in rows.tolist()]}
+            "walk": ["".join(str(v) for v in row) for row in code.tolist()]}
 
 
 def _access(layout: Layout):

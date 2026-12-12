@@ -229,8 +229,8 @@ TU_R = 1.17
 TU_OX = 1.96
 TU_DOOR_X0, TU_DOOR_X1 = 2.37, 3.4
 TU_OUT_TOP = 8.26
-TU_EDGE_S, TU_EDGE_E = 14.94, 12.74
-TU_PATH_X0, TU_PATH_X1, TU_PATH_Y1 = 2.14, 3.54, 11.25
+TU_EDGE_S, TU_EDGE_E = 17.4, 12.74
+TU_PATH_X0, TU_PATH_X1, TU_PATH_Y1 = 2.14, 3.54, 11.85
 TU_FENCE_X0, TU_FENCE_X1 = 4.93, 5.23
 TU_GATE_Y0, TU_GATE_Y1 = 10.85, 12.25
 TU_STAIR = (2.25, 12.61, 1.43)
@@ -287,7 +287,7 @@ def tu_room():
          "rotation_deg": 0, "width_m": 1.6, "depth_m": 0.6, "noise_db": 64.0, "service_s_per_person": 4,
          "queue_capacity": 4, "queue_dir_deg": 0, "queue_side_deg": 270},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.25, "y": 0.44, "radius_m": 0.3},
-        {"id": "C5", "type": "column", "label": "Column", "x": 5.5, "y": 14.64, "radius_m": 0.28},
+        {"id": "C5", "type": "column", "label": "Column", "x": 5.5, "y": round(TU_EDGE_S - 0.3, 2), "radius_m": 0.28},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": 1.17, "y1": 0.0, "x2": 9.33, "y2": 0.0},
         {"id": "W2", "type": "window_wall", "label": "Glass facade (west)", "x1": 0.0, "y1": 1.17, "x2": 0.0, "y2": 6.92},
         {"id": "W3", "type": "window_wall", "label": "Glass facade (east)", "x1": 10.5, "y1": 1.17, "x2": 10.5, "y2": 3.59},
@@ -335,9 +335,10 @@ TU_DIVIDER = {"label": "Acoustic divider", "color": "#8a9199",
 
 
 def _tu_terrace(b, label="Terrace table with benches"):
-    for x in (7.3, 10.15):
-        b.add(TERRACE_TABLE, x, 13.98, label=label)
-    b.add(TERRACE_HIGH, 12.05, 12.85)
+    for y in (13.96, 16.16):
+        for x in (6.85, 10.15):
+            b.add(TERRACE_TABLE, x, y, label=label)
+    b.add(TERRACE_HIGH, 11.95, 15.06)
 
 
 def _zone(zid, kind, label, x0, y0, x1, y1, on=False):
@@ -373,7 +374,7 @@ def tu_layout(preset):
         name, label = "TU Mensa Cafeteria – Mensa", "Mensa"
         desc = (" Mensa setup: 24 small tables with two chairs on one side, set face to face in pairs and pushed into "
                 "rows (48 seats); a party that does not fit one table takes the free touching tables next to it. "
-                "Terrace: two wooden tables with benches along the railing and a red standing table (14 places).")
+                "Terrace: four wooden tables with benches in two rows of two and a red standing table (26 places).")
         extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0}
     elif preset == "hackathon":
         for y, xs in ((1.25, (1.3, 3.1, 6.75)), (3.6, (1.2, 3.0, 6.4))):
@@ -387,7 +388,7 @@ def tu_layout(preset):
         name, label = "TU Mensa Cafeteria – Hackathon", "Hackathon"
         desc = (" Hackathon setup: six team tables with whiteboard tops and power (24 seats, touching tables can be "
                 "joined for bigger teams), a presentation corner with a screen on the east glass behind an acoustic "
-                "divider, and the terrace as a quiet focus area (14 places). More project teams and study sessions, "
+                "divider, and the terrace as a quiet focus area (26 places). More project teams and study sessions, "
                 "fewer lunch guests; the counter stays open for coffee and lunch.")
         extra = {"default_menu": "tu_cafeteria_board", "demand_scale": 1.0,
                  "persona_demand": {"P_BACHELOR_TEAM": 3.0, "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.2,
