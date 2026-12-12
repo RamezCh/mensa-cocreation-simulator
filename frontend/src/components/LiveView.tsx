@@ -35,6 +35,7 @@ const MACHINE_JUMPS = [
   { m: 255, label: "12:15 lunch break" },
   { m: 360, label: "14:00 afternoon" },
   { m: 480, label: "16:00" },
+  { m: 630, label: "18:30 evening meetups" },
 ];
 
 function seatBits(mask: number): number[] {

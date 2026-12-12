@@ -195,6 +195,14 @@ def test_tu_follows_the_architects_empty_plan():
     assert f["D1"].role == "both" and abs(f["D1"].x - 12.66) < 0.01
     assert all(f[d].role == "internal" and f[d].swing for d in ("D2", "D3", "D4", "D5"))
     assert not any(x.type == "zone" and "errace" in (x.label or "") for x in lay.room.features)
+    # the storage doors are staff only (closed for visitors): with them closed the storage room is cut off
+    assert f["D4"].staff_only and f["D5"].staff_only
+    closed = nav_codes(nav_grid(lay))
+    cell_c = lambda x, y: closed[int((y - nav_grid(lay)["y0"]) / 0.2), int((x - nav_grid(lay)["x0"]) / 0.2)]
+    assert cell_c(f["D5"].x, f["D5"].y) == 0 and cell_c(f["D4"].x, f["D4"].y) == 0
+    # the plan itself has the openings: opened, both doors lead into the storage room
+    for d in ("D4", "D5"):
+        f[d].staff_only = False
     g = nav_grid(lay)
     code = nav_codes(g)
     cell = lambda x, y: code[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]
@@ -761,4 +769,18 @@ def test_routes_do_not_cut_through_walls_or_furniture():
         assert through_furniture <= 0.02 * checked, (lid, through_furniture, checked)
     g = nav_grid(load("tu_live_music"))
     lab, _ = ndimage.label(nav_codes(g) > 0, structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])
-    assert lab.max() == 1, "walls leave every part of the room reachable"
+    assert lab.max() == 2, "walls leave every part of the room reachable, except the staff-only storage room"
+
+
+def test_tu_hub_uses_survey_visitors_and_is_open_until_20():
+    from app.main import load_persona_set
+    hub = [Persona(**p) for p in load_persona_set("tu_hub")]
+    assert {p.persona_id for p in hub} == {"P_HUB_SOLO", "P_HUB_TEAM", "P_HUB_BREAK", "P_HUB_LOUNGE", "P_HUB_EVENING"}
+    raw = json.loads((DATA / "layouts" / "tu_mensa.json").read_text())
+    assert raw["persona_set"] == "tu_hub" and raw["close_minute"] == 720
+    assert set(raw["persona_demand"]) <= {p.persona_id for p in hub}
+    lay = Layout(**raw)
+    assert all(m.active_min[1] == 720 for it in lay.items for m in it.modes)
+    r = run_seed(prepare(lay, 1.5, 720), hub, 3)
+    late = r["persona_people"][:, 600:].sum()          # people are still there after 18:00
+    assert late > 0 and r["meals_sold"] == 0 and r["snacks_sold"] > 0

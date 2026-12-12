@@ -93,6 +93,8 @@ function itemFrom(c: PlaceCtx, p: FurniturePreset, extra: Partial<Item> = {}): P
     item: {
       id: nextId(c.layout), label: p.label, x_m: snap10(c.x), y_m: snap10(c.y), rotation_deg: 0,
       ...(p.shape ? { shape: p.shape } : {}),
+      ...((p as FurniturePreset & { decor?: Item["decor"]; color?: string }).decor ? { decor: (p as any).decor } : {}),
+      ...((p as FurniturePreset & { color?: string }).color ? { color: (p as any).color } : {}),
       dimensions_m: { ...p.dimensions_m }, properties: { ...p.properties }, modes: clone(p.modes), ...extra,
     },
   };

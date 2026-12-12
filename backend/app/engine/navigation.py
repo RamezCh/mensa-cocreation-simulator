@@ -233,6 +233,16 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
         for cx_, cy_ in chair_spots(it, n):
             soft |= np.hypot(px - cx_, py - cy_) < CHAIR_BLOCK_R + c
     for f in layout.room.features:
+        if f.type == "entry_door" and getattr(f, "staff_only", False):
+            # a staff-only door is kept closed for visitors: its gap blocks like the wall it sits in
+            ang = math.radians(f.rotation_deg or 0.0)
+            ux, uy, half, t = math.cos(ang), math.sin(ang), (f.width_m or 0.9) / 2 + 0.05, 0.08
+            wall_polys.append(np.array([[f.x - ux * half - uy * t, f.y - uy * half + ux * t],
+                                        [f.x + ux * half - uy * t, f.y + uy * half + ux * t],
+                                        [f.x + ux * half + uy * t, f.y + uy * half - ux * t],
+                                        [f.x - ux * half + uy * t, f.y - uy * half - ux * t]]))
+            continue
+    for f in layout.room.features:
         if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None) \
                 and not (f.type == "zone" and getattr(f, "solid", False)):
             continue

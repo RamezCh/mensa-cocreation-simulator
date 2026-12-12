@@ -42,7 +42,7 @@ PRESETS = [
     # One seat (60 x 60 cm, seat height 40 cm) with a 2 m high back that wraps two sides; the same module is set up
     # alone, in pairs across a small table, or four back to back as a cross. A power socket in the armrest; the high
     # back shields some sound (assumed 6 dB, less than a closed pod or a 10 dB curtain, since two sides stay open).
-    {"preset_id": "modular_high_back_chair", "label": "Modular high-back chair",
+    {"preset_id": "modular_high_back_chair", "label": "Modular high-back chair", "decor": "modular_chair", "color": "#c65a3a",
      "dimensions_m": {"width": 0.6, "depth": 0.6, "height": 2.0},
      "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True),
      "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "socialize", "eat"])]},
@@ -337,9 +337,9 @@ def tu_room():
          "swing": -1, "hinge": "start"},
         {"id": "D3", "type": "entry_door", "label": "Inner vestibule doors", "x": 11.65, "y": vy, "width_m": 2.07,
          "role": "internal", "rotation_deg": 90, "swing": -1, "hinge": "both"},
-        {"id": "D4", "type": "entry_door", "label": "Door from the lounge to the storage room", "x": 6.517, "y": 8.742, "width_m": 0.75,
+        {"id": "D4", "type": "entry_door", "staff_only": True, "label": "Door from the lounge to the storage room (staff only)", "x": 6.517, "y": 8.742, "width_m": 0.75,
          "role": "internal", "rotation_deg": 0, "swing": -1, "hinge": "start"},
-        {"id": "D5", "type": "entry_door", "label": "Storage room door (east)", "x": 10.5, "y": 9.83, "width_m": 0.88,
+        {"id": "D5", "type": "entry_door", "staff_only": True, "label": "Storage room door (east, staff only)", "x": 10.5, "y": 9.83, "width_m": 0.88,
          "role": "internal", "rotation_deg": 90, "swing": 1, "hinge": "start"},
         {"id": "ST1", "type": "stairs", "label": "Spiral stairs (to the street)", "x": TU_STAIR[0], "y": TU_STAIR[1],
          "radius_m": TU_STAIR[2], "width_m": 2 * TU_STAIR[2], "depth_m": 2 * TU_STAIR[2], "role": "both",
@@ -356,9 +356,20 @@ def tu_room():
          "x": 4.75, "y": 6.0, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
         {"id": "M3", "type": "station", "station_kind": "water", "label": "Water fountain (free)",
          "x": 4.4, "y": 7.68, "rotation_deg": 0, "width_m": 0.8, "depth_m": 0.4, "queue_dir_deg": 270, "queue_capacity": 3},
+        # A second machine corner in the hall, against the outside of the lounge's east wall, facing the main entrance:
+        # coffee is what people buy most (about twice the snacks), so it has two coffee machines and a snack
+        # machine; one water fountain (in the lounge) is enough, it is never busy. Storage doors are staff only.
+        {"id": "M5", "type": "station", "station_kind": "coffee", "label": "Coffee machine (entrance)",
+         "x": 9.72, "y": 5.9, "rotation_deg": 90, "width_m": 0.65, "depth_m": 0.6, "queue_dir_deg": 0,
+         "service_s_per_person": 40, "queue_capacity": 5},
+        {"id": "M6", "type": "station", "station_kind": "coffee", "label": "Coffee machine 2 (entrance)",
+         "x": 9.72, "y": 6.65, "rotation_deg": 90, "width_m": 0.65, "depth_m": 0.6, "queue_dir_deg": 0,
+         "service_s_per_person": 40, "queue_capacity": 5},
+        {"id": "M7", "type": "station", "station_kind": "vending", "label": "Snack machine (entrance)",
+         "x": 9.82, "y": 7.45, "rotation_deg": 90, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 0, "queue_capacity": 4},  # the line still leaves over 1 m free in front of the main door
         {"id": "M4", "type": "station", "station_kind": "coffee", "label": "Coffee machine",
-         "x": 8.4, "y": 7.6, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.6, "queue_dir_deg": 270,
-         "service_s_per_person": 40, "queue_capacity": 4},
+         "x": 8.4, "y": 7.6, "rotation_deg": 0, "width_m": 0.65, "depth_m": 0.6, "queue_dir_deg": 270,
+         "service_s_per_person": 40, "queue_capacity": 5},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.17, "y": 0.42, "radius_m": 0.31, "width_m": 0.625},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": TU_R, "y1": 0.0, "x2": round(TU_W - TU_R, 2), "y2": 0.0},
         {"id": "W2", "type": "window_wall", "label": "Glass facade (west)", "x1": 0.0, "y1": TU_R, "x2": 0.0, "y2": round(TU_DOOR[2] - TU_R, 2)},
@@ -453,6 +464,13 @@ def _chairs(b, preset, rows):
         b.add(preset, x, y, rot=r)
 
 
+def _modular_chairs(b, rows, power=True):
+    """Seats the architect draws as single chairs for quiet work or calls, set as modular high-back chairs instead."""
+    for x, y, r in rows:
+        mc = b.add("modular_high_back_chair", x, y, rot=r, **({} if power else {"has_power": False}))
+        mc["decor"] = "modular_chair"
+
+
 def _curtains(rows, start=1):
     out = []
     for k, pts in enumerate(rows):
@@ -483,11 +501,8 @@ TU_BASE_DESC = ("Room 070 (the former TU Mensa hub), now a co-creation and co-wo
                 "Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about "
                 "10 dB off sound passing through.")
 
-# Without food service fewer people come just for lunch (they bring it or buy a snack from the machines) and more come
-# to study and work together. Scenario-specific numbers below override these.
-TU_COWORK_DEMAND = {"P_BACHELOR_LUNCH": 0.5, "P_MASTER_LUNCH": 0.5, "P_BACHELOR_BREAKFAST": 0.6, "P_PHD": 0.6,
-                    "P_STAFF": 0.3, "P_PROFESSOR": 0.3, "P_EXTERNAL": 0.6, "P_BACHELOR_TEAM": 1.5,
-                    "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.0}
+TU_CLOSE = 720                  # the hub is open 08:00-20:00
+
 
 SOFA = {**P["modular_lounge_sofa"], "label": "Lounge sofa", "color": "#b8866b",
         "modes": [mode("all_day", 0, 600, 3, ["socialize", "eat", "solo_study"])]}
@@ -539,13 +554,108 @@ MODULAR_SIDE_TABLE = {"label": "Side table (modular chair)", "color": WOOD,
                       "dimensions_m": {"width": 0.5, "depth": 0.5, "height": 0.72}, "properties": props(), "modes": []}
 
 
-def _modular_nook(b, x, y, rot):
+def _modular_nook(b, x, y, rot, power=True):
     """Where the architect draws a study desk in a curtained nook, the comparison puts one modular high-back chair
     with its small side table (as in the photos): same spot, same direction, one seat."""
     a = _m.radians(rot)
     ux, uy = _m.cos(a), _m.sin(a)                    # along the desk's long side
-    b.add("modular_high_back_chair", round(x - 0.28 * ux, 2), round(y - 0.28 * uy, 2), rot=rot)
+    mc = b.add("modular_high_back_chair", round(x - 0.28 * ux, 2), round(y - 0.28 * uy, 2), rot=rot,
+               **({} if power else {"has_power": False}))   # no outlet within cable reach: socket stays unused
+    mc["decor"] = "modular_chair"
     b.add(MODULAR_SIDE_TABLE, round(x + 0.33 * ux, 2), round(y + 0.33 * uy, 2), rot=rot)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Visitors of the TU Co-Creation Hub, from the Sustain.ALL Hub student survey (20 answers, 12 Dec 2026).
+# The hub opens 08:00-20:00 (minute 0 = 08:00, 720 = 20:00). What the survey says and how it is used:
+#  - main use (multiple answers, 46 picks): individual study / calls 17, group work 12, meeting people / breaks 9,
+#    chilling and eating own food 6, events 2  -> the share of visitors of each persona below
+#  - arrival (24 picks): 10-12 9, 12-14 6, 14-16 6, 16-18 3; 08-10 and 18-20 were not offered as answers, so they
+#    get a small share (assumption); events and meetups in the evening come from the "evening meetups" persona
+#  - group size: 1 x4, 2 x4, 3-4 x10, over 4 x2
+#  - time per visit: study alone mostly 40 min-2 h, group work 40-60 min, eating under 20 min, coffee/socialising
+#    under 40 min, calls under 20 min (6 of 20 make none)
+#  - seat search before giving up: under 5 min 11, 5-10 min 5, leave at once 4  -> patience 2-4 min
+#  - where to sit (38 picks): wall/window 13, quiet area 12, couch 6, chairs 3, no preference 2, near entrance 2
+#  - needed: sofas 15, small desks 14, power outlets 13 (-> solo studiers and teams need a socket)
+#  - quiet space for individual work and calls is what is missing most (12 of 20) -> low noise limit for solo
+# Visitor numbers are not in the survey: TU is a big campus, so at least 500 visitors a day (assumption).
+# Noise tolerance is not asked either: limits follow the Mensa personas (quiet study 62 dB, teams 70 dB), and
+# long stays recover from loud moments (stress falls 0.5 per quiet minute), so a 2-hour visit is not ended by
+# a few loud minutes (assumption).
+def _win(*w):
+    return [{"start_min": a, "end_min": b, "weight": x} for a, b, x in w]
+
+
+def _hub(pid, name, colour, groups, wins, sizes, variants, noise, seat, **kw):
+    base = {"persona_id": pid, "name": name, "category": "TU hub visitor", "color": colour,
+            "daily_group_count_mean": groups, "arrival_windows": wins, "group_size_probs": sizes,
+            "activity_sequence": variants[0]["sequence"], "activity_variants": variants,
+            "noise_limit_db": noise, "seat_preferences": seat, "price_group": "student",
+            "station_probs": {"coffee": kw.pop("coffee", 0.35), "water": kw.pop("water", 0.25)},
+            "own_food_prob": kw.pop("own_food", 0.5), "has_cash_prob": 1.0, "forget_topup_prob": 0.0,
+            "balance_mean_eur": 20.0, "max_spend_eur": 5.0}
+    base.update(kw)
+    return base
+
+
+def _step(task, mean, std, prob=1.0, purchase=None):
+    st = {"task": task, "dwell_mean_min": mean, "dwell_std_min": std, "probability": prob}
+    if purchase:
+        st["purchase"] = purchase
+    return st
+
+
+HUB_DAY = (0, 120, 0.06), (120, 240, 0.36), (240, 360, 0.24), (360, 480, 0.24), (480, 600, 0.08), (600, 690, 0.02)
+TU_HUB_PERSONAS = [
+    _hub("P_HUB_SOLO", "Solo studier (quiet work, calls)", "#4C78A8", 133, _win(*HUB_DAY),
+         {"1": 0.75, "2": 0.25},
+         [{"weight": 0.6, "sequence": [_step("solo_study", 75, 30, purchase="none"), _step("call", 12, 5, 0.45, "none"),
+                                       _step("eat", 15, 5, 0.35, "meal")]},
+          {"weight": 0.4, "sequence": [_step("solo_study", 130, 35, purchase="none"), _step("call", 15, 6, 0.4, "none"),
+                                       _step("eat", 15, 5, 0.5, "meal")]}],
+         62.0, {"quiet_back": 0.42, "by_the_wall": 0.4, "lounge": 0.08, "anywhere": 0.07, "near_entrance": 0.03},
+         needs_power=True, balk_patience_min=3, stress_patience_min=15, stress_recovery_per_min=0.5, coffee=0.45, own_food=0.6),
+    _hub("P_HUB_TEAM", "Project team (group work)", "#F58518", 35,
+         _win((0, 120, 0.04), (120, 240, 0.34), (240, 360, 0.26), (360, 480, 0.26), (480, 600, 0.08), (600, 690, 0.02)),
+         {"2": 0.15, "3": 0.35, "4": 0.35, "5": 0.15},
+         [{"weight": 1.0, "sequence": [_step("group_work", 60, 20, purchase="none"), _step("socialize", 15, 8, 0.4, "snack"),
+                                       _step("group_work", 40, 15, 0.45, "none")]}],
+         70.0, {"anywhere": 0.35, "by_the_wall": 0.35, "quiet_back": 0.15, "lounge": 0.1, "near_entrance": 0.05},
+         needs_power=True, balk_patience_min=4, stress_patience_min=15, stress_recovery_per_min=0.5, coffee=0.35, own_food=0.4),
+    _hub("P_HUB_BREAK", "Break between classes (eat, coffee, talk)", "#54A24B", 35,
+         _win((0, 120, 0.04), (120, 240, 0.25), (240, 360, 0.36), (360, 480, 0.25), (480, 600, 0.08), (600, 690, 0.02)),
+         {"2": 0.3, "3": 0.4, "4": 0.3},
+         [{"weight": 1.0, "sequence": [_step("eat", 15, 5, 0.7, "meal"), _step("socialize", 25, 10, purchase="snack")]}],
+         75.0, {"lounge": 0.4, "by_the_wall": 0.25, "anywhere": 0.25, "near_entrance": 0.1},
+         balk_patience_min=2, stress_patience_min=15, coffee=0.5, own_food=0.45),
+    _hub("P_HUB_LOUNGE", "Lounge time (own food, reading, chilling)", "#B279A2", 41, _win(*HUB_DAY),
+         {"1": 0.55, "2": 0.45},
+         [{"weight": 1.0, "sequence": [_step("eat", 18, 6, 0.75, "meal"), _step("solo_study", 35, 15, purchase="none"),
+                                       _step("socialize", 15, 8, 0.4, "none")]}],
+         66.0, {"lounge": 0.5, "by_the_wall": 0.25, "quiet_back": 0.15, "anywhere": 0.1},
+         balk_patience_min=3, stress_patience_min=15, stress_recovery_per_min=0.5, coffee=0.3, own_food=0.75),
+    # Evening meetups (language café, game or film night, peer study session): 15 of 20 want to join at least one
+    # kind of event; the hub is open until 20:00, so they come after the last classes (assumption).
+    _hub("P_HUB_EVENING", "Evening meetup (language café, game night)", "#E45756", 13,
+         _win((450, 540, 0.45), (540, 630, 0.55)),
+         {"3": 0.3, "4": 0.35, "5": 0.2, "6": 0.15},
+         [{"weight": 1.0, "sequence": [_step("socialize", 70, 25, purchase="snack"), _step("group_work", 30, 10, 0.3, "none")]}],
+         78.0, {"lounge": 0.35, "anywhere": 0.45, "near_entrance": 0.2},
+         balk_patience_min=4, stress_patience_min=20, coffee=0.3, own_food=0.3),
+]
+
+
+def _tu_blocks_modular(b, y, x0, n):
+    """The same footprint as _tu_blocks (two small tables face to face, 4 seats), set with modular high-back chairs:
+    two pairs side by side, each pair facing across a small side table. The L-shaped backs close the outer sides."""
+    for k in range(n):
+        x = round(x0 + 0.6 + 1.2 * k, 2)
+        for dx, rot_n, rot_s in ((-0.3, 0, 270), (0.3, 90, 180)):   # back to the north/south and the outer side
+            for dy, rot in ((-0.56, rot_n), (0.56, rot_s)):
+                mc = b.add("modular_high_back_chair", round(x + dx, 2), round(y + dy, 2), rot=rot)
+                mc["decor"] = "modular_chair"
+            b.add(MODULAR_SIDE_TABLE, round(x + dx, 2), y)
 
 
 def tu_layout(preset, modular=False):
@@ -555,7 +665,10 @@ def tu_layout(preset, modular=False):
     lounge = "sofas"
     if preset == "mensa":
         for x0, n in ((0.4, 2), (3.4, 1), (5.9, 2), (8.85, 1)):
-            _tu_blocks(b, 1.25, x0, n)
+            if modular:   # the square chair corners need 10 cm more room at the rounded north-east corner
+                _tu_blocks_modular(b, 1.25, x0 - 0.1 if x0 > 8 else x0, n)
+            else:
+                _tu_blocks(b, 1.25, x0, n)
         for x0, n in ((0.4, 2), (3.0, 1), (5.25, 2), (8.15, 1)):
             _tu_blocks(b, 3.6, x0, n)
         zones = [_zone("Z_CALM_WINDOW", "calm", "Calm window row", 0.0, 0.0, TU_W, 2.4),
@@ -578,27 +691,28 @@ def tu_layout(preset, modular=False):
                 "divider, and a table tennis table in the lounge for breaks. More project teams and study sessions, "
                 "fewer lunch guests.")
         lounge = "table_tennis"
-        extra["persona_demand"] = {"P_BACHELOR_TEAM": 3.0, "P_MASTER_STUDY": 1.5, "P_COFFEE_BREAK": 1.2,
-                                   "P_BACHELOR_LUNCH": 0.4, "P_MASTER_LUNCH": 0.4, "P_BACHELOR_BREAKFAST": 0.5,
-                                   "P_PHD": 0.3, "P_STAFF": 0.3, "P_PROFESSOR": 0.3, "P_EXTERNAL": 0.5}
+        extra["persona_demand"] = {"P_HUB_TEAM": 3.0, "P_HUB_SOLO": 0.8, "P_HUB_BREAK": 0.6, "P_HUB_LOUNGE": 0.5}
     elif preset in SCENARIOS:
         p = HUB[preset]
         title, num, text, tags = SCENARIOS[preset]
         name, label = f"TU Co-Creation Hub – {title}", title
         desc = f" Architect's scenario {num}: {text} ({tags})."
+        if preset in ("quiet_active", "collab_work", "games"):
+            desc += (" The single seats for quiet work and calls (study nooks, informal and lounge chairs) are modular "
+                     "high-back chairs: 60 x 60 cm, 2 m high L-shaped back, seat height 40 cm.")
         extra["preset_text"] = text
         extra["preset_tags"] = tags
         extra["preset_source"] = "architect"
         if preset == "quiet_active":
             _stage(b, p["stage"], "Small stage (7 modules)")
             _chairs(b, EVENT_CHAIR, p["event_chairs"])
-            _chairs(b, INFORMAL_CHAIR, p["informal_chairs"])
+            _modular_chairs(b, p["informal_chairs"], power=False)   # no outlet within cable reach of this corner
             for x, y, r in p["nook_desks"]:
-                b.add(NOOK_DESK, x, y, rot=r)
+                _modular_nook(b, x, y, r)
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_CALM_NOOKS", "calm", "Quiet study nooks", 5.1, 0.35, 10.0, 4.75, on=True),
                      _zone("Z_LOUD_EVENT", "loud", "Event area", 0.3, 0.05, 4.35, 4.8)]
-            extra["persona_demand"] = {"P_MASTER_STUDY": 1.5, "P_PHD": 1.2}
+            extra["persona_demand"] = {"P_HUB_SOLO": 1.4, "P_HUB_EVENING": 1.5}
         elif preset == "live_music":
             _stage(b, p["stage"], "Performance stage (6 × 5 modules)")
             _chairs(b, AUDIENCE_CHAIR, p["chairs"])
@@ -608,20 +722,16 @@ def tu_layout(preset, modular=False):
             for x, y in p["tables"]:
                 b.add(GROUP_TABLE, x, y, rot=90)
             for x, y, r in p["nook_desks"]:
-                if modular:
-                    _modular_nook(b, x, y, r)
-                else:
-                    b.add(NOOK_DESK, x, y, rot=r)
+                _modular_nook(b, x, y, r)
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_LOUD_GROUPS", "loud", "Group work tables", 0.3, 0.3, 6.4, 4.6, on=True),
                      _zone("Z_CALM_NOOKS", "calm", "Study nooks", 6.45, 0.05, 10.25, 4.6, on=True)]
-            extra["persona_demand"] = {"P_BACHELOR_TEAM": 2.5, "P_MASTER_STUDY": 1.5, "P_BACHELOR_LUNCH": 0.6,
-                                       "P_MASTER_LUNCH": 0.6}
+            extra["persona_demand"] = {"P_HUB_TEAM": 2.0, "P_HUB_SOLO": 1.3, "P_HUB_BREAK": 0.7}
         elif preset == "games":
             tt = b.add(TABLE_TENNIS, p["table_tennis"][0], p["table_tennis"][1])
             tt["decor"] = "table_tennis"
             _chairs(b, SPECTATOR_CHAIR, p["spectator_chairs"])
-            _chairs(b, LOUNGE_CHAIR, p["lounge_chairs"])
+            _modular_chairs(b, p["lounge_chairs"])
             _chairs(b, GAME_CHAIR, p["group_chairs"])
             feats = _curtains(p["curtains"])
             zones = [_zone("Z_LOUD_GAMES", "loud", "Table tennis", 0.2, 0.3, 5.05, 4.4, on=True),
@@ -637,13 +747,18 @@ def tu_layout(preset, modular=False):
         lounge = None
     if lounge:
         _tu_lounge(b, lounge)
-    if modular:
+    if modular and preset == "mensa":
+        name, label = name + " (modular chairs)", label + " · modular chairs"
+        desc += (" Comparison version: identical, except that the calm window row (12 small tables, 24 seats) is set "
+                 "with 24 modular high-back chairs (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm, power "
+                 "socket), in pairs facing across a small side table. Same seats, same visitors.")
+    elif modular:
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical to the architect's plan, except that each study desk in a curtained "
                  "nook is replaced by one modular high-back chair (60 × 60 cm, 2 m high back on two sides, seat "
                  "height 40 cm, power socket) with a small side table. Same seats, same curtains, same visitors.")
     lay = {
-        "layout_id": "tu_mensa" if preset == "mensa" else f"tu_{preset}" + ("_modular" if modular else ""),
+        "layout_id": ("tu_mensa" if preset == "mensa" else f"tu_{preset}") + ("_modular" if modular else ""),
         "name": name,
         "description": TU_BASE_DESC + desc,
         "preset_group": "tu",
@@ -658,7 +773,17 @@ def tu_layout(preset, modular=False):
     lay["room"]["features"] += [{"id": z["id"], "type": "zone", "zone_kind": z["kind"], "label": z["label"], "x": z["x"], "y": z["y"],
                                  "width_m": z["width_m"], "depth_m": z["depth_m"]} for z in zones if z.get("default_on")]
     lay.update(extra)
-    lay["persona_demand"] = {**TU_COWORK_DEMAND, **extra.get("persona_demand", {})}
+    # event setups draw more people in the evening and fewer quiet studiers (assumption, not from the survey)
+    event_demand = {"live_music": {"P_HUB_EVENING": 3.0, "P_HUB_BREAK": 1.3, "P_HUB_SOLO": 0.6},
+                    "talks": {"P_HUB_EVENING": 2.5, "P_HUB_SOLO": 0.7},
+                    "games": {"P_HUB_EVENING": 1.5, "P_HUB_BREAK": 1.5, "P_HUB_SOLO": 0.7}}
+    lay["persona_demand"] = {**event_demand.get(preset, {}), **extra.get("persona_demand", {})}
+    lay["persona_set"] = "tu_hub"      # visitors from the student survey, not the Mensa personas
+    lay["close_minute"] = TU_CLOSE     # open 08:00-20:00
+    for it in lay["items"]:
+        for m in it["modes"]:
+            if m["active_min"][1] >= 600:
+                m["active_min"][1] = TU_CLOSE
     if preset == "hackathon":
         lay["room"]["features"].append({"id": "P3", "type": "power_outlet", "label": "Power strip (extension cable)",
                                         "x": 4.6, "y": 2.42})
@@ -785,8 +910,9 @@ def main():
     (DATA / "layouts").mkdir(exist_ok=True)
     (DATA / "furniture_presets.json").write_text(json.dumps(PRESETS, indent=2))
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
+    (DATA / "personas_tu_hub.json").write_text(json.dumps(TU_HUB_PERSONAS, indent=2))
     tu = [tu_layout(p) for p in ("empty", "hackathon", "mensa", *SCENARIOS)]
-    tu.append(tu_layout("collab_work", modular=True))  # comparison: same plan, modular chairs in the study nooks
+    tu.append(tu_layout("mensa", modular=True))        # comparison: everyday co-working, window row with modular chairs
     for lay in (baseline(), zoned_hub(), bht_mensa(), *tu):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")

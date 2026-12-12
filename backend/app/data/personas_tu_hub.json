@@ -1,0 +1,556 @@
+[
+  {
+    "persona_id": "P_HUB_SOLO",
+    "name": "Solo studier (quiet work, calls)",
+    "category": "TU hub visitor",
+    "color": "#4C78A8",
+    "daily_group_count_mean": 133,
+    "arrival_windows": [
+      {
+        "start_min": 0,
+        "end_min": 120,
+        "weight": 0.06
+      },
+      {
+        "start_min": 120,
+        "end_min": 240,
+        "weight": 0.36
+      },
+      {
+        "start_min": 240,
+        "end_min": 360,
+        "weight": 0.24
+      },
+      {
+        "start_min": 360,
+        "end_min": 480,
+        "weight": 0.24
+      },
+      {
+        "start_min": 480,
+        "end_min": 600,
+        "weight": 0.08
+      },
+      {
+        "start_min": 600,
+        "end_min": 690,
+        "weight": 0.02
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.75,
+      "2": 0.25
+    },
+    "activity_sequence": [
+      {
+        "task": "solo_study",
+        "dwell_mean_min": 75,
+        "dwell_std_min": 30,
+        "probability": 1.0,
+        "purchase": "none"
+      },
+      {
+        "task": "call",
+        "dwell_mean_min": 12,
+        "dwell_std_min": 5,
+        "probability": 0.45,
+        "purchase": "none"
+      },
+      {
+        "task": "eat",
+        "dwell_mean_min": 15,
+        "dwell_std_min": 5,
+        "probability": 0.35,
+        "purchase": "meal"
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 0.6,
+        "sequence": [
+          {
+            "task": "solo_study",
+            "dwell_mean_min": 75,
+            "dwell_std_min": 30,
+            "probability": 1.0,
+            "purchase": "none"
+          },
+          {
+            "task": "call",
+            "dwell_mean_min": 12,
+            "dwell_std_min": 5,
+            "probability": 0.45,
+            "purchase": "none"
+          },
+          {
+            "task": "eat",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 5,
+            "probability": 0.35,
+            "purchase": "meal"
+          }
+        ]
+      },
+      {
+        "weight": 0.4,
+        "sequence": [
+          {
+            "task": "solo_study",
+            "dwell_mean_min": 130,
+            "dwell_std_min": 35,
+            "probability": 1.0,
+            "purchase": "none"
+          },
+          {
+            "task": "call",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 6,
+            "probability": 0.4,
+            "purchase": "none"
+          },
+          {
+            "task": "eat",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 5,
+            "probability": 0.5,
+            "purchase": "meal"
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 62.0,
+    "seat_preferences": {
+      "quiet_back": 0.42,
+      "by_the_wall": 0.4,
+      "lounge": 0.08,
+      "anywhere": 0.07,
+      "near_entrance": 0.03
+    },
+    "price_group": "student",
+    "station_probs": {
+      "coffee": 0.45,
+      "water": 0.25
+    },
+    "own_food_prob": 0.6,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.0,
+    "balance_mean_eur": 20.0,
+    "max_spend_eur": 5.0,
+    "needs_power": true,
+    "balk_patience_min": 3,
+    "stress_patience_min": 15,
+    "stress_recovery_per_min": 0.5
+  },
+  {
+    "persona_id": "P_HUB_TEAM",
+    "name": "Project team (group work)",
+    "category": "TU hub visitor",
+    "color": "#F58518",
+    "daily_group_count_mean": 35,
+    "arrival_windows": [
+      {
+        "start_min": 0,
+        "end_min": 120,
+        "weight": 0.04
+      },
+      {
+        "start_min": 120,
+        "end_min": 240,
+        "weight": 0.34
+      },
+      {
+        "start_min": 240,
+        "end_min": 360,
+        "weight": 0.26
+      },
+      {
+        "start_min": 360,
+        "end_min": 480,
+        "weight": 0.26
+      },
+      {
+        "start_min": 480,
+        "end_min": 600,
+        "weight": 0.08
+      },
+      {
+        "start_min": 600,
+        "end_min": 690,
+        "weight": 0.02
+      }
+    ],
+    "group_size_probs": {
+      "2": 0.15,
+      "3": 0.35,
+      "4": 0.35,
+      "5": 0.15
+    },
+    "activity_sequence": [
+      {
+        "task": "group_work",
+        "dwell_mean_min": 60,
+        "dwell_std_min": 20,
+        "probability": 1.0,
+        "purchase": "none"
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 15,
+        "dwell_std_min": 8,
+        "probability": 0.4,
+        "purchase": "snack"
+      },
+      {
+        "task": "group_work",
+        "dwell_mean_min": 40,
+        "dwell_std_min": 15,
+        "probability": 0.45,
+        "purchase": "none"
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 1.0,
+        "sequence": [
+          {
+            "task": "group_work",
+            "dwell_mean_min": 60,
+            "dwell_std_min": 20,
+            "probability": 1.0,
+            "purchase": "none"
+          },
+          {
+            "task": "socialize",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 8,
+            "probability": 0.4,
+            "purchase": "snack"
+          },
+          {
+            "task": "group_work",
+            "dwell_mean_min": 40,
+            "dwell_std_min": 15,
+            "probability": 0.45,
+            "purchase": "none"
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 70.0,
+    "seat_preferences": {
+      "anywhere": 0.35,
+      "by_the_wall": 0.35,
+      "quiet_back": 0.15,
+      "lounge": 0.1,
+      "near_entrance": 0.05
+    },
+    "price_group": "student",
+    "station_probs": {
+      "coffee": 0.35,
+      "water": 0.25
+    },
+    "own_food_prob": 0.4,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.0,
+    "balance_mean_eur": 20.0,
+    "max_spend_eur": 5.0,
+    "needs_power": true,
+    "balk_patience_min": 4,
+    "stress_patience_min": 15,
+    "stress_recovery_per_min": 0.5
+  },
+  {
+    "persona_id": "P_HUB_BREAK",
+    "name": "Break between classes (eat, coffee, talk)",
+    "category": "TU hub visitor",
+    "color": "#54A24B",
+    "daily_group_count_mean": 35,
+    "arrival_windows": [
+      {
+        "start_min": 0,
+        "end_min": 120,
+        "weight": 0.04
+      },
+      {
+        "start_min": 120,
+        "end_min": 240,
+        "weight": 0.25
+      },
+      {
+        "start_min": 240,
+        "end_min": 360,
+        "weight": 0.36
+      },
+      {
+        "start_min": 360,
+        "end_min": 480,
+        "weight": 0.25
+      },
+      {
+        "start_min": 480,
+        "end_min": 600,
+        "weight": 0.08
+      },
+      {
+        "start_min": 600,
+        "end_min": 690,
+        "weight": 0.02
+      }
+    ],
+    "group_size_probs": {
+      "2": 0.3,
+      "3": 0.4,
+      "4": 0.3
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 15,
+        "dwell_std_min": 5,
+        "probability": 0.7,
+        "purchase": "meal"
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 25,
+        "dwell_std_min": 10,
+        "probability": 1.0,
+        "purchase": "snack"
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 1.0,
+        "sequence": [
+          {
+            "task": "eat",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 5,
+            "probability": 0.7,
+            "purchase": "meal"
+          },
+          {
+            "task": "socialize",
+            "dwell_mean_min": 25,
+            "dwell_std_min": 10,
+            "probability": 1.0,
+            "purchase": "snack"
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 75.0,
+    "seat_preferences": {
+      "lounge": 0.4,
+      "by_the_wall": 0.25,
+      "anywhere": 0.25,
+      "near_entrance": 0.1
+    },
+    "price_group": "student",
+    "station_probs": {
+      "coffee": 0.5,
+      "water": 0.25
+    },
+    "own_food_prob": 0.45,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.0,
+    "balance_mean_eur": 20.0,
+    "max_spend_eur": 5.0,
+    "balk_patience_min": 2,
+    "stress_patience_min": 15
+  },
+  {
+    "persona_id": "P_HUB_LOUNGE",
+    "name": "Lounge time (own food, reading, chilling)",
+    "category": "TU hub visitor",
+    "color": "#B279A2",
+    "daily_group_count_mean": 41,
+    "arrival_windows": [
+      {
+        "start_min": 0,
+        "end_min": 120,
+        "weight": 0.06
+      },
+      {
+        "start_min": 120,
+        "end_min": 240,
+        "weight": 0.36
+      },
+      {
+        "start_min": 240,
+        "end_min": 360,
+        "weight": 0.24
+      },
+      {
+        "start_min": 360,
+        "end_min": 480,
+        "weight": 0.24
+      },
+      {
+        "start_min": 480,
+        "end_min": 600,
+        "weight": 0.08
+      },
+      {
+        "start_min": 600,
+        "end_min": 690,
+        "weight": 0.02
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.55,
+      "2": 0.45
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 18,
+        "dwell_std_min": 6,
+        "probability": 0.75,
+        "purchase": "meal"
+      },
+      {
+        "task": "solo_study",
+        "dwell_mean_min": 35,
+        "dwell_std_min": 15,
+        "probability": 1.0,
+        "purchase": "none"
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 15,
+        "dwell_std_min": 8,
+        "probability": 0.4,
+        "purchase": "none"
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 1.0,
+        "sequence": [
+          {
+            "task": "eat",
+            "dwell_mean_min": 18,
+            "dwell_std_min": 6,
+            "probability": 0.75,
+            "purchase": "meal"
+          },
+          {
+            "task": "solo_study",
+            "dwell_mean_min": 35,
+            "dwell_std_min": 15,
+            "probability": 1.0,
+            "purchase": "none"
+          },
+          {
+            "task": "socialize",
+            "dwell_mean_min": 15,
+            "dwell_std_min": 8,
+            "probability": 0.4,
+            "purchase": "none"
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 66.0,
+    "seat_preferences": {
+      "lounge": 0.5,
+      "by_the_wall": 0.25,
+      "quiet_back": 0.15,
+      "anywhere": 0.1
+    },
+    "price_group": "student",
+    "station_probs": {
+      "coffee": 0.3,
+      "water": 0.25
+    },
+    "own_food_prob": 0.75,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.0,
+    "balance_mean_eur": 20.0,
+    "max_spend_eur": 5.0,
+    "balk_patience_min": 3,
+    "stress_patience_min": 15,
+    "stress_recovery_per_min": 0.5
+  },
+  {
+    "persona_id": "P_HUB_EVENING",
+    "name": "Evening meetup (language caf\u00e9, game night)",
+    "category": "TU hub visitor",
+    "color": "#E45756",
+    "daily_group_count_mean": 13,
+    "arrival_windows": [
+      {
+        "start_min": 450,
+        "end_min": 540,
+        "weight": 0.45
+      },
+      {
+        "start_min": 540,
+        "end_min": 630,
+        "weight": 0.55
+      }
+    ],
+    "group_size_probs": {
+      "3": 0.3,
+      "4": 0.35,
+      "5": 0.2,
+      "6": 0.15
+    },
+    "activity_sequence": [
+      {
+        "task": "socialize",
+        "dwell_mean_min": 70,
+        "dwell_std_min": 25,
+        "probability": 1.0,
+        "purchase": "snack"
+      },
+      {
+        "task": "group_work",
+        "dwell_mean_min": 30,
+        "dwell_std_min": 10,
+        "probability": 0.3,
+        "purchase": "none"
+      }
+    ],
+    "activity_variants": [
+      {
+        "weight": 1.0,
+        "sequence": [
+          {
+            "task": "socialize",
+            "dwell_mean_min": 70,
+            "dwell_std_min": 25,
+            "probability": 1.0,
+            "purchase": "snack"
+          },
+          {
+            "task": "group_work",
+            "dwell_mean_min": 30,
+            "dwell_std_min": 10,
+            "probability": 0.3,
+            "purchase": "none"
+          }
+        ]
+      }
+    ],
+    "noise_limit_db": 78.0,
+    "seat_preferences": {
+      "lounge": 0.35,
+      "anywhere": 0.45,
+      "near_entrance": 0.2
+    },
+    "price_group": "student",
+    "station_probs": {
+      "coffee": 0.3,
+      "water": 0.25
+    },
+    "own_food_prob": 0.3,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.0,
+    "balance_mean_eur": 20.0,
+    "max_spend_eur": 5.0,
+    "balk_patience_min": 4,
+    "stress_patience_min": 20
+  }
+]

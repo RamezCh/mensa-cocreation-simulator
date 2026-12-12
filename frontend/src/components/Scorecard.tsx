@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { RunSummary } from "../types";
-import { KPI_DEFS } from "../util";
+import { KPI_DEFS, minToClock } from "../util";
 import { useDialog } from "./Dialog";
 
 interface Props {
@@ -128,7 +128,7 @@ export default function Scorecard({ runs, refresh, onOpen }: Props) {
                 <td>{r.n_seeds}</td>
                 <td>{r.params?.gamma_effective}</td>
                 <td>{r.params?.ceiling_baffles ? "yes" : "no"}</td>
-                <td>{r.params?.end_minute === 600 ? "18:00" : "14:30"}</td>
+                <td>{minToClock(r.params?.end_minute ?? 390)}</td>
                 <td className="actions">
                   <button className="small-btn" onClick={() => onOpen(r.run_id)}>Open</button>
                   {r.telemetry_file && <a className="small-btn" href={api.telemetryUrl(r.run_id)}>Telemetry</a>}

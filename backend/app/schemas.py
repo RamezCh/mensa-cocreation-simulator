@@ -269,7 +269,7 @@ class SimulationParams(BaseModel):
     base_seed: int = 42
     absorption_gamma: Optional[float] = None
     ceiling_baffles: Optional[bool] = None
-    end_minute: int = Field(390, ge=60, le=600)
+    end_minute: int = Field(390, ge=60, le=720)
     demand_scale: Optional[float] = Field(None, gt=0)
     playback: bool = True
     telemetry: Literal["none", "first_seed", "all"] = "first_seed"

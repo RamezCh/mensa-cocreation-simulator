@@ -1071,6 +1071,17 @@ function Floorplan(p: Props) {
         </g>
       );
     }
+    if (it.decor === "modular_chair") {
+      // seen from above: the seat cushion and the 2 m high back wrapping two sides like an L
+      const t = Math.min(w, d) * 0.16;
+      return (
+        <g pointerEvents="none">
+          <path d={`M ${-w / 2} ${d / 2} L ${-w / 2} ${-d / 2} L ${w / 2} ${-d / 2} L ${w / 2} ${-d / 2 + t} L ${-w / 2 + t} ${-d / 2 + t} L ${-w / 2 + t} ${d / 2} Z`}
+            className="mc-back" />
+          <rect x={-w / 2 + t + 0.04} y={-d / 2 + t + 0.04} width={w - t - 0.08} height={d - t - 0.08} rx={0.05} className="mc-seat" />
+        </g>
+      );
+    }
     if (it.decor === "table_soccer") {
       // pitch with a halfway line and the player rods across it (rods run along the short side)
       const long = w >= d, L = long ? w : d, S = long ? d : w;
@@ -1136,7 +1147,7 @@ function Floorplan(p: Props) {
         ) : (
           <rect x={-w / 2} y={-d / 2} width={w} height={d} fill={fill} rx={it.properties.is_call_pod ? 0.15 : 0.04} />
         )}
-        {tall && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
+        {tall && it.decor !== "modular_chair" && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
         {decor(it)}
         {softSeat(it)}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">

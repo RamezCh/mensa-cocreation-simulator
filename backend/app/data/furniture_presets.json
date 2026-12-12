@@ -142,6 +142,8 @@
   {
     "preset_id": "modular_high_back_chair",
     "label": "Modular high-back chair",
+    "decor": "modular_chair",
+    "color": "#c65a3a",
     "dimensions_m": {
       "width": 0.6,
       "depth": 0.6,

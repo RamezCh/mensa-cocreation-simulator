@@ -52,7 +52,7 @@ WANDER_PROB = 0.35
 SEAT_PREFS = ("anywhere", "near_exit", "near_entrance", "near_food", "quiet_back", "by_the_wall", "lounge")
 LOUNGE_WORDS = ("sofa", "armchair", "lounge", "couch")
 NO_CHAIR_WORDS = ("sofa", "armchair", "pod", "divider", "banquette", "bench seat", "couch")
-PERIODS = [("morning", 0, 180), ("lunch", 180, 390), ("extended", 390, 600)]
+PERIODS = [("morning", 0, 180), ("lunch", 180, 390), ("extended", 390, 720)]  # extended: 14:30 until closing
 STATE_IDX = {s: i for i, s in enumerate(ALL_STATES)}
 TASK_IDX = {t: i for i, t in enumerate(TASKS)}
 CHAIR_JOIN_M = 1.3
@@ -63,7 +63,7 @@ SERVER_DEFAULTS = {
     "station": (12.0, 4, (180, 390)),
     "tray": (4.0, 4, (0, 600)),
 }
-STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 600), "water": (0, 600), "vending": (0, 600), "cake": (0, 600), "cutlery": (0, 600),
+STATION_HOURS = {"bakery": (0, 180), "coffee": (0, 720), "water": (0, 720), "vending": (0, 720), "cake": (0, 600), "cutlery": (0, 600),
                  "topup": (0, 600)}
 STATION_SERVICE_S = {"cutlery": 5.0, "water": 10.0, "topup": 30.0, "vending": 25.0}
 SNACK_STATIONS = {"bakery", "coffee", "cake", "dessert", "yoghurt", "fruit", "water", "vending"}

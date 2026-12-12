@@ -422,7 +422,8 @@
       {
         "id": "D4",
         "type": "entry_door",
-        "label": "Door from the lounge to the storage room",
+        "staff_only": true,
+        "label": "Door from the lounge to the storage room (staff only)",
         "x": 6.517,
         "y": 8.742,
         "width_m": 0.75,
@@ -434,7 +435,8 @@
       {
         "id": "D5",
         "type": "entry_door",
-        "label": "Storage room door (east)",
+        "staff_only": true,
+        "label": "Storage room door (east, staff only)",
         "x": 10.5,
         "y": 9.83,
         "width_m": 0.88,
@@ -529,6 +531,47 @@
         "queue_capacity": 3
       },
       {
+        "id": "M5",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee machine (entrance)",
+        "x": 9.72,
+        "y": 5.9,
+        "rotation_deg": 90,
+        "width_m": 0.65,
+        "depth_m": 0.6,
+        "queue_dir_deg": 0,
+        "service_s_per_person": 40,
+        "queue_capacity": 5
+      },
+      {
+        "id": "M6",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee machine 2 (entrance)",
+        "x": 9.72,
+        "y": 6.65,
+        "rotation_deg": 90,
+        "width_m": 0.65,
+        "depth_m": 0.6,
+        "queue_dir_deg": 0,
+        "service_s_per_person": 40,
+        "queue_capacity": 5
+      },
+      {
+        "id": "M7",
+        "type": "station",
+        "station_kind": "vending",
+        "label": "Snack machine (entrance)",
+        "x": 9.82,
+        "y": 7.45,
+        "rotation_deg": 90,
+        "width_m": 0.9,
+        "depth_m": 0.8,
+        "queue_dir_deg": 0,
+        "queue_capacity": 4
+      },
+      {
         "id": "M4",
         "type": "station",
         "station_kind": "coffee",
@@ -536,11 +579,11 @@
         "x": 8.4,
         "y": 7.6,
         "rotation_deg": 0,
-        "width_m": 0.9,
+        "width_m": 0.65,
         "depth_m": 0.6,
         "queue_dir_deg": 270,
         "service_s_per_person": 40,
-        "queue_capacity": 4
+        "queue_capacity": 5
       },
       {
         "id": "C1",
@@ -1023,7 +1066,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1065,7 +1108,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1107,7 +1150,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1149,7 +1192,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1191,7 +1234,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1233,7 +1276,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1275,7 +1318,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1317,7 +1360,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1359,7 +1402,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1401,7 +1444,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1443,7 +1486,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1485,7 +1528,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1527,7 +1570,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1569,7 +1612,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1611,7 +1654,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1653,7 +1696,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1695,7 +1738,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1737,7 +1780,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1779,7 +1822,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1821,7 +1864,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1863,7 +1906,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1905,7 +1948,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1947,7 +1990,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -1989,7 +2032,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 2,
           "allowed_tasks": [
@@ -2030,7 +2073,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 3,
           "allowed_tasks": [
@@ -2067,7 +2110,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2104,16 +2147,7 @@
     }
   ],
   "demand_scale": 1.0,
-  "persona_demand": {
-    "P_BACHELOR_LUNCH": 0.5,
-    "P_MASTER_LUNCH": 0.5,
-    "P_BACHELOR_BREAKFAST": 0.6,
-    "P_PHD": 0.6,
-    "P_STAFF": 0.3,
-    "P_PROFESSOR": 0.3,
-    "P_EXTERNAL": 0.6,
-    "P_BACHELOR_TEAM": 1.5,
-    "P_MASTER_STUDY": 1.5,
-    "P_COFFEE_BREAK": 1.0
-  }
+  "persona_demand": {},
+  "persona_set": "tu_hub",
+  "close_minute": 720
 }

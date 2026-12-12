@@ -1,7 +1,7 @@
 {
   "layout_id": "tu_quiet_active",
   "name": "TU Co-Creation Hub \u2013 Quiet and active",
-  "description": "Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about 10 dB off sound passing through. Architect's scenario 1: A small group event and quiet individual activities take place side by side. (Event Seating \u00b7 Quiet Study \u00b7 Informal Seating).",
+  "description": "Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about 10 dB off sound passing through. Architect's scenario 1: A small group event and quiet individual activities take place side by side. (Event Seating \u00b7 Quiet Study \u00b7 Informal Seating). The single seats for quiet work and calls (study nooks, informal and lounge chairs) are modular high-back chairs: 60 x 60 cm, 2 m high L-shaped back, seat height 40 cm.",
   "preset_group": "tu",
   "preset": "quiet_active",
   "preset_label": "Quiet and active",
@@ -422,7 +422,8 @@
       {
         "id": "D4",
         "type": "entry_door",
-        "label": "Door from the lounge to the storage room",
+        "staff_only": true,
+        "label": "Door from the lounge to the storage room (staff only)",
         "x": 6.517,
         "y": 8.742,
         "width_m": 0.75,
@@ -434,7 +435,8 @@
       {
         "id": "D5",
         "type": "entry_door",
-        "label": "Storage room door (east)",
+        "staff_only": true,
+        "label": "Storage room door (east, staff only)",
         "x": 10.5,
         "y": 9.83,
         "width_m": 0.88,
@@ -529,6 +531,47 @@
         "queue_capacity": 3
       },
       {
+        "id": "M5",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee machine (entrance)",
+        "x": 9.72,
+        "y": 5.9,
+        "rotation_deg": 90,
+        "width_m": 0.65,
+        "depth_m": 0.6,
+        "queue_dir_deg": 0,
+        "service_s_per_person": 40,
+        "queue_capacity": 5
+      },
+      {
+        "id": "M6",
+        "type": "station",
+        "station_kind": "coffee",
+        "label": "Coffee machine 2 (entrance)",
+        "x": 9.72,
+        "y": 6.65,
+        "rotation_deg": 90,
+        "width_m": 0.65,
+        "depth_m": 0.6,
+        "queue_dir_deg": 0,
+        "service_s_per_person": 40,
+        "queue_capacity": 5
+      },
+      {
+        "id": "M7",
+        "type": "station",
+        "station_kind": "vending",
+        "label": "Snack machine (entrance)",
+        "x": 9.82,
+        "y": 7.45,
+        "rotation_deg": 90,
+        "width_m": 0.9,
+        "depth_m": 0.8,
+        "queue_dir_deg": 0,
+        "queue_capacity": 4
+      },
+      {
         "id": "M4",
         "type": "station",
         "station_kind": "coffee",
@@ -536,11 +579,11 @@
         "x": 8.4,
         "y": 7.6,
         "rotation_deg": 0,
-        "width_m": 0.9,
+        "width_m": 0.65,
         "depth_m": 0.6,
         "queue_dir_deg": 270,
         "service_s_per_person": 40,
-        "queue_capacity": 4
+        "queue_capacity": 5
       },
       {
         "id": "C1",
@@ -1466,7 +1509,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1505,7 +1548,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1544,7 +1587,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1583,7 +1626,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1622,7 +1665,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1661,7 +1704,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1700,7 +1743,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1739,7 +1782,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1778,7 +1821,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1817,7 +1860,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1856,7 +1899,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1895,7 +1938,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1934,7 +1977,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -1973,7 +2016,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2012,7 +2055,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2051,7 +2094,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2090,7 +2133,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2129,7 +2172,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2168,7 +2211,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2207,7 +2250,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2246,7 +2289,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2285,7 +2328,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2324,7 +2367,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2363,7 +2406,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2378,214 +2421,287 @@
     },
     {
       "id": "item_26",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 10.82,
       "y_m": 4.16,
       "rotation_deg": 34.2,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
         "has_power": false,
         "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
-            "socialize",
-            "eat",
+            "solo_study",
             "call",
-            "solo_study"
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "seating": "none",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_27",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 12.01,
       "y_m": 4.37,
       "rotation_deg": 17.0,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
         "has_power": false,
         "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
-            "socialize",
-            "eat",
+            "solo_study",
             "call",
-            "solo_study"
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "seating": "none",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_28",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 11.35,
       "y_m": 4.93,
       "rotation_deg": -9.2,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
         "has_power": false,
         "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
-            "socialize",
-            "eat",
+            "solo_study",
             "call",
-            "solo_study"
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "seating": "none",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_29",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 11.39,
       "y_m": 9.77,
       "rotation_deg": 34.1,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
         "has_power": false,
         "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
-            "socialize",
-            "eat",
+            "solo_study",
             "call",
-            "solo_study"
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "seating": "none",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_30",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 12.22,
       "y_m": 10.01,
       "rotation_deg": 34.0,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
         "has_power": false,
         "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
-            "socialize",
-            "eat",
+            "solo_study",
             "call",
-            "solo_study"
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "seating": "none",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_31",
-      "label": "Informal chair",
+      "label": "Modular high-back chair",
       "x_m": 11.38,
       "y_m": 10.66,
       "rotation_deg": 34.2,
       "dimensions_m": {
-        "width": 0.45,
-        "depth": 0.45,
-        "height": 0.85
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            720
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "solo_study",
+            "call",
+            "socialize",
+            "eat"
+          ]
+        }
+      ],
+      "color": "#c65a3a",
+      "decor": "modular_chair"
+    },
+    {
+      "id": "item_32",
+      "label": "Modular high-back chair",
+      "x_m": 7.98,
+      "y_m": 3.48,
+      "rotation_deg": 204.2,
+      "dimensions_m": {
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            720
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "solo_study",
+            "call",
+            "socialize",
+            "eat"
+          ]
+        }
+      ],
+      "color": "#c65a3a",
+      "decor": "modular_chair"
+    },
+    {
+      "id": "item_33",
+      "label": "Side table (modular chair)",
+      "x_m": 7.42,
+      "y_m": 3.23,
+      "rotation_deg": 204.2,
+      "dimensions_m": {
+        "width": 0.5,
+        "depth": 0.5,
+        "height": 0.72
       },
       "properties": {
         "is_moveable": true,
@@ -2594,144 +2710,137 @@
         "is_call_pod": false,
         "acoustic_loss_db": 0.0,
         "circular_repo_item": false,
-        "daisy_chain": false,
-        "joinable": true
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 1,
-          "allowed_tasks": [
-            "socialize",
-            "eat",
-            "call",
-            "solo_study"
-          ]
-        }
-      ],
-      "seating": "none",
-      "color": "#ffffff"
-    },
-    {
-      "id": "item_32",
-      "label": "Study desk (curtained nook)",
-      "x_m": 7.72,
-      "y_m": 3.37,
-      "rotation_deg": 204.2,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 0.62,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": true,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
         "daisy_chain": false
       },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 1,
-          "allowed_tasks": [
-            "solo_study",
-            "call"
-          ]
-        }
-      ],
-      "chairs_one_side": true,
-      "seating": "chairs",
-      "color": "#ffffff"
-    },
-    {
-      "id": "item_33",
-      "label": "Study desk (curtained nook)",
-      "x_m": 6.32,
-      "y_m": 1.33,
-      "rotation_deg": 180.0,
-      "dimensions_m": {
-        "width": 1.2,
-        "depth": 0.62,
-        "height": 0.75
-      },
-      "properties": {
-        "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": true,
-        "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
-      },
-      "modes": [
-        {
-          "name": "all_day",
-          "active_min": [
-            0,
-            600
-          ],
-          "seat_capacity": 1,
-          "allowed_tasks": [
-            "solo_study",
-            "call"
-          ]
-        }
-      ],
-      "chairs_one_side": true,
-      "seating": "chairs",
-      "color": "#ffffff"
+      "modes": [],
+      "color": "#dcc29a"
     },
     {
       "id": "item_34",
-      "label": "Study desk (curtained nook)",
-      "x_m": 8.96,
-      "y_m": 1.24,
-      "rotation_deg": 204.2,
+      "label": "Modular high-back chair",
+      "x_m": 6.6,
+      "y_m": 1.33,
+      "rotation_deg": 180.0,
       "dimensions_m": {
-        "width": 1.2,
-        "depth": 0.62,
-        "height": 0.75
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
       },
       "properties": {
         "is_moveable": true,
-        "has_power": false,
-        "has_writable_surface": true,
+        "has_power": true,
+        "has_writable_surface": false,
         "is_call_pod": false,
-        "acoustic_loss_db": 0.0,
-        "circular_repo_item": false,
-        "daisy_chain": false
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
       },
       "modes": [
         {
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
             "solo_study",
-            "call"
+            "call",
+            "socialize",
+            "eat"
           ]
         }
       ],
-      "chairs_one_side": true,
-      "seating": "chairs",
-      "color": "#ffffff"
+      "color": "#c65a3a",
+      "decor": "modular_chair"
     },
     {
       "id": "item_35",
+      "label": "Side table (modular chair)",
+      "x_m": 5.99,
+      "y_m": 1.33,
+      "rotation_deg": 180.0,
+      "dimensions_m": {
+        "width": 0.5,
+        "depth": 0.5,
+        "height": 0.72
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [],
+      "color": "#dcc29a"
+    },
+    {
+      "id": "item_36",
+      "label": "Modular high-back chair",
+      "x_m": 9.22,
+      "y_m": 1.35,
+      "rotation_deg": 204.2,
+      "dimensions_m": {
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 2.0
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": true,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 6.0,
+        "circular_repo_item": true,
+        "daisy_chain": true
+      },
+      "modes": [
+        {
+          "name": "all_day",
+          "active_min": [
+            0,
+            720
+          ],
+          "seat_capacity": 1,
+          "allowed_tasks": [
+            "solo_study",
+            "call",
+            "socialize",
+            "eat"
+          ]
+        }
+      ],
+      "color": "#c65a3a",
+      "decor": "modular_chair"
+    },
+    {
+      "id": "item_37",
+      "label": "Side table (modular chair)",
+      "x_m": 8.66,
+      "y_m": 1.1,
+      "rotation_deg": 204.2,
+      "dimensions_m": {
+        "width": 0.5,
+        "depth": 0.5,
+        "height": 0.72
+      },
+      "properties": {
+        "is_moveable": true,
+        "has_power": false,
+        "has_writable_surface": false,
+        "is_call_pod": false,
+        "acoustic_loss_db": 0.0,
+        "circular_repo_item": false,
+        "daisy_chain": false
+      },
+      "modes": [],
+      "color": "#dcc29a"
+    },
+    {
+      "id": "item_38",
       "label": "Lounge sofa",
       "x_m": 7.9,
       "y_m": 6.0,
@@ -2755,7 +2864,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 3,
           "allowed_tasks": [
@@ -2768,7 +2877,7 @@
       "color": "#b8866b"
     },
     {
-      "id": "item_36",
+      "id": "item_39",
       "label": "Lounge armchair",
       "x_m": 6.35,
       "y_m": 6.0,
@@ -2792,7 +2901,7 @@
           "name": "all_day",
           "active_min": [
             0,
-            600
+            720
           ],
           "seat_capacity": 1,
           "allowed_tasks": [
@@ -2805,7 +2914,7 @@
       "color": "#b8866b"
     },
     {
-      "id": "item_37",
+      "id": "item_40",
       "label": "Coffee table",
       "x_m": 7.9,
       "y_m": 6.8,
@@ -2833,15 +2942,9 @@
   "preset_tags": "Event Seating \u00b7 Quiet Study \u00b7 Informal Seating",
   "preset_source": "architect",
   "persona_demand": {
-    "P_BACHELOR_LUNCH": 0.5,
-    "P_MASTER_LUNCH": 0.5,
-    "P_BACHELOR_BREAKFAST": 0.6,
-    "P_PHD": 1.2,
-    "P_STAFF": 0.3,
-    "P_PROFESSOR": 0.3,
-    "P_EXTERNAL": 0.6,
-    "P_BACHELOR_TEAM": 1.5,
-    "P_MASTER_STUDY": 1.5,
-    "P_COFFEE_BREAK": 1.0
-  }
+    "P_HUB_SOLO": 1.4,
+    "P_HUB_EVENING": 1.5
+  },
+  "persona_set": "tu_hub",
+  "close_minute": 720
 }

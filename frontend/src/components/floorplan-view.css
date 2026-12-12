@@ -93,3 +93,6 @@ polyline.room-wall { stroke-linecap: round; }
 .swing-door .door-leaf { stroke: #24272c; stroke-width: 0.03; }
 .swing-door .door-arc { fill: none; stroke: #6b7079; stroke-width: 0.018; }
 .feature.selected.swing-door .door-leaf, .feature.selected.swing-door .door-arc { stroke: var(--select); }
+/* modular high-back chair: dark L-shaped back (2 m), lighter seat */
+.mc-back { fill: #7a2e1f; }
+.mc-seat { fill: #e48a6c; }

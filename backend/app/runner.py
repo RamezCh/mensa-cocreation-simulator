@@ -133,6 +133,9 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
     comfort = _comfort(lunch_db)
     util = float(100.0 * seated.sum() / cap_t.sum()) if cap_t.sum() else 0.0
     wait = km("mean_food_wait_min")
+    wait_kind = "food"
+    if wait is None and km("snacks_sold"):      # no food counter (co-working hub): the wait at the machines
+        wait, wait_kind = km("mean_purchase_wait_min"), "machines"
     away = km("balking_rate_pct") or 0.0
     hours = []
     for h in range(int(math.ceil(T / 60))):
@@ -155,7 +158,7 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
         advice.append("The room has no seats yet. Pick the Mensa or Hackathon setup, or add tables in Advanced.")
     else:
         if cap_peak > 95 or away > 10:
-            advice.append(f"It gets full around {hours[ph]['label']}. More seats on the terrace or staggered breaks would help.")
+            advice.append(f"It gets full around {hours[ph]['label']}. More seats, or spreading visits over the day (staggered breaks, evening events), would help.")
         if comfort < 40:
             advice.append("It is loud at lunch. A calm area or acoustic dividers would make it more comfortable.")
         if wait is not None and wait > 6:
@@ -178,6 +181,7 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
                                   "status": "good" if 40 <= util <= 85 else "ok" if 25 <= util <= 95 else "poor"},
         "wait_min": {"value": round(wait, 1) if wait is not None else 0.0,
                      "status": _status(wait, 3, 6, higher_better=False) if wait is not None else "good"},
+        "wait_kind": wait_kind,
         "turned_away_pct": {"value": round(away, 1), "status": _status(away, 3, 10, higher_better=False)},
         "peak_hour": {"label": f"{hours[ph]['label']}–{_clock(60 * ph + 60)}" if hours else "", "people": round(hours[ph]["people"]) if hours else 0},
         "stairs": stairs,

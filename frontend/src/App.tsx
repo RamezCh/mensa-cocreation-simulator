@@ -126,6 +126,16 @@ function AdvancedApp() {
   const refreshRuns = () => api.runs().then(setRuns);
   const refreshMenus = () => api.menus().then((m) => { setMenus(m); return m; });
 
+  // A layout can bring its own visitors (TU hub: survey-based set) and opening hours (TU: until 20:00).
+  const [setPersonasExtra, setSetPersonasExtra] = useState<Persona[]>([]);
+  useEffect(() => { api.personaSet("tu_hub").then(setSetPersonasExtra).catch(() => setSetPersonasExtra([])); }, []);
+  const colourPersonas = useMemo(() => [...personas, ...setPersonasExtra], [personas, setPersonasExtra]);
+  useEffect(() => {
+    if (!layout) return;
+    const close = (layout as Layout & { close_minute?: number }).close_minute;
+    setParams((p) => ({ ...p, end_minute: close ?? (p.end_minute > 600 ? 600 : p.end_minute) }));
+  }, [layout?.layout_id]);
+
   useEffect(() => {
     if (!layout) return;
     setMenuId(pickMenuFor(layout.layout_id, menus, layout.default_menu, servesFood(layout)));
@@ -426,7 +436,7 @@ function AdvancedApp() {
   const dirty = layout ? JSON.stringify(layout) !== savedJson : false;
   useUnsavedWarning(dirty);
   const periods: Period[] = result && result.params.end_minute > 390 ? ["morning", "lunch", "extended"] : ["morning", "lunch"];
-  const PERIOD_LABEL: Record<Period, string> = { morning: "Morning 08:00–11:00", lunch: "Lunch 11:00–14:30", extended: "Extended 14:30–18:00" };
+  const PERIOD_LABEL: Record<Period, string> = { morning: "Morning 08:00–11:00", lunch: "Lunch 11:00–14:30", extended: `Afternoon 14:30–${minToClock(result?.params.end_minute ?? 600)}` };
   const selectedItemMetrics = result && resultSel?.kind === "item" ? result.items[resultSel.id] : undefined;
 
   const legend = useMemo(() => {
@@ -681,6 +691,7 @@ function AdvancedApp() {
                   <select value={params.end_minute} onChange={(e) => setParams({ ...params, end_minute: parseInt(e.target.value) })}>
                     <option value={390}>14:30</option>
                     <option value={600}>18:00 (open for study)</option>
+                    <option value={720}>20:00 (TU hub opening hours)</option>
                   </select>
                 </label>
               </div>
@@ -773,8 +784,8 @@ function AdvancedApp() {
                       overlay={resultOverlay} period={period} validation={null} result={result} minute={period === "morning" ? 60 : period === "lunch" ? 240 : 450} />
                   ) : <div className="empty">Layout snapshot for this run is not available.</div>}
                 </div>
-                <TimeSeriesChart result={result} personas={personas} />
-                {result.food && <FoodResults food={result.food} personas={personas} personaKpis={result.persona_kpis} />}
+                <TimeSeriesChart result={result} personas={colourPersonas} />
+                {result.food && <FoodResults food={result.food} personas={colourPersonas} personaKpis={result.persona_kpis} />}
               </section>
               <aside className="right">
                 {selectedItemMetrics && resultLayout ? (
@@ -816,7 +827,7 @@ function AdvancedApp() {
                     return (
                       <li key={pk.persona_id}>
                         <div className="stat-name" title={pk.name}>
-                          <i className="dot" style={{ background: personas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % 8] }} /> {pk.name}
+                          <i className="dot" style={{ background: colourPersonas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % 8] }} /> {pk.name}
                         </div>
                         <div className="stat-chips">
                           <span><b>{pk.visitors.toFixed(0)}</b> visitors</span>
@@ -867,7 +878,7 @@ function AdvancedApp() {
                 <div className="muted small">Press play to watch one simulated day. Tables turn red where it gets loud.</div>
               </div>
             </div>
-            <LiveView result={result} layout={resultLayout} personas={personas} onMinute={setLiveMinute} />
+            <LiveView result={result} layout={resultLayout} personas={colourPersonas} onMinute={setLiveMinute} />
             {result.dashboard && <div className="live-summary"><DaySummary dashboard={result.dashboard} minute={liveMinute} /></div>}
           </main>
         ) : (

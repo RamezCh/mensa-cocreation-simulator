@@ -153,16 +153,22 @@ export default function DaySummary({ dashboard: d, minute }: { dashboard: Dashbo
         {d.seats > 0 && <Card icon="layout" title="Is the space well used?" metric={d.space_utilization_pct} pct={d.space_utilization_pct.value}
           value={`${Math.round(d.space_utilization_pct.value)} % of seat time used`} detail="over the whole day"
           explain="Seats in use, added up over the day, compared with all seats over the day. Between 40 and 85 % is healthy." />}
-        <Card icon="clock" title="How long is the wait for food?" metric={d.wait_min} pct={Math.min(100, (d.wait_min.value / 10) * 100)}
-          value={`${d.wait_min.value.toFixed(1)} minutes`} detail="from joining the queue to paying"
-          explain="Average time from joining the counter queue until paying. Under 3 minutes feels quick." />
+        {(d as Dashboard & { wait_kind?: string }).wait_kind === "machines" ? (
+          <Card icon="clock" title="How long is the wait at the machines?" metric={d.wait_min} pct={Math.min(100, (d.wait_min.value / 10) * 100)}
+            value={`${d.wait_min.value.toFixed(1)} minutes`} detail="coffee, snacks and water, queue included"
+            explain="Average time from joining a machine queue until done. Under 3 minutes feels quick." />
+        ) : (
+          <Card icon="clock" title="How long is the wait for food?" metric={d.wait_min} pct={Math.min(100, (d.wait_min.value / 10) * 100)}
+            value={`${d.wait_min.value.toFixed(1)} minutes`} detail="from joining the queue to paying"
+            explain="Average time from joining the counter queue until paying. Under 3 minutes feels quick." />
+        )}
         <Card icon="exit" title="Did anyone give up and leave?" metric={d.turned_away_pct} pct={d.turned_away_pct.value}
           value={`${d.turned_away_pct.value.toFixed(1)} % of visitors`} detail="no seats together for their group, or the queue was too long"
           explain="Visitors who came in but left again because they found no seat for their group or the queue looked too long." />
         {d.stairs && (
           <Card icon="stairs" title="Is the staircase a bottleneck?" metric={d.stairs.peak_waiting}
             pct={Math.min(100, (d.stairs.peak_waiting.value / 10) * 100)}
-            value={`${Math.round(d.stairs.peak_waiting.value)} people waiting`} detail={`at the worst moment · about ${d.stairs.mean_delay_min.value.toFixed(1)} min per trip · ${Math.round(d.stairs.people_per_hour)} people per hour`}
+            value={`${Math.round(d.stairs.peak_waiting.value)} ${Math.round(d.stairs.peak_waiting.value) === 1 ? "person" : "people"} waiting`} detail={`at the worst moment · about ${d.stairs.mean_delay_min.value.toFixed(1)} min per trip · ${Math.round(d.stairs.people_per_hour)} people per hour`}
             explain="The spiral stairs to the street are narrow and used both ways. People going up and down slow each other down and queue at busy times." />
         )}
       </div>

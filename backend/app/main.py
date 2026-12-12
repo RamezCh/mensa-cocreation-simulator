@@ -4,7 +4,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -120,6 +120,19 @@ def load_personas() -> List[dict]:
     return _read_json(p)
 
 
+# Built-in persona sets a layout can ask for ("persona_set"); a saved set of the same name replaces it.
+BUILTIN_SETS = {"tu_hub": DATA_DIR / "personas_tu_hub.json"}
+
+
+def load_persona_set(name: str) -> Optional[List[dict]]:
+    saved = PERSONA_SETS_DIR / f"{name}.json"
+    if saved.exists():
+        return _read_json(saved)
+    if name in BUILTIN_SETS and BUILTIN_SETS[name].exists():
+        return _read_json(BUILTIN_SETS[name])
+    return None
+
+
 @app.get("/api/personas")
 def get_personas():
     return load_personas()
@@ -165,7 +178,8 @@ def reset_staff():
 
 @app.get("/api/persona-sets")
 def list_persona_sets():
-    out = []
+    out = [{"name": n, "n_personas": len(load_persona_set(n) or []), "builtin": True}
+           for n in BUILTIN_SETS if not (PERSONA_SETS_DIR / f"{n}.json").exists()]
     for p in sorted(PERSONA_SETS_DIR.glob("*.json")):
         try:
             out.append({"name": p.stem, "n_personas": len(_read_json(p))})
@@ -177,10 +191,10 @@ def list_persona_sets():
 @app.get("/api/persona-sets/{name}")
 def get_persona_set(name: str):
     _safe_id(name)
-    p = PERSONA_SETS_DIR / f"{name}.json"
-    if not p.exists():
+    found = load_persona_set(name)
+    if found is None:
         raise HTTPException(404, "persona set not found")
-    return _read_json(p)
+    return found
 
 
 @app.put("/api/persona-sets/{name}")
@@ -303,7 +317,9 @@ def validate(layout: Layout):
 
 @app.post("/api/simulate")
 def simulate(req: SimulationRequest):
-    personas = req.personas or [Persona(**p) for p in load_personas()]
+    # a layout can bring its own visitors (the TU hub uses the survey-based set); personas sent with the request win
+    own = getattr(req.layout, "persona_set", None)
+    personas = req.personas or [Persona(**p) for p in ((own and load_persona_set(own)) or load_personas())]
     if not req.layout.items and not req.layout.preset:
         raise HTTPException(400, "layout has no furniture")
     staff = [s.model_dump() for s in req.staff] if req.staff else load_staff()
