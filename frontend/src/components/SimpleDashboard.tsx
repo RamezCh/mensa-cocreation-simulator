@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { Dashboard, Metric, Status } from "../dashboard";
 import "./dashboard.css";
+import { Icon, type IconName } from "../icons";
 
-const BADGE: Record<Status, { text: string; icon: string }> = {
-  good: { text: "Good", icon: "✓" },
-  ok: { text: "OK", icon: "•" },
-  poor: { text: "Needs attention", icon: "!" },
+const BADGE: Record<Status, { text: string; icon: IconName }> = {
+  good: { text: "Good", icon: "check" },
+  ok: { text: "OK", icon: "minus" },
+  poor: { text: "Needs attention", icon: "alert" },
 };
 
 function clock(minute: number): string {
@@ -24,7 +25,7 @@ function Badge({ status }: { status: Status }) {
   const b = BADGE[status];
   return (
     <span className={`db-badge st-${status}`} aria-label={`Status: ${b.text}`}>
-      <span aria-hidden>{b.icon}</span> {b.text}
+      <Icon name={b.icon} size={13} /> {b.text}
     </span>
   );
 }
@@ -38,12 +39,12 @@ function Bar({ pct, status, label }: { pct: number; status: Status; label: strin
   );
 }
 
-function Card(p: { icon: string; title: string; value: string; detail?: string; metric: Metric; pct: number; explain: string }) {
+function Card(p: { icon: IconName; title: string; value: string; detail?: string; metric: Metric; pct: number; explain: string }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={`db-card st-${p.metric.status}`}>
       <header className="db-card-head">
-        <span className="db-icon" aria-hidden>{p.icon}</span>
+        <span className="db-icon" aria-hidden><Icon name={p.icon} size={18} /></span>
         <h3>{p.title}</h3>
       </header>
       <p className="db-value">{p.value}</p>
@@ -140,26 +141,26 @@ export default function SimpleDashboard({ dashboard: d, minute }: { dashboard: D
         {d.seats === 0 && (
           <p className="db-noseats">This setup has no seats, so everyone who comes in has to leave again. Pick the Mensa or Hackathon setup, or add tables in Advanced.</p>
         )}
-        {d.seats > 0 && <Card icon="👥" title="How full does it get?" metric={d.capacity_peak_pct} pct={d.capacity_peak_pct.value}
+        {d.seats > 0 && <Card icon="people" title="How full does it get?" metric={d.capacity_peak_pct} pct={d.capacity_peak_pct.value}
           value={`${Math.round(d.capacity_peak_pct.value)} % of seats taken`} detail="at the busiest moment"
           explain="The share of seats in use at the busiest minute of the day. Above 95 % people start to search for a seat." />}
-        {d.seats > 0 && <Card icon="🪑" title="Can people find a seat?" metric={d.seat_availability_pct} pct={d.seat_availability_pct.value}
+        {d.seats > 0 && <Card icon="seat" title="Can people find a seat?" metric={d.seat_availability_pct} pct={d.seat_availability_pct.value}
           value={`${Math.round(d.seat_availability_pct.value)} % of the time`} detail="at least 1 in 10 seats is free"
           explain="How often, while people are in the room, at least one seat in ten is still free. Free seats can be scattered, so a group may still not find places together." />}
-        <Card icon="🔈" title="How calm does it feel?" metric={d.comfort_score} pct={d.comfort_score.value}
+        <Card icon="volume" title="How calm does it feel?" metric={d.comfort_score} pct={d.comfort_score.value}
           value={`${Math.round(d.comfort_score.value)} / 100`} detail={`about ${Math.round(db)} dB at lunch, ${soundLike(db)}`}
           explain="100 is library-quiet, 0 is a very loud canteen. It comes from the average loudness of the room at lunch." />
-        {d.seats > 0 && <Card icon="📐" title="Is the space well used?" metric={d.space_utilization_pct} pct={d.space_utilization_pct.value}
+        {d.seats > 0 && <Card icon="layout" title="Is the space well used?" metric={d.space_utilization_pct} pct={d.space_utilization_pct.value}
           value={`${Math.round(d.space_utilization_pct.value)} % of seat time used`} detail="over the whole day"
           explain="Seats in use, added up over the day, compared with all seats over the day. Between 40 and 85 % is healthy." />}
-        <Card icon="⏱" title="How long is the wait for food?" metric={d.wait_min} pct={Math.min(100, (d.wait_min.value / 10) * 100)}
+        <Card icon="clock" title="How long is the wait for food?" metric={d.wait_min} pct={Math.min(100, (d.wait_min.value / 10) * 100)}
           value={`${d.wait_min.value.toFixed(1)} minutes`} detail="from joining the queue to paying"
           explain="Average time from joining the counter queue until paying. Under 3 minutes feels quick." />
-        <Card icon="🚪" title="Did anyone give up and leave?" metric={d.turned_away_pct} pct={d.turned_away_pct.value}
+        <Card icon="exit" title="Did anyone give up and leave?" metric={d.turned_away_pct} pct={d.turned_away_pct.value}
           value={`${d.turned_away_pct.value.toFixed(1)} % of visitors`} detail="no seats together for their group, or the queue was too long"
           explain="Visitors who came in but left again because they found no seat for their group or the queue looked too long." />
         {d.stairs && (
-          <Card icon="🪜" title="Is the staircase a bottleneck?" metric={d.stairs.peak_waiting}
+          <Card icon="stairs" title="Is the staircase a bottleneck?" metric={d.stairs.peak_waiting}
             pct={Math.min(100, (d.stairs.peak_waiting.value / 10) * 100)}
             value={`${Math.round(d.stairs.peak_waiting.value)} people waiting`} detail={`at the worst moment · about ${d.stairs.mean_delay_min.value.toFixed(1)} min per trip · ${Math.round(d.stairs.people_per_hour)} people per hour`}
             explain="The spiral stairs to the street are narrow and used both ways. People going up and down slow each other down and queue at busy times." />

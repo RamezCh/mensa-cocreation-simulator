@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import type { ActivityStep, Persona } from "../types";
 import { clockToMin, clone, download, minToClock, PERSONA_FALLBACK, STATION_KINDS, STATION_LABEL, TASK_LABEL, TASKS } from "../util";
+import { Icon } from "../icons";
 
 interface Props {
   personas: Persona[];
@@ -203,7 +204,7 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
               <input type="time" step={300} value={minToClock(w.end_min)} onChange={(e) => set({ arrival_windows: p.arrival_windows.map((x, k) => k === i ? { ...x, end_min: clockToMin(e.target.value) } : x) })} />
               <span className="small">weight</span>
               <input type="number" step={0.1} min={0} style={{ width: 64 }} value={w.weight} onChange={(e) => set({ arrival_windows: p.arrival_windows.map((x, k) => k === i ? { ...x, weight: +e.target.value } : x) })} />
-              <button className="icon" title="Remove window" onClick={() => set({ arrival_windows: p.arrival_windows.filter((_, k) => k !== i) })}>✕</button>
+              <button className="icon" title="Remove window" onClick={() => set({ arrival_windows: p.arrival_windows.filter((_, k) => k !== i) })}><Icon name="close" size={14} /></button>
             </div>
           ))}
           <button className="small-btn" onClick={() => set({ arrival_windows: [...p.arrival_windows, { start_min: 180, end_min: 240, weight: 1 }] })}>+ Arrival window</button>
@@ -236,7 +237,7 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
                   <select value={st.purchase ?? ""} onChange={(e) => setStep(i, { purchase: (e.target.value || null) as ActivityStep["purchase"] })}>
                     <option value="">default</option><option value="meal">meal</option><option value="snack">snack / coffee</option><option value="none">nothing</option>
                   </select>
-                  <button className="icon" title="Remove step" onClick={() => set({ activity_sequence: steps.filter((_, k) => k !== i) })}>✕</button>
+                  <button className="icon" title="Remove step" onClick={() => set({ activity_sequence: steps.filter((_, k) => k !== i) })}><Icon name="close" size={14} /></button>
                 </div>
               ))}
               <button className="small-btn" onClick={() => set({ activity_sequence: [...steps, { task: "solo_study", dwell_mean_min: 60, dwell_std_min: 10 }] })}>+ Activity</button>
@@ -339,7 +340,7 @@ export default function PersonaEditor({ personas, onSave, onReset }: Props) {
         </div>
       </div>
 
-      <button className="small-btn" onClick={() => setShowJson(!showJson)}>{showJson ? "▾" : "▸"} Advanced: edit all personas as JSON</button>
+      <button className="small-btn" onClick={() => setShowJson(!showJson)}><Icon name={showJson ? "chevronDown" : "chevronRight"} size={14} /> Advanced: edit all personas as JSON</button>
       {showJson && (
         <>
           <textarea className="code" rows={20} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} />

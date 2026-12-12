@@ -197,11 +197,16 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
 
 def item_zones(layout: Layout) -> np.ndarray:
     out = np.zeros(len(layout.items), dtype=int)
-    zones = [f for f in layout.room.features if f.type == "zone" and f.zone_kind and f.x is not None
-             and f.y is not None and f.width_m and f.depth_m]
+    zones = []
+    for f in layout.room.features:
+        if f.type != "zone" or not f.zone_kind or getattr(f, "solid", False):
+            continue
+        poly = G.area_polygon(f)
+        if poly is not None:
+            zones.append((f, poly))
     for i, it in enumerate(layout.items):
-        for f in zones:
-            if abs(it.x_m - f.x) <= f.width_m / 2 and abs(it.y_m - f.y) <= f.depth_m / 2:
+        for f, poly in zones:
+            if G.point_in_polygon(it.x_m, it.y_m, poly):
                 out[i] = ZONE_CALM if f.zone_kind == "calm" else ZONE_LOUD
     return out
 
@@ -222,7 +227,17 @@ def stair_specs(layout: Layout) -> List[dict]:
     return out
 
 
+CHAIR_JOIN_M = 1.3
+
+
+def _single_chair(it) -> bool:
+    d = it.dimensions_m
+    return max([m.seat_capacity for m in it.modes] or [0]) == 1 and max(d.width, d.depth) <= 0.6
+
+
 def join_neighbours(items) -> List[List[int]]:
+    """Joinable tables that touch (a party pushes them together), and loose single chairs set close to each
+    other (a party sits on neighbouring chairs)."""
     boxes = []
     for it in items:
         if not it.properties.joinable or it.shape == "circle":
@@ -242,7 +257,9 @@ def join_neighbours(items) -> List[List[int]]:
             gy = max(a[1], b[1]) - min(a[3], b[3])
             side_x = 0 <= gx <= JOIN_GAP_M and -gy >= JOIN_OVERLAP_M
             side_y = 0 <= gy <= JOIN_GAP_M and -gx >= JOIN_OVERLAP_M
-            if side_x or side_y:
+            chairs = (_single_chair(items[i]) and _single_chair(items[k])
+                      and math.hypot(items[i].x_m - items[k].x_m, items[i].y_m - items[k].y_m) <= CHAIR_JOIN_M)
+            if side_x or side_y or chairs:
                 out[i].append(k)
                 out[k].append(i)
     return out
@@ -549,9 +566,22 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
         for cx_, cy_ in chair_spots(it, n):
             soft |= np.hypot(px - cx_, py - cy_) < CHAIR_BLOCK_R + c
     for f in layout.room.features:
-        if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None):
+        if f.type in NAV_WALKABLE_FEATURES and not (f.type == "cashier_lane" and f.queue_side_deg is not None) \
+                and not (f.type == "zone" and getattr(f, "solid", False)):
             continue
         if f.type == "stairs" and f.capacity_ppm:
+            # the stair opening itself is not floor: people step on and off at the landing
+            if f.radius_m:
+                hard |= np.hypot(px - f.x, py - f.y) < f.radius_m - 0.05
+            continue
+        if f.type == "wall":
+            hard_polys += G.wall_polygons(f)
+            continue
+        if f.type == "curtain":
+            # curtains can be pushed aside: walkable, but people prefer to go around
+            segs = G.curtain_segments(f)
+            if segs is not None:
+                soft |= G.points_near_segments(px, py, segs, 0.1 + c)
             continue
         if f.type == "column":
             hard |= np.hypot(px - f.x, py - f.y) < (f.radius_m or 0.3) + c
@@ -583,7 +613,7 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
 def _access(layout: Layout):
     ent, ext = [], []
     for f in layout.room.features:
-        if f.type == "stairs" or (f.type == "entry_door" and f.role):
+        if f.type == "stairs" or (f.type == "entry_door" and f.role and f.role != "internal"):
             role = f.role or "both"
             pt = (f.landing_x if f.landing_x is not None else f.x, f.landing_y if f.landing_y is not None else f.y)
             if role in ("entrance", "both"):
@@ -591,6 +621,7 @@ def _access(layout: Layout):
             if role in ("exit", "both"):
                 ext.append((pt, f.id))
     doors = [((f.x, f.y), f.id) for f in layout.room.features if f.type == "entry_door" and not f.role]
+    # doors inside the building (role "internal") are never where people arrive or leave
     ent = ent or doors or [(tuple(layout.room.vertices_m[0]), None)]
     ext = ext or doors or ent
     return ent, ext

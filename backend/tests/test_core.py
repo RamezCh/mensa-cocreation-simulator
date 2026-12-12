@@ -67,13 +67,14 @@ def test_daisy_chain_powers_item():
     assert "b" in validate_layout(lay)["powered_item_ids"]
 
 
-def test_egress_blocked_by_wall_of_tables():
+def test_no_escape_route_check():
+    # we have no fire-escape data for the rooms, so the layout check does not judge escape routes
     items = [table(f"w{k}", 4, 0.5 + k, w=0.4, d=1.0, h=1.8) for k in range(6)]
     for it in items:
         it["modes"] = []
     items.append(table("far", 8, 3))
     v = validate_layout(tiny_layout(items))
-    assert any(i["code"] == "EGRESS_UNREACHABLE" and i["item_ids"] == ["far"] for i in v["issues"])
+    assert "egress" not in v and not any(i["code"].startswith("EGRESS") for i in v["issues"])
 
 
 def test_distance_decay_and_barrier():
@@ -163,31 +164,44 @@ def test_tu_real_layout_valid_and_runs():
     r = run_seed(prep, PERSONAS, 2)
     assert r["meals_sold"] > 0
     kinds = [f.type for f in lay.room.features]
-    assert kinds.count("entry_door") == 1 and kinds.count("stairs") == 1
+    doors = [f for f in lay.room.features if f.type == "entry_door"]
+    assert len(doors) == 5 and [f.id for f in doors if f.role != "internal"] == ["D1"] and kinds.count("stairs") == 1
+    assert kinds.count("wall") >= 8
     assert kinds.count("cashier_lane") == 1 and kinds.count("food_line") == 2
     area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
                          zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
-    assert 125 < area < 140
+    assert 148 < area < 160  # hall, counter area, store room and vestibule (~115 m2) + the stair landing outside (~39 m2)
     small = [it for it in lay.items if it.properties.joinable]
     assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
-    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 74
+    assert sum(m.seat_capacity for it in lay.items for m in it.modes[:1]) == 48
 
 
-def test_tu_one_terrace_behind_the_gate_and_no_floor_in_the_stair_opening():
+def test_tu_follows_the_architects_empty_plan():
+    from app.engine import nav_codes, nav_grid
     from app.geometry import points_in_polygon
-    lay = load("tu_mensa")
+    lay = load("tu_empty")
     poly = np.array(lay.room.vertices_m)
-    stairs = next(f for f in lay.room.features if f.type == "stairs")
     inside = lambda xs, ys: points_in_polygon(np.array(xs, dtype=float), np.array(ys, dtype=float), poly)
-    assert not inside([stairs.x], [stairs.y])[0]
-    assert inside([stairs.landing_x], [stairs.landing_y])[0]
-    ox = 1.96
-    assert not inside([0.0 + ox, 4.0 + ox, 1.0 + ox], [10.0, 13.5, 14.5]).any()
-    assert inside([5.08 + ox], [11.5])[0] and not inside([5.08 + ox], [13.5])[0]
-    terrace = [it for it in lay.items if "errace" in (it.label or "")]
-    assert len(terrace) == 5 and all(it.x_m > 5.23 + ox and it.y_m > 11.5 for it in terrace)
-    benches = [it for it in terrace if it.modes[0].seat_capacity == 6]
-    assert len(benches) == 4 and len({it.y_m for it in benches}) == 2 and len({it.x_m for it in benches}) == 2
+    # store room, area behind the counter and the glass vestibule are inside the room; the stairs outside the door
+    assert inside([8.0, 5.0, 12.2, 2.87, 2.0], [10.0, 7.0, 6.7, 8.4, 12.0]).all()
+    assert not inside([5.5, 14.0], [10.0, 6.0]).any()
+    f = {x.id: x for x in lay.room.features}
+    assert f["D1"].role == "both" and abs(f["D1"].x - 12.66) < 0.01
+    assert all(f[d].role == "internal" and f[d].swing for d in ("D2", "D3", "D4", "D5"))
+    assert not any(x.type == "zone" and "errace" in (x.label or "") for x in lay.room.features)
+    g = nav_grid(lay)
+    code = nav_codes(g)
+    cell = lambda x, y: code[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]
+    st = f["ST1"]
+    assert cell(st.x, st.y) == 3 and cell(st.landing_x, st.landing_y) == 1
+    # walls block, door gaps let people through: store room reachable through both doors, not through a wall
+    assert cell(10.5, 9.0) == 3 and cell(f["D5"].x, f["D5"].y) != 3 and cell(f["D4"].x, f["D4"].y) != 3
+    from app.engine import NavRouter
+    r = NavRouter(g)
+    path = r.route((8.0, 10.5), (11.5, 9.8))
+    cross = [p[1] + (q[1] - p[1]) * (10.5 - p[0]) / (q[0] - p[0]) for p, q in zip(path, path[1:]) if (p[0] - 10.5) * (q[0] - 10.5) < 0]
+    assert cross and all(9.39 <= y <= 10.27 for y in cross), path
+    assert not [it for it in load("tu_mensa").items if "errace" in (it.label or "")]
 
 
 def test_tu_presets_empty_hackathon_mensa():
@@ -195,7 +209,10 @@ def test_tu_presets_empty_hackathon_mensa():
     from app.main import app
     c = TestClient(app)
     seats = {}
-    for lid, preset in (("tu_empty", "empty"), ("tu_hackathon", "hackathon"), ("tu_mensa", "mensa")):
+    presets = (("tu_empty", "empty"), ("tu_hackathon", "hackathon"), ("tu_mensa", "mensa"),
+               ("tu_quiet_active", "quiet_active"), ("tu_live_music", "live_music"), ("tu_collab_work", "collab_work"),
+               ("tu_games", "games"), ("tu_talks", "talks"))
+    for lid, preset in presets:
         raw = json.loads((DATA / "layouts" / f"{lid}.json").read_text())
         assert raw["preset_group"] == "tu" and raw["preset"] == preset
         assert raw["room"]["vertices_m"] == json.loads((DATA / "layouts" / "tu_mensa.json").read_text())["room"]["vertices_m"]
@@ -229,13 +246,13 @@ def test_shared_stairs_queue_in_both_directions():
 def test_calm_zone_blocks_calls_and_quietens_speech():
     from app.engine import TASK_IDX, item_zones, ZONE_CALM
     raw = json.loads((DATA / "layouts" / "tu_mensa.json").read_text())
-    z = next(z for z in raw["zone_presets"] if z["id"] == "Z_CALM_TERRACE")
+    z = next(z for z in raw["zone_presets"] if z["id"] == "Z_CALM_WINDOW")
     raw["room"]["features"].append({"id": z["id"], "type": "zone", "zone_kind": "calm", "label": z["label"],
                                     "x": z["x"], "y": z["y"], "width_m": z["width_m"], "depth_m": z["depth_m"]})
     lay = Layout(**raw)
     zk = item_zones(lay)
     calm = np.where(zk == ZONE_CALM)[0]
-    assert len(calm) == 5
+    assert len(calm) == sum(1 for it in lay.items if it.y_m < 2.4)
     prep = prepare(lay, 1.5, 390)
     for task in ("call", "socialize", "group_work"):
         assert not prep.allowed[TASK_IDX[task], calm, :].any()
@@ -570,18 +587,93 @@ def test_walking_routes_stay_inside_the_walls():
                     assert G.points_in_polygon(xs, ys, poly).all(), (lid, a, b)
 
 
-def test_seats_on_the_terrace_reach_the_stairs_through_aisles():
+def test_stairs_main_door_and_every_seat_are_connected():
     from scipy import ndimage
     from app.engine import nav_codes, nav_grid
-    lay = load("tu_mensa")
-    g = nav_grid(lay)
+    for lid in ("tu_mensa", "tu_quiet_active", "tu_live_music", "tu_collab_work", "tu_games", "tu_talks"):
+        lay = load(lid)
+        g = nav_grid(lay)
+        code = nav_codes(g)
+        lab, _ = ndimage.label((code == 1) | (code == 2), structure=np.ones((3, 3)))
+        cell = lambda x, y: lab[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]
+        st = next(f for f in lay.room.features if f.type == "stairs")
+        door = next(f for f in lay.room.features if f.id == "D1")
+        home = cell(st.landing_x, st.landing_y)
+        assert home > 0 and home == cell(door.x - 0.4, door.y), lid
+        dist = ndimage.distance_transform_edt(lab != home) * g["cell"]
+        for it in lay.items:
+            d = dist[int((it.y_m - g["y0"]) / g["cell"]), int((it.x_m - g["x0"]) / g["cell"])]
+            assert d <= 1.5, (lid, it.label, it.x_m, it.y_m, d)
+
+
+def test_drawn_areas_polygon_zones_and_solid_areas():
+    from app.engine import item_zones, nav_grid, nav_codes
+    # an L-shaped calm area drawn with the polygon tool: the table in the notch is outside it
+    calm = {"id": "Z1", "type": "zone", "zone_kind": "calm", "x": 3, "y": 3, "width_m": 4, "depth_m": 4,
+            "vertices_m": [[1, 1], [5, 1], [5, 3], [3, 3], [3, 5], [1, 5]]}
+    lay = tiny_layout([table("a", 2, 2), table("b", 4.2, 4.2)], [
+        {"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, calm])
+    z = item_zones(lay)
+    assert z[0] != 0 and z[1] == 0
+
+    # a solid planter blocks walking and collides with furniture placed on it
+    planter = {"id": "Z2", "type": "zone", "solid": True, "x": 7, "y": 3, "width_m": 2, "depth_m": 2,
+               "vertices_m": [[6, 2], [8, 2], [8, 4], [6, 4]]}
+    lay = tiny_layout([table("c", 7, 3)], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, planter])
+    v = validate_layout(lay)
+    assert any(i["code"] == "FEATURE_COLLISION" and "Z2" in i["feature_ids"] for i in v["issues"])
+    lay = tiny_layout([], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, planter])
+    nav = nav_grid(lay)
+    code = nav_codes(nav)
+    j, i = int((3 - nav["y0"]) / nav["cell"]), int((7 - nav["x0"]) / nav["cell"])
+    assert code[j, i] == 3
+    # a floor-only area stays walkable
+    floor = {**planter, "solid": False}
+    nav = nav_grid(tiny_layout([], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, floor]))
+    assert nav_codes(nav)[j, i] == 1
+
+
+def test_architect_scenarios_follow_the_plans():
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from tu_hub_plans import PLANS
+    want = {"tu_quiet_active": (33, 3), "tu_live_music": (27, 0), "tu_collab_work": (23, 5), "tu_games": (21, 3), "tu_talks": (23, 0)}
+    mensa = json.loads((DATA / "layouts" / "tu_mensa.json").read_text())
+    for lid, (seats, curtains) in want.items():
+        raw = json.loads((DATA / "layouts" / f"{lid}.json").read_text())
+        assert raw["preset_source"] == "architect" and raw["preset_tags"] and raw["zone_presets"]
+        assert raw["room"]["vertices_m"] == mensa["room"]["vertices_m"]
+        lay = Layout(**raw)
+        assert sum(max([m.seat_capacity for m in it.modes] or [0]) for it in lay.items) == seats, lid
+        assert sum(f.type == "curtain" for f in lay.room.features) == curtains, lid
+        v = validate_layout(lay)
+        assert not [i for i in v["issues"] if i["code"] in ("COLLISION", "OUTSIDE_ROOM", "FEATURE_COLLISION", "COLUMN_COLLISION")], lid
+    games = Layout(**json.loads((DATA / "layouts" / "tu_games.json").read_text()))
+    tt = next(it for it in games.items if it.label == "Table tennis table")
+    assert (tt.dimensions_m.width, tt.dimensions_m.depth) == (1.525, 2.74)
+    assert len(PLANS["quiet_active"]["event_chairs"]) == 24
+
+
+def test_curtains_soften_sound_and_can_be_walked_through():
+    from app.engine import nav_codes, nav_grid
+    curtain = {"id": "CT1", "type": "curtain", "vertices_m": [[5, 0.5], [5, 5.5]]}
+    near, far = table("a", 4, 3), table("b", 6.2, 3)
+    with_c = tiny_layout([near, far], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, curtain])
+    without = tiny_layout([near, far], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}])
+    a, b = AcousticField(with_c, 1.5), AcousticField(without, 1.5)
+    assert np.isclose(10 * np.log10(b.coef[0, 1] / a.coef[0, 1]), 6.0)
+    g = nav_grid(with_c)
     code = nav_codes(g)
-    lab, _ = ndimage.label((code == 1) | (code == 2), structure=np.ones((3, 3)))
-    cell = lambda x, y: lab[int((y - g["y0"]) / g["cell"]), int((x - g["x0"]) / g["cell"])]
-    st = next(f for f in lay.room.features if f.type == "stairs")
-    door = next(f for f in lay.room.features if f.type == "entry_door")
-    home = cell(st.landing_x, st.landing_y)
-    assert home > 0 and home == cell(door.x - 0.4, door.y)
-    for it in lay.items:
-        if "errace" in (it.label or "") and it.modes[0].seat_capacity == 6:
-            assert cell(it.x_m, it.y_m - 0.9) == home or cell(it.x_m, it.y_m + 0.9) == home
+    assert code[int((3 - g["y0"]) / g["cell"]), int((5 - g["x0"]) / g["cell"])] == 2
+    assert validate_layout(with_c)["n_errors"] == 0
+
+
+def test_groups_sit_on_neighbouring_chairs():
+    from app.engine import join_neighbours
+    lay = load("tu_talks")
+    adj = join_neighbours(lay.items)
+    chairs = [i for i, it in enumerate(lay.items) if it.label == "Audience chair"]
+    assert all(adj[i] for i in chairs)
+    prep = prepare(lay, 1.5, 390)
+    r = run_seed(prep, PERSONAS, 3, demand_scale=lay.demand_scale)
+    assert r["join_groups"] > 0

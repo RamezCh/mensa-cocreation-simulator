@@ -1,21 +1,51 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type LayoutSummary, type SimParams } from "./api";
-import Floorplan from "./components/Floorplan";
+import Floorplan, { type Tool } from "./components/Floorplan";
+import Library from "./components/Library";
+import { buildLibrary, FINISHES, type LibEntry } from "./library";
+import { smoothPoints, getOutline, moveFeature, rotateOutline, setOutline, withFeatureOutline, withRoomOutline, type Outline } from "./shapes";
+import { Icon, type IconName } from "./icons";
 import FoodResults from "./components/FoodResults";
 import MenuEditor from "./components/MenuEditor";
 import Inspector from "./components/Inspector";
 import LiveView from "./components/LiveView";
 import SimpleMode from "./components/SimpleMode";
-import Palette from "./components/Palette";
 import PersonaEditor from "./components/PersonaEditor";
 import Scorecard from "./components/Scorecard";
 import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
 import type { FurniturePreset, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
-import { clone, download, greens, heat, KPI_DEFS, minToClock, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
+import { clone, download, greens, heat, KPI_DEFS, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
 
 type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
-const TAB_LABEL: Record<Tab, string> = { design: "1 · Design layout", live: "2 · Live view", results: "3 · Results", compare: "Compare layouts", menu: "Menu", personas: "Personas" };
+const TAB_LABEL: Record<Tab, string> = { design: "Architect", live: "Live", results: "Results", compare: "Compare", menu: "Menu", personas: "Personas" };
+
+type DrawAs = "calm" | "loud" | "floor" | "solid" | "curtain" | "wall" | "room";
+const DRAW_AS: { k: DrawAs; label: string; title: string }[] = [
+  { k: "floor", label: "Floor area", title: "A finish on the floor; people walk over it" },
+  { k: "calm", label: "Calm area", title: "Quiet study, no calls" },
+  { k: "loud", label: "Loud area", title: "Group work, calls and talking" },
+  { k: "solid", label: "Solid", title: "Planter or built-in: people walk around it" },
+  { k: "wall", label: "Wall", title: "Interior walls: with the polygon tool press Enter to leave the line open (gaps make doors)" },
+  { k: "curtain", label: "Curtain", title: "A curtain line: softens sound, people can push through it. With the polygon tool press Enter to leave it open" },
+  { k: "room", label: "Room outline", title: "Replaces the walls of the room" },
+];
+const TOOLS: { t: Tool; icon: IconName; label: string; key: string }[] = [
+  { t: "select", icon: "select", label: "Select and move", key: "V" },
+  { t: "pan", icon: "hand", label: "Move the view", key: "H" },
+  { t: "rect", icon: "rect", label: "Rectangle", key: "M" },
+  { t: "ellipse", icon: "ellipse", label: "Ellipse", key: "O" },
+  { t: "polygon", icon: "polygon", label: "Polygon: click points", key: "P" },
+  { t: "walls", icon: "walls", label: "Edit room walls", key: "W" },
+];
+const TOOL_HINT: Record<Tool, string> = {
+  select: "Drag to move · handles resize and turn · R rotates · Ctrl+D duplicates · Delete removes · drag elements in from the library",
+  pan: "Drag to move around the plan · scroll or pinch to zoom",
+  rect: "Drag to draw · Shift for a square · Alt turns off snapping",
+  ellipse: "Drag to draw · Shift for a circle · Alt turns off snapping",
+  polygon: "Click to add points · click the first point to close, double-click or press Enter to finish (curtains stay open) · Backspace removes the last point · Shift keeps 45° angles",
+  walls: "Drag a corner to move a wall · drag a small dot to add a corner · double-click a corner to remove it · select a corner to round it",
+};
 
 function pickMenuFor(layoutId: string, menus: MenuSummary[], preferred?: string): string | null {
   if (preferred && menus.some((m) => m.menu_id === preferred)) return preferred;
@@ -42,8 +72,13 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [validation, setValidation] = useState<Validation | null>(null);
-  const [designOverlay, setDesignOverlay] = useState<OverlayMode>("none");
-  const [wallEdit, setWallEdit] = useState(false);
+  const [tool, setTool] = useState<Tool>("select");
+  const [drawAs, setDrawAs] = useState<DrawAs>("floor");
+  const [future, setFuture] = useState<Layout[]>([]);
+  const [rightTab, setRightTab] = useState<"props" | "sim">("props");
+  const [showIssues, setShowIssues] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const centerRef = useRef<{ x: number; y: number } | null>(null);
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
   const [period, setPeriod] = useState<Period>("lunch");
   const [minute, setMinute] = useState(60);
@@ -84,6 +119,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     setLayout(l);
     setSavedJson(JSON.stringify(l));
     setHistory([]);
+    setFuture([]);
     setSelection(null);
   };
 
@@ -116,43 +152,95 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   const update = useCallback((l: Layout) => {
     setLayout((prev) => {
-      if (prev) setHistory((h) => [...h.slice(-49), prev]);
+      if (prev) setHistory((h) => [...h.slice(-79), prev]);
       return l;
     });
+    setFuture([]);
   }, []);
   const beginEdit = useCallback(() => {
     setLayout((prev) => {
-      if (prev) setHistory((h) => [...h.slice(-49), prev]);
+      if (prev) setHistory((h) => [...h.slice(-79), prev]);
       return prev;
     });
+    setFuture([]);
   }, []);
   const undo = useCallback(() => {
-    setHistory((h) => {
-      if (!h.length) return h;
-      setLayout(h[h.length - 1]);
-      return h.slice(0, -1);
-    });
-  }, []);
+    if (!history.length || !layout) return;
+    setFuture((f) => [layout, ...f].slice(0, 80));
+    setLayout(history[history.length - 1]);
+    setHistory(history.slice(0, -1));
+  }, [history, layout]);
+  const redo = useCallback(() => {
+    if (!future.length || !layout) return;
+    setHistory((h) => [...h, layout]);
+    setLayout(future[0]);
+    setFuture(future.slice(1));
+  }, [future, layout]);
 
-  const place = (p: FurniturePreset) => {
+  const library = useMemo(() => buildLibrary(presets, custom), [presets, custom]);
+
+  const placeEntry = (entry: LibEntry, x?: number, y?: number) => {
     if (!layout) return;
-    const xs = layout.room.vertices_m.map((v) => v[0]);
-    const ys = layout.room.vertices_m.map((v) => v[1]);
-    const id = nextId(layout);
-    const item = {
-      id,
-      label: p.label,
-      x_m: Math.round((Math.min(...xs) + Math.max(...xs)) / 2 * 2) / 2,
-      y_m: Math.round((Math.min(...ys) + Math.max(...ys)) / 2 * 2) / 2,
-      rotation_deg: 0,
-      ...(p.shape ? { shape: p.shape } : {}),
-      dimensions_m: { ...p.dimensions_m },
-      properties: { ...p.properties },
-      modes: clone(p.modes),
-    };
-    update({ ...layout, items: [...layout.items, item] });
-    setSelection({ kind: "item", id });
+    let px = x, py = y;
+    if (px == null || py == null) {
+      const c = centerRef.current;
+      const xs = layout.room.vertices_m.map((v) => v[0]), ys = layout.room.vertices_m.map((v) => v[1]);
+      px = c?.x ?? (Math.min(...xs) + Math.max(...xs)) / 2;
+      py = c?.y ?? (Math.min(...ys) + Math.max(...ys)) / 2;
+    }
+    const placed = entry.make({ layout, x: px, y: py });
+    if ("item" in placed) {
+      update({ ...layout, items: [...layout.items, placed.item] });
+      setSelection({ kind: "item", id: placed.item.id });
+    } else {
+      update({ ...layout, room: { ...layout.room, features: [...layout.room.features, placed.feature] } });
+      setSelection({ kind: "feature", id: placed.feature.id });
+    }
+    setTool("select");
+    setRightTab("props");
     setTab("design");
+  };
+
+  const drawShape = (o: Outline, closed: boolean) => {
+    if (!layout) return;
+    if (drawAs === "curtain" || drawAs === "wall") {
+      const wall = drawAs === "wall";
+      const id = nextFeatureId(layout, wall ? "WL" : "CT");
+      const co: Outline = o.kind === "ellipse" ? smoothPoints(o, 12) : { ...o, open: !closed };
+      const f = withFeatureOutline(wall ? { id, type: "wall", label: "Wall", width_m: 0.15 } : { id, type: "curtain", label: "Curtain", acoustic_loss_db: 6 }, co);
+      update({ ...layout, room: { ...layout.room, features: [...layout.room.features, f] } });
+      setSelection({ kind: "feature", id });
+      setRightTab("props");
+      setTool("select");
+      return;
+    }
+    if (o.kind === "polygon" && o.points.length < 3) return;
+    if (drawAs === "room") {
+      const ro: Outline = smoothPoints(o, 12);
+      update({ ...layout, room: withRoomOutline(layout.room, ro) });
+      setSelection(null);
+      setTool("walls");
+      notify("Room outline replaced. Ctrl+Z undoes it.");
+      return;
+    }
+    const id = nextFeatureId(layout, "Z");
+    const base = {
+      calm: { zone_kind: "calm" as const, label: "Calm area" },
+      loud: { zone_kind: "loud" as const, label: "Loud area" },
+      floor: { label: "Floor area", color: FINISHES[0].color },
+      solid: { label: "Solid area", solid: true, color: FINISHES[5].color },
+    }[drawAs];
+    const f = withFeatureOutline({ id, type: "zone", ...base }, o);
+    update({ ...layout, room: { ...layout.room, features: [...layout.room.features, f] } });
+    setSelection({ kind: "feature", id });
+    setRightTab("props");
+    setTool("select");
+  };
+
+  const chooseTool = (t: Tool) => {
+    setTool(t);
+    if (t === "walls") setSelection(null);
+    else if (selection?.kind === "vertex" && !selection.owner) setSelection(null);
   };
 
   useEffect(() => {
@@ -160,40 +248,58 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
       if (tab !== "design" || !layout) return;
       const tag = (e.target as HTMLElement).tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
-      if (e.key === "Escape") { setSelection(null); if (wallEdit) setWallEdit(false); return; }
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+      if (tool === "polygon" && ["Escape", "Enter", "Backspace", "Delete"].includes(e.key)) return;
+      if (!mod && !e.altKey) {
+        const hit = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
+        if (hit) { chooseTool(hit.t); return; }
+      }
+      if (e.key === "Escape") {
+        if (selection?.kind === "vertex" && selection.owner) setSelection({ kind: "feature", id: selection.owner });
+        else setSelection(null);
+        if (tool !== "select") setTool("select");
+        return;
+      }
       const del = e.key === "Delete" || e.key === "Backspace";
       const arrow = e.key.startsWith("Arrow") ? ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key] : null;
       if (selection?.kind === "vertex") {
         const k = +selection.id;
-        const v = layout.room.vertices_m;
-        if (!v[k]) return;
-        if (del && v.length > 3) {
-          update({ ...layout, room: { ...layout.room, shape: "custom_polygon", vertices_m: v.filter((_, i) => i !== k) } });
-          setSelection(null);
+        const o = getOutline(layout, selection.owner);
+        if (!o || o.kind !== "polygon" || !o.points[k]) return;
+        const v = o.points;
+        if (del && v.length > (o.open ? 2 : 3)) {
+          e.preventDefault();
+          update(setOutline(layout, selection.owner, { ...o, points: v.filter((_, i) => i !== k), radii: o.radii?.filter((_, i) => i !== k) }));
+          setSelection(selection.owner ? { kind: "feature", id: selection.owner } : null);
         } else if (arrow) {
           e.preventDefault();
           const st = e.altKey ? 0.01 : 0.1;
-          update({ ...layout, room: { ...layout.room, shape: "custom_polygon",
-            vertices_m: v.map((q, i) => (i === k ? [round(q[0] + arrow[0] * st, 2), round(q[1] + arrow[1] * st, 2)] : q)) } });
+          update(setOutline(layout, selection.owner, { ...o, points: v.map((q, i) => (i === k ? [round(q[0] + arrow[0] * st, 2), round(q[1] + arrow[1] * st, 2)] : q)) as [number, number][] }));
         }
         return;
       }
       if (selection?.kind === "feature") {
         const f = layout.room.features.find((x) => x.id === selection.id);
         if (!f) return;
+        const put = (nf: typeof f) => update({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? nf : x)) } });
         if (del) {
+          e.preventDefault();
           update({ ...layout, room: { ...layout.room, features: layout.room.features.filter((x) => x.id !== f.id) } });
           setSelection(null);
         } else if (arrow && f.x != null && f.y != null) {
           e.preventDefault();
           const st = e.altKey ? 0.1 : 0.5;
-          const dx = arrow[0] * st, dy = arrow[1] * st;
-          const nf = { ...f, x: round(f.x + dx), y: round(f.y + dy),
-            ...(f.landing_x != null ? { landing_x: round(f.landing_x + dx) } : {}), ...(f.landing_y != null ? { landing_y: round(f.landing_y + dy) } : {}) };
-          update({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? nf : x)) } });
-        } else if (e.key.toLowerCase() === "r" && f.rotation_deg != null) {
-          update({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? { ...f, rotation_deg: ((f.rotation_deg ?? 0) + (e.shiftKey ? 15 : 90)) % 360 } : x)) } });
+          put(moveFeature(f, arrow[0] * st, arrow[1] * st));
+        } else if (e.key.toLowerCase() === "r") {
+          if (f.type === "zone" && f.outline) put(withFeatureOutline(f, rotateOutline(f.outline, e.shiftKey ? 15 : 90)));
+          else if (f.rotation_deg != null) put({ ...f, rotation_deg: ((f.rotation_deg ?? 0) + (e.shiftKey ? 15 : 90)) % 360 });
+        } else if (mod && e.key.toLowerCase() === "d") {
+          e.preventDefault();
+          const id = nextFeatureId(layout, f.id.replace(/\d+$/, "") || "X");
+          update({ ...layout, room: { ...layout.room, features: [...layout.room.features, { ...moveFeature(clone(f), 0.5, 0.5), id }] } });
+          setSelection({ kind: "feature", id });
         }
         return;
       }
@@ -201,26 +307,26 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
       const it = layout.items.find((i) => i.id === selection.id);
       if (!it) return;
       const patch = (p: Partial<typeof it>) => update({ ...layout, items: layout.items.map((i) => (i.id === it.id ? { ...i, ...p } : i)) });
-      if (e.key === "Delete" || e.key === "Backspace") {
+      if (del) {
+        e.preventDefault();
         update({ ...layout, items: layout.items.filter((i) => i.id !== it.id) });
         setSelection(null);
       } else if (e.key.toLowerCase() === "r") {
         patch({ rotation_deg: (it.rotation_deg + (e.shiftKey ? 15 : 90)) % 360 });
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+      } else if (mod && e.key.toLowerCase() === "d") {
         e.preventDefault();
         const id = nextId(layout);
         update({ ...layout, items: [...layout.items, { ...clone(it), id, x_m: it.x_m + 0.5, y_m: it.y_m + 0.5 }] });
         setSelection({ kind: "item", id });
-      } else if (e.key.startsWith("Arrow")) {
+      } else if (arrow) {
         e.preventDefault();
-        const s = e.altKey ? 0.1 : 0.5;
-        const d = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]!;
-        patch({ x_m: round(it.x_m + d[0]), y_m: round(it.y_m + d[1]) });
+        const st = e.altKey ? 0.1 : 0.5;
+        patch({ x_m: round(it.x_m + arrow[0] * st), y_m: round(it.y_m + arrow[1] * st) });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, layout, selection, update, undo, wallEdit]);
+  }, [tab, layout, selection, update, undo, redo, tool]);
 
   const save = async (asNew = false) => {
     if (!layout) return;
@@ -243,7 +349,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
 
   const runSim = async () => {
     if (!layout) return;
-    if (validation && validation.n_errors > 0 && !confirm(`${validation.n_errors} validation error(s) (collisions / egress). Simulate anyway?`)) return;
+    if (validation && validation.n_errors > 0 && !confirm(`${validation.n_errors} layout problem(s) such as overlapping furniture. Simulate anyway?`)) return;
     setRunning(true);
     try {
       const r = await api.simulate(layout, { ...params, menu_day: menuDay }, menu);
@@ -293,14 +399,6 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
   const selectedItemMetrics = result && resultSel?.kind === "item" ? result.items[resultSel.id] : undefined;
 
   const legend = useMemo(() => {
-    if (tab === "design" && designOverlay === "egress")
-      return (
-        <div className="map-legend">
-          <span><i style={{ background: "rgba(34,160,90,.6)" }} />≥ 1.2 m egress aisle (centre zone) connected to a door</span>
-          <span><i style={{ background: "rgba(245,166,35,.45)" }} />walkable but narrower than 1.2 m / not connected</span>
-          <span><i className="outline-err" />item flagged</span>
-        </div>
-      );
     if (tab !== "results" || !result) return null;
     if (resultOverlay === "occupancy")
       return (
@@ -347,7 +445,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
         </div>
       );
     return null;
-  }, [tab, designOverlay, resultOverlay, result, period]);
+  }, [tab, ("none" as OverlayMode), resultOverlay, result, period]);
 
   if (!layout)
     return (
@@ -372,121 +470,182 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
     </div>
   );
 
+  const isSampleId = (id: string) => ["tu_mensa", "tu_hackathon", "tu_empty"].includes(id) || id.startsWith("bht");
+  const isSaved = layouts.find((l) => l.layout_id === layout.layout_id)?.source === "saved";
+  const vBadge = validation ? (validation.n_errors ? "err" : validation.n_warnings ? "warn" : "ok") : "pending";
+  const vText = validation
+    ? validation.n_errors || validation.n_warnings
+      ? [validation.n_errors && `${validation.n_errors} error${validation.n_errors > 1 ? "s" : ""}`, validation.n_warnings && `${validation.n_warnings} warning${validation.n_warnings > 1 ? "s" : ""}`].filter(Boolean).join(" · ")
+      : "No issues"
+    : "Checking…";
+  const menuItem = (label: string, icon: IconName, fn: () => void, danger = false) => (
+    <button role="menuitem" className={danger ? "danger" : ""} onClick={() => { setMenuOpen(false); fn(); }}><Icon name={icon} />{label}</button>
+  );
+
   return (
     <div className="app">
-      <header>
-        <button onClick={onSimple} title="Go back to the simple view">← Simple view</button>
-        <div className="brand">
-          <b>Mensa Co-Creation Simulator</b>
-          <span className="muted small">Try a Mensa layout · watch people use it · compare noise, queues & seats</span>
-        </div>
-        <div className="layout-bar">
-          <select value={layouts.some((l) => l.layout_id === layout.layout_id) ? layout.layout_id : ""} aria-label="Open layout"
+      <header className="appbar">
+        <div className="appbar-left">
+          <button className="ghost" onClick={onSimple} title="Back to the simple view"><Icon name="arrowLeft" /> Simple view</button>
+          <span className="appbar-sep" />
+          <span className="appbar-product">Mensa Co-Creation</span>
+          <select className="layout-select" value={layouts.some((l) => l.layout_id === layout.layout_id) ? layout.layout_id : ""} aria-label="Open layout"
             onChange={(e) => {
               if (dirty && !confirm("Discard unsaved changes?")) return;
               openLayout(e.target.value);
             }}>
-            {!layouts.some((l) => l.layout_id === layout.layout_id) && <option value="">(unsaved) {layout.name ?? layout.layout_id}</option>}
-            {layouts.map((l) => <option key={l.layout_id} value={l.layout_id}>{l.name} {l.source === "sample" ? "· sample" : ""}</option>)}
+            {!layouts.some((l) => l.layout_id === layout.layout_id) && <option value="">{layout.name ?? layout.layout_id} (unsaved)</option>}
+            {layouts.map((l) => <option key={l.layout_id} value={l.layout_id}>{l.name}{l.source === "sample" ? " · sample" : ""}</option>)}
           </select>
-          <button onClick={() => save(false)} className={dirty ? "primary" : ""}>{dirty ? "Save •" : "Save"}</button>
-          <button onClick={() => save(true)}>Save as…</button>
-          <button onClick={() => {
-            if (dirty && !confirm("Discard unsaved changes?")) return;
-            const t = templates[0];
-            const l: Layout = { layout_id: `layout_${Date.now().toString(36)}`, name: "New layout", room: clone(t.room), items: [] };
-            setLayout(l); setSavedJson(""); setHistory([]); setSelection(null); setTab("design");
-          }}>New</button>
-          <button onClick={() => download(`${layout.layout_id}.json`, JSON.stringify(layout, null, 2))}>Export JSON</button>
-          <button onClick={() => fileRef.current?.click()}>Import JSON</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
-          {layouts.find((l) => l.layout_id === layout.layout_id)?.source === "saved" && (
-            <button className="danger" onClick={async () => {
-              const isSample = ["tu_mensa", "tu_hackathon", "tu_empty"].includes(layout.layout_id) || layout.layout_id.startsWith("bht");
-              if (!confirm(isSample ? `Throw away your changes to "${layout.name ?? layout.layout_id}" and go back to the original plan?`
-                : `Delete saved layout "${layout.layout_id}"? This cannot be undone.`)) return;
-              await api.deleteLayout(layout.layout_id);
-              await refreshLayouts();
-              if (isSample) await openLayout(layout.layout_id);
-              notify(isSample ? "Back to the original plan" : "Deleted");
-            }}>{["tu_mensa", "tu_hackathon", "tu_empty"].includes(layout.layout_id) ? "Reset to original" : "Delete"}</button>
-          )}
+          {dirty && <span className="dirty-dot" title="Unsaved changes" aria-label="Unsaved changes" />}
         </div>
-        <nav>
+        <nav className="tabs" aria-label="Sections">
           {(["design", "live", "results", "compare", "menu", "personas"] as Tab[]).map((t) => (
-            <button key={t} className={tab === t ? "on" : ""} onClick={() => { setTab(t); if (t === "compare") refreshRuns(); }}>
+            <button key={t} className={tab === t ? "on" : ""} aria-current={tab === t ? "page" : undefined}
+              onClick={() => { setTab(t); if (t === "compare") refreshRuns(); }}>
               {TAB_LABEL[t]}
             </button>
           ))}
         </nav>
+        <div className="appbar-right">
+          <button className={dirty ? "btn primary" : "btn"} onClick={() => save(false)}><Icon name="save" /> Save</button>
+          <div className="menu-wrap">
+            <button className="icon-btn" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="More actions" onClick={() => setMenuOpen(!menuOpen)}><Icon name="more" /></button>
+            {menuOpen && (
+              <>
+                <div className="menu-scrim" onClick={() => setMenuOpen(false)} />
+                <div className="menu" role="menu">
+                  {menuItem("Save as…", "copy", () => save(true))}
+                  {menuItem("New empty layout", "file", () => {
+                    if (dirty && !confirm("Discard unsaved changes?")) return;
+                    const t = templates[0];
+                    const l: Layout = { layout_id: `layout_${Date.now().toString(36)}`, name: "New layout", room: clone(t.room), items: [] };
+                    setLayout(l); setSavedJson(""); setHistory([]); setFuture([]); setSelection(null); setTab("design");
+                  })}
+                  <div className="menu-sep" />
+                  {menuItem("Import JSON…", "upload", () => fileRef.current?.click())}
+                  {menuItem("Export JSON", "download", () => download(`${layout.layout_id}.json`, JSON.stringify(layout, null, 2)))}
+                  {isSaved && <div className="menu-sep" />}
+                  {isSaved && menuItem(isSampleId(layout.layout_id) ? "Reset to original" : "Delete layout", "trash", async () => {
+                    const sample = isSampleId(layout.layout_id);
+                    if (!confirm(sample ? `Throw away your changes to "${layout.name ?? layout.layout_id}" and go back to the original plan?`
+                      : `Delete saved layout "${layout.layout_id}"? This cannot be undone.`)) return;
+                    await api.deleteLayout(layout.layout_id);
+                    await refreshLayouts();
+                    if (sample) await openLayout(layout.layout_id);
+                    notify(sample ? "Back to the original plan" : "Deleted");
+                  }, true)}
+                </div>
+              </>
+            )}
+          </div>
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
+        </div>
       </header>
 
       {tab === "design" && (
-        <main className="three">
-          <aside className="left">
-            <Palette presets={presets} customPresets={custom} onPlace={place}
-              onSaveCustom={(p) => { setCustom([...custom, p]); notify(`Added "${p.label}" to palette`); }}
+        <main className="architect">
+          <aside className="pane left">
+            <div className="pane-title">Library</div>
+            <Library entries={library} onPlace={(e) => placeEntry(e)}
+              onSaveCustom={(p) => { setCustom([...custom, p]); notify(`Added "${p.label}" to the library`); }}
               onDeleteCustom={(id) => setCustom(custom.filter((c) => c.preset_id !== id))} />
           </aside>
-          <section className="center">
-            <div className="toolbar">
-              <div className="seg">
-                <button className={designOverlay === "none" ? "on" : ""} onClick={() => setDesignOverlay("none")}>Plan</button>
-                <button className={designOverlay === "egress" ? "on" : ""} onClick={() => setDesignOverlay("egress")}>Egress check</button>
-              </div>
-              <div className="seg">
-                <button className={!wallEdit ? "on" : ""} onClick={() => { setWallEdit(false); if (selection?.kind === "vertex") setSelection(null); }}
-                  title="Move, resize and turn furniture, counters, doors and stairs">Furniture &amp; parts</button>
-                <button className={wallEdit ? "on" : ""} onClick={() => { setWallEdit(true); setSelection(null); }}
-                  title="Drag corners to move walls, drag a small dot on a wall to add a corner, double-click a corner to remove it">Walls</button>
-              </div>
-              <label className="small time-slider">
-                Show modes at <b>{minToClock(minute)}</b>
-                <input type="range" min={0} max={599} step={5} value={minute} onChange={(e) => setMinute(parseInt(e.target.value))} />
-              </label>
-              <button className="small-btn" onClick={undo} disabled={!history.length}>Undo</button>
-              <span className={`badge ${validation?.n_errors ? "err" : validation?.n_warnings ? "warn" : "ok"}`}>
-                {validation ? (validation.n_errors || validation.n_warnings ? `${validation.n_errors} errors · ${validation.n_warnings} warnings` : "Layout valid") : "validating…"}
-              </span>
-            </div>
-            <div className="plan-wrap">
-              <Floorplan layout={layout} selection={selection} onSelect={setSelection} onBeginEdit={beginEdit} onPreview={setLayout}
-                editable wallEdit={wallEdit} overlay={designOverlay} period={period} validation={validation} result={null} minute={minute} />
-            </div>
-            <div className="edit-hint muted small">
-              {wallEdit
-                ? "Walls: drag an orange corner to move it (snaps to 10 cm and lines up with its neighbours; hold Alt for 1 cm). Drag a small dot on a wall to add a corner. Double-click a corner or press Delete to remove it. Arrow keys nudge the selected corner."
-                : "Click anything to select it. Drag to move. Drag the white squares to resize and the blue dot to turn it. Delete removes, R turns by 90°, Ctrl+Z undoes. Add parts from the right panel (click an empty spot first)."}
-            </div>
-            {legend}
-            <div className="validation-list">
-              {(validation?.issues ?? []).slice(0, 40).map((is, i) => (
-                <button key={i} className={`issue ${is.severity}`} onClick={() => {
-                  if (is.item_ids[0]) setSelection({ kind: "item", id: is.item_ids[0] });
-                  else if (is.feature_ids[0]) setSelection({ kind: "feature", id: is.feature_ids[0] });
-                }}>
-                  <b>{is.code}</b> {is.message}
+          <section className="stage">
+            <div className="stage-bar">
+              {["rect", "ellipse", "polygon"].includes(tool) ? (
+                <div className="bar-group">
+                  <span className="bar-label">Draw as</span>
+                  <div className="seg" role="radiogroup" aria-label="Draw as">
+                    {DRAW_AS.map((d) => (
+                      <button key={d.k} role="radio" aria-checked={drawAs === d.k} title={d.title} className={drawAs === d.k ? "on" : ""} onClick={() => setDrawAs(d.k)}>{d.label}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="bar-group">
+                  <label className="time-slider" title="Furniture can change use over the day; this shows the plan at that time">
+                    <Icon name="clock" />
+                    <b>{minToClock(minute)}</b>
+                    <input type="range" min={0} max={599} step={5} value={minute} onChange={(e) => setMinute(parseInt(e.target.value))} aria-label="Time of day shown on the plan" />
+                  </label>
+                </div>
+              )}
+              <div className="bar-group">
+                <button className="icon-btn" onClick={undo} disabled={!history.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Icon name="undo" /></button>
+                <button className="icon-btn" onClick={redo} disabled={!future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Icon name="redo" /></button>
+                <button className={`status ${vBadge}`} onClick={() => setShowIssues(!showIssues)} aria-expanded={showIssues} title="Show the layout check">
+                  <Icon name={vBadge === "ok" ? "check" : vBadge === "pending" ? "clock" : "alert"} size={14} />{vText}
                 </button>
-              ))}
+                <button className="btn primary" onClick={runSim} disabled={running || !layout.items.length}>
+                  <Icon name="play" size={14} />{running ? "Simulating…" : "Simulate"}
+                </button>
+              </div>
             </div>
+            <div className="canvas">
+              <div className="toolrail" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+                {TOOLS.map((x, i) => (
+                  <span key={x.t} className="rail-slot">
+                    {(i === 2 || i === 5) && <span className="rail-sep" />}
+                    <button className={tool === x.t ? "on" : ""} aria-pressed={tool === x.t} aria-label={`${x.label} (${x.key})`} onClick={() => chooseTool(x.t)}>
+                      <Icon name={x.icon} size={18} />
+                      <span className="rail-tip">{x.label}<kbd>{x.key}</kbd></span>
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <Floorplan layout={layout} selection={selection} onSelect={setSelection} onBeginEdit={beginEdit} onPreview={setLayout}
+                editable tool={tool} onDrawShape={drawShape} centerRef={centerRef}
+                onDropEntry={(id, x, y) => { const e = library.find((q) => q.id === id); if (e) placeEntry(e, x, y); }}
+                overlay={("none" as OverlayMode)} period={period} validation={validation} result={null} minute={minute} />
+              <div className="canvas-hint">{TOOL_HINT[tool]}</div>
+            </div>
+            {legend && <div className="stage-legend">{legend}</div>}
+            {showIssues && (
+              <div className="issues">
+                <div className="issues-head">
+                  <b>Layout check</b>
+                  <span className="muted">{(validation?.issues ?? []).length ? "Click an issue to select the element." : "Nothing overlaps and power reaches where it is needed."}</span>
+                  <button className="icon-btn" onClick={() => setShowIssues(false)} aria-label="Close"><Icon name="close" /></button>
+                </div>
+                <div className="validation-list">
+                  {(validation?.issues ?? []).slice(0, 60).map((is, i) => (
+                    <button key={i} className={`issue ${is.severity}`} onClick={() => {
+                      if (is.item_ids[0]) setSelection({ kind: "item", id: is.item_ids[0] });
+                      else if (is.feature_ids[0]) setSelection({ kind: "feature", id: is.feature_ids[0] });
+                      setRightTab("props");
+                    }}>
+                      <Icon name={is.severity === "error" ? "alert" : "info"} size={14} />{is.message}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
-          <aside className="right">
+          <aside className="pane right">
+            <div className="pane-tabs" role="tablist">
+              <button role="tab" aria-selected={rightTab === "props"} className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Properties</button>
+              <button role="tab" aria-selected={rightTab === "sim"} className={rightTab === "sim" ? "on" : ""} onClick={() => setRightTab("sim")}>Simulation</button>
+            </div>
+            {rightTab === "props" ? (
+              <Inspector layout={layout} selection={selection} validation={validation} templates={templates}
+                onChange={update} onSelect={setSelection} onTool={chooseTool} />
+            ) : (
             <div className="sim-panel">
-              <h3>Simulate a day</h3>
-              <p className="muted small">
-                Visitors arrive from 08:00 (croissants & coffee), hot food starts at 11:00. Each visitor takes a tray, queues for food,
-                pays, picks up cutlery & napkins, finds a seat, eats / studies / talks, returns the tray and leaves.
+              <p className="insp-note">
+                Visitors arrive from 08:00 (croissants and coffee); hot food starts at 11:00. Each visitor takes a tray, queues for food,
+                pays, picks up cutlery, finds a seat, eats, studies or talks, returns the tray and leaves.
               </p>
-              <label className="num"><span>How busy? (visitor volume × — this layout: {layout.demand_scale ?? 1})</span>
+              <label className="num"><span>Visitor volume × (this layout: {layout.demand_scale ?? 1})</span>
                 <input type="number" step={0.25} min={0.1} value={params.demand_scale ?? layout.demand_scale ?? 1}
                   onChange={(e) => setParams({ ...params, demand_scale: parseFloat(e.target.value) || null })} />
               </label>
               <div className="grid2">
-                <label className="num"><span>repetitions (days)</span>
+                <label className="num"><span>Repetitions (days)</span>
                   <input type="number" min={1} max={200} value={params.n_seeds} onChange={(e) => setParams({ ...params, n_seeds: Math.max(1, parseInt(e.target.value || "1")) })} />
                 </label>
-                <label className="num"><span>closes at</span>
+                <label className="num"><span>Closes at</span>
                   <select value={params.end_minute} onChange={(e) => setParams({ ...params, end_minute: parseInt(e.target.value) })}>
                     <option value={390}>14:30</option>
                     <option value={600}>18:00 (open for study)</option>
@@ -494,51 +653,50 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
                 </label>
               </div>
               <div className="grid2">
-                <label className="num"><span>food served</span>
+                <label className="num"><span>Food served</span>
                   <select value={menuId ?? ""} onChange={(e) => setMenuId(e.target.value || null)}>
-                    <option value="">fixed offering per counter</option>
+                    <option value="">Fixed offering per counter</option>
                     {menus.map((m) => <option key={m.menu_id} value={m.menu_id}>{m.name}</option>)}
                   </select>
                 </label>
-                <label className="num"><span>day</span>
+                <label className="num"><span>Day</span>
                   <select value={menuDay} disabled={!menu} onChange={(e) => setMenuDay(parseInt(e.target.value))}>
                     {(menu?.days ?? []).map((d, k) => <option key={k} value={k}>{d.weekday} {d.date}</option>)}
                   </select>
                 </label>
               </div>
-              {menu && <button className="link small" onClick={() => setTab("menu")}>See or edit what each counter serves →</button>}
+              {menu && <button className="link" onClick={() => setTab("menu")}>See or edit what each counter serves</button>}
               <label className="check">
                 <input type="checkbox" checked={params.ceiling_baffles ?? layout.room.ceiling_baffles}
                   onChange={(e) => setParams({ ...params, ceiling_baffles: e.target.checked })} /> Sound-absorbing ceiling panels
               </label>
-              <details className="advanced">
+              <details className="insp-more">
                 <summary>Advanced settings</summary>
                 <div className="grid2">
-                  <label className="num"><span>base seed</span>
+                  <label className="num"><span>Base seed</span>
                     <input type="number" value={params.base_seed} onChange={(e) => setParams({ ...params, base_seed: parseInt(e.target.value || "0") })} />
                   </label>
-                  <label className="num"><span>sound absorption γ</span>
+                  <label className="num"><span>Sound absorption γ</span>
                     <input type="number" step={0.1} min={0.5} max={4} value={params.absorption_gamma ?? layout.room.absorption_gamma}
                       onChange={(e) => setParams({ ...params, absorption_gamma: parseFloat(e.target.value) })} />
                   </label>
                 </div>
-                <label className="num"><span>telemetry file</span>
+                <label className="num"><span>Telemetry file</span>
                   <select value={params.telemetry} onChange={(e) => setParams({ ...params, telemetry: e.target.value as SimParams["telemetry"] })}>
-                    <option value="first_seed">first day only</option>
-                    <option value="all">all days (large)</option>
-                    <option value="none">none</option>
+                    <option value="first_seed">First day only</option>
+                    <option value="all">All days (large)</option>
+                    <option value="none">None</option>
                   </select>
                 </label>
                 <label className="check">
                   <input type="checkbox" checked={params.playback ?? true} onChange={(e) => setParams({ ...params, playback: e.target.checked })} /> Record the first day for the live view
                 </label>
               </details>
-              <button className="primary wide big" onClick={runSim} disabled={running || !layout.items.length}>
-                {running ? "Simulating…" : "▶ Run simulation"}
+              <button className="btn primary wide big" onClick={runSim} disabled={running || !layout.items.length}>
+                <Icon name="play" size={14} />{running ? "Simulating…" : "Run simulation"}
               </button>
             </div>
-            <Inspector layout={layout} selection={selection} validation={validation} templates={templates}
-              onChange={update} onSelect={setSelection} />
+            )}
           </aside>
         </main>
       )}
@@ -643,7 +801,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
             </div>
           </main>
         ) : (
-          <div className="empty">No results yet. Go to <b>1 · Design layout</b> and press <b>▶ Run simulation</b>.</div>
+          <div className="empty">No results yet. Open <b>Architect</b> and press <b>Simulate</b>.</div>
         )
       )}
 
@@ -659,7 +817,7 @@ function AdvancedApp({ onSimple, openId }: { onSimple: () => void; openId?: stri
             <LiveView result={result} layout={resultLayout} personas={personas} />
           </main>
         ) : (
-          <div className="empty">Nothing to show yet. Go to <b>1 · Design layout</b> and press <b>▶ Run simulation</b>.</div>
+          <div className="empty">Nothing to show yet. Open <b>Architect</b> and press <b>Simulate</b>.</div>
         )
       )}
 

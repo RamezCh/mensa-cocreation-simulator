@@ -765,201 +765,356 @@
   },
   {
     "template_id": "tu_mensa_real",
-    "label": "TU Mensa Cafeteria, room 070 + terrace (from floor plan)",
+    "label": "TU Mensa hub, room 070 (architect's plan)",
     "room": {
       "shape": "custom_polygon",
+      "outline": {
+        "kind": "polygon",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            10.31,
+            0
+          ],
+          [
+            10.31,
+            3.575
+          ],
+          [
+            12.66,
+            3.575
+          ],
+          [
+            12.66,
+            11.46
+          ],
+          [
+            5.942,
+            11.46
+          ],
+          [
+            5.942,
+            7.942
+          ],
+          [
+            3.25,
+            7.942
+          ],
+          [
+            3.25,
+            8.875
+          ],
+          [
+            4.867,
+            8.875
+          ],
+          [
+            4.867,
+            14.675
+          ],
+          [
+            -1.917,
+            14.675
+          ],
+          [
+            -1.917,
+            8.875
+          ],
+          [
+            2.5,
+            8.875
+          ],
+          [
+            2.5,
+            7.942
+          ],
+          [
+            0,
+            7.942
+          ]
+        ],
+        "radii": [
+          1.1,
+          1.1,
+          0,
+          1.05,
+          1.05,
+          0.97,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1.1
+        ]
+      },
       "vertices_m": [
         [
-          1.96,
-          1.17
+          0.0,
+          1.1
         ],
         [
-          2.05,
-          0.72
+          0.037,
+          0.815
         ],
         [
-          2.3,
-          0.34
+          0.147,
+          0.55
         ],
         [
-          2.68,
-          0.09
+          0.322,
+          0.322
         ],
         [
-          3.13,
+          0.55,
+          0.147
+        ],
+        [
+          0.815,
+          0.037
+        ],
+        [
+          1.1,
           0.0
         ],
         [
-          11.29,
+          9.21,
           0.0
         ],
         [
-          11.74,
-          0.09
+          9.455,
+          0.028
         ],
         [
-          12.12,
-          0.34
+          9.687,
+          0.109
         ],
         [
-          12.37,
-          0.72
+          9.896,
+          0.24
         ],
         [
-          12.46,
-          1.17
+          10.07,
+          0.414
         ],
         [
-          12.46,
-          3.59
+          10.201,
+          0.623
         ],
         [
-          13.5,
-          3.59
+          10.282,
+          0.855
         ],
         [
-          13.75,
-          3.85
+          10.31,
+          1.1
         ],
         [
-          13.75,
-          5.97
+          10.31,
+          3.575
         ],
         [
-          14.85,
-          5.97
+          11.61,
+          3.575
         ],
         [
-          14.85,
-          8.11
+          11.882,
+          3.611
         ],
         [
-          12.0,
-          8.11
+          12.135,
+          3.716
         ],
         [
-          12.0,
-          6.4
+          12.352,
+          3.883
         ],
         [
-          5.4,
-          6.4
+          12.519,
+          4.1
         ],
         [
-          5.4,
-          8.09
+          12.624,
+          4.353
         ],
         [
-          5.36,
-          8.09
+          12.66,
+          4.625
         ],
         [
-          5.36,
-          8.26
+          12.66,
+          10.41
         ],
         [
-          5.5,
-          8.26
+          12.624,
+          10.682
         ],
         [
-          5.5,
-          10.85
+          12.519,
+          10.935
         ],
         [
-          7.86,
-          10.85
+          12.352,
+          11.152
         ],
         [
-          7.99,
-          11.18
+          12.135,
+          11.319
         ],
         [
-          8.21,
+          11.882,
+          11.424
+        ],
+        [
+          11.61,
           11.46
         ],
         [
-          8.48,
-          11.68
+          6.912,
+          11.46
         ],
         [
-          8.81,
-          11.81
+          6.661,
+          11.427
         ],
         [
-          9.16,
-          11.86
+          6.427,
+          11.33
         ],
         [
-          13.68,
-          11.86
+          6.226,
+          11.176
         ],
         [
-          14.06,
-          11.8
+          6.072,
+          10.975
         ],
         [
-          14.41,
-          11.64
+          5.975,
+          10.741
         ],
         [
-          14.7,
-          11.39
+          5.942,
+          10.49
         ],
         [
-          14.7,
-          17.4
+          5.942,
+          7.942
         ],
         [
-          7.19,
-          17.4
+          3.25,
+          7.942
         ],
         [
-          7.19,
-          12.25
+          3.25,
+          8.875
         ],
         [
-          5.5,
-          12.25
+          4.867,
+          8.875
         ],
         [
-          5.5,
-          11.85
+          4.867,
+          14.675
         ],
         [
-          4.1,
-          11.85
+          -1.917,
+          14.675
         ],
         [
-          4.1,
-          8.26
+          -1.917,
+          8.875
         ],
         [
-          4.33,
-          8.26
+          2.5,
+          8.875
         ],
         [
-          4.33,
-          8.09
+          2.5,
+          7.942
         ],
         [
-          3.13,
-          8.09
+          1.1,
+          7.942
         ],
         [
-          2.68,
-          8.0
+          0.855,
+          7.914
         ],
         [
-          2.3,
-          7.75
+          0.623,
+          7.833
         ],
         [
-          2.05,
-          7.37
+          0.414,
+          7.702
         ],
         [
-          1.96,
-          6.92
+          0.24,
+          7.528
+        ],
+        [
+          0.109,
+          7.319
+        ],
+        [
+          0.028,
+          7.087
+        ],
+        [
+          0.0,
+          6.842
+        ]
+      ],
+      "open_edges": [
+        [
+          3.25,
+          7.942,
+          3.25,
+          8.875
+        ],
+        [
+          2.5,
+          8.875,
+          2.5,
+          7.942
+        ],
+        [
+          3.25,
+          8.875,
+          4.867,
+          8.875
+        ],
+        [
+          4.867,
+          8.875,
+          4.867,
+          14.675
+        ],
+        [
+          4.867,
+          14.675,
+          -1.917,
+          14.675
+        ],
+        [
+          -1.917,
+          14.675,
+          -1.917,
+          8.875
+        ],
+        [
+          -1.917,
+          8.875,
+          2.5,
+          8.875
         ]
       ],
       "ceiling_height_m": 3.0,
@@ -970,24 +1125,75 @@
         {
           "id": "D1",
           "type": "entry_door",
-          "label": "Main door (glass vestibule, from the building)",
-          "x": 14.85,
-          "y": 7.04,
-          "width_m": 2.1,
-          "role": "both"
+          "label": "Main entrance (outer vestibule doors, from the building)",
+          "x": 12.66,
+          "y": 6.675,
+          "width_m": 2.07,
+          "role": "both",
+          "rotation_deg": 90,
+          "swing": -1,
+          "hinge": "both"
+        },
+        {
+          "id": "D2",
+          "type": "entry_door",
+          "label": "Door to the spiral stairs",
+          "x": 2.875,
+          "y": 7.942,
+          "width_m": 0.75,
+          "role": "internal",
+          "rotation_deg": 0,
+          "swing": -1,
+          "hinge": "start"
+        },
+        {
+          "id": "D3",
+          "type": "entry_door",
+          "label": "Inner vestibule doors",
+          "x": 11.65,
+          "y": 6.675,
+          "width_m": 2.07,
+          "role": "internal",
+          "rotation_deg": 90,
+          "swing": -1,
+          "hinge": "both"
+        },
+        {
+          "id": "D4",
+          "type": "entry_door",
+          "label": "Store room door (north)",
+          "x": 6.517,
+          "y": 8.742,
+          "width_m": 0.75,
+          "role": "internal",
+          "rotation_deg": 0,
+          "swing": -1,
+          "hinge": "start"
+        },
+        {
+          "id": "D5",
+          "type": "entry_door",
+          "label": "Store room door (east)",
+          "x": 10.5,
+          "y": 9.83,
+          "width_m": 0.88,
+          "role": "internal",
+          "rotation_deg": 90,
+          "swing": 1,
+          "hinge": "start"
         },
         {
           "id": "ST1",
           "type": "stairs",
-          "label": "Spiral stairs (to street)",
-          "x": 4.21,
-          "y": 12.61,
-          "radius_m": 1.43,
-          "width_m": 2.86,
-          "depth_m": 2.86,
+          "label": "Spiral stairs (to the street)",
+          "x": 2.23,
+          "y": 12.32,
+          "radius_m": 1.42,
+          "width_m": 2.84,
+          "depth_m": 2.84,
           "role": "both",
-          "landing_x": 4.8,
-          "landing_y": 11.55,
+          "landing_x": 2.87,
+          "landing_y": 10.45,
           "capacity_ppm": 18.0,
           "rise_m": 3.0
         },
@@ -995,10 +1201,10 @@
           "id": "TR1",
           "type": "tray_station",
           "label": "Trays & plates",
-          "x": 11.74,
-          "y": 6.0,
-          "width_m": 0.5,
-          "depth_m": 0.5
+          "x": 9.06,
+          "y": 5.775,
+          "width_m": 0.45,
+          "depth_m": 0.45
         },
         {
           "id": "L1",
@@ -1006,11 +1212,11 @@
           "label": "Warme Theke (chalkboard dishes)",
           "offering": "main",
           "counter_slot": "Warm",
-          "x": 10.41,
-          "y": 6.0,
+          "x": 7.75,
+          "y": 5.775,
           "rotation_deg": 0,
           "width_m": 2.1,
-          "depth_m": 0.8,
+          "depth_m": 0.58,
           "noise_db": 58.0,
           "service_s_per_person": 26,
           "queue_capacity": 8,
@@ -1027,11 +1233,11 @@
           "label": "Kalte Theke (display: salads & snacks)",
           "offering": "veg",
           "counter_slot": "Kalt",
-          "x": 8.26,
-          "y": 6.0,
+          "x": 5.65,
+          "y": 5.775,
           "rotation_deg": 0,
           "width_m": 2.0,
-          "depth_m": 0.8,
+          "depth_m": 0.58,
           "noise_db": 56.0,
           "service_s_per_person": 20,
           "queue_capacity": 5,
@@ -1047,21 +1253,21 @@
           "type": "station",
           "station_kind": "coffee",
           "label": "Coffee machine (self-service)",
-          "x": 6.91,
-          "y": 6.0,
+          "x": 4.33,
+          "y": 5.775,
           "rotation_deg": 0,
           "width_m": 0.6,
-          "depth_m": 0.6,
+          "depth_m": 0.58,
           "queue_dir_deg": 270
         },
         {
           "id": "K1",
           "type": "cashier_lane",
           "label": "Kasse (plexiglass, end of counter)",
-          "x": 5.98,
-          "y": 6.0,
-          "width_m": 0.8,
-          "length_m": 1.15,
+          "x": 3.5,
+          "y": 5.775,
+          "width_m": 0.58,
+          "length_m": 1.0,
           "rotation_deg": 90,
           "side_station": false,
           "service_s_per_person": 18,
@@ -1075,82 +1281,447 @@
           "type": "station",
           "station_kind": "cutlery",
           "label": "Cutlery & napkins",
-          "x": 5.18,
-          "y": 7.0,
-          "rotation_deg": 90,
-          "width_m": 0.8,
-          "depth_m": 0.4,
-          "queue_dir_deg": 180
+          "x": 2.79,
+          "y": 5.775,
+          "rotation_deg": 0,
+          "width_m": 0.4,
+          "depth_m": 0.58,
+          "queue_dir_deg": 270
         },
         {
           "id": "DR1",
           "type": "dish_return",
           "label": "Tray trolleys",
-          "x": 3.31,
-          "y": 7.75,
+          "x": 9.95,
+          "y": 8.3,
           "rotation_deg": 0,
-          "width_m": 1.6,
+          "width_m": 1.1,
           "depth_m": 0.6,
           "noise_db": 64.0,
           "service_s_per_person": 4,
           "queue_capacity": 4,
-          "queue_dir_deg": 0,
-          "queue_side_deg": 270
+          "queue_dir_deg": 270
         },
         {
           "id": "C1",
           "type": "column",
           "label": "Concrete column",
-          "x": 7.21,
-          "y": 0.44,
-          "radius_m": 0.3
-        },
-        {
-          "id": "C5",
-          "type": "column",
-          "label": "Column",
-          "x": 7.46,
-          "y": 17.1,
-          "radius_m": 0.28
+          "x": 5.17,
+          "y": 0.42,
+          "radius_m": 0.31,
+          "width_m": 0.625
         },
         {
           "id": "W1",
           "type": "window_wall",
           "label": "Glass facade (north)",
-          "x1": 3.13,
+          "x1": 1.1,
           "y1": 0.0,
-          "x2": 11.29,
+          "x2": 9.21,
           "y2": 0.0
         },
         {
           "id": "W2",
           "type": "window_wall",
           "label": "Glass facade (west)",
-          "x1": 1.96,
-          "y1": 1.17,
-          "x2": 1.96,
-          "y2": 6.92
+          "x1": 0.0,
+          "y1": 1.1,
+          "x2": 0.0,
+          "y2": 6.84
         },
         {
           "id": "W3",
           "type": "window_wall",
           "label": "Glass facade (east)",
-          "x1": 12.46,
-          "y1": 1.17,
-          "x2": 12.46,
-          "y2": 3.59
+          "x1": 10.31,
+          "y1": 1.1,
+          "x2": 10.31,
+          "y2": 3.575
+        },
+        {
+          "id": "W4",
+          "type": "window_wall",
+          "label": "Glass facade (east wing)",
+          "x1": 12.66,
+          "y1": 7.92,
+          "x2": 12.66,
+          "y2": 10.41
+        },
+        {
+          "id": "ZO",
+          "type": "zone",
+          "label": "Outside (stairs from the street)",
+          "color": "#ebe8e2",
+          "label_at": [
+            1.45,
+            14.25
+          ],
+          "outline": {
+            "kind": "polygon",
+            "points": [
+              [
+                -1.917,
+                8.875
+              ],
+              [
+                4.867,
+                8.875
+              ],
+              [
+                4.867,
+                14.675
+              ],
+              [
+                -1.917,
+                14.675
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              -1.917,
+              8.875
+            ],
+            [
+              4.867,
+              8.875
+            ],
+            [
+              4.867,
+              14.675
+            ],
+            [
+              -1.917,
+              14.675
+            ]
+          ],
+          "x": 1.475,
+          "y": 11.775,
+          "width_m": 6.784,
+          "depth_m": 5.8
         },
         {
           "id": "P1",
           "type": "power_outlet",
-          "x": 1.96,
+          "x": 0.0,
           "y": 3.0
         },
         {
           "id": "P2",
           "type": "power_outlet",
-          "x": 12.46,
+          "x": 10.31,
           "y": 2.4
+        },
+        {
+          "id": "WL1",
+          "type": "wall",
+          "label": "Partition west of the counter",
+          "width_m": 0.075,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                2.529,
+                5.483
+              ],
+              [
+                2.529,
+                6.958
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              2.529,
+              5.483
+            ],
+            [
+              2.529,
+              6.958
+            ]
+          ]
+        },
+        {
+          "id": "WL2",
+          "type": "wall",
+          "label": "Partition east of the counter",
+          "width_m": 0.07,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                9.34,
+                5.483
+              ],
+              [
+                9.34,
+                7.942
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              9.34,
+              5.483
+            ],
+            [
+              9.34,
+              7.942
+            ]
+          ]
+        },
+        {
+          "id": "WL3",
+          "type": "wall",
+          "label": "Wall",
+          "width_m": 0.16,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                9.296,
+                7.942
+              ],
+              [
+                9.296,
+                8.742
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              9.296,
+              7.942
+            ],
+            [
+              9.296,
+              8.742
+            ]
+          ]
+        },
+        {
+          "id": "WL4",
+          "type": "wall",
+          "label": "Wall",
+          "width_m": 0.135,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                7.175,
+                7.942
+              ],
+              [
+                7.175,
+                8.742
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              7.175,
+              7.942
+            ],
+            [
+              7.175,
+              8.742
+            ]
+          ]
+        },
+        {
+          "id": "WL5",
+          "type": "wall",
+          "label": "Store room wall (north)",
+          "width_m": 0.15,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                5.942,
+                8.742
+              ],
+              [
+                6.142,
+                8.742
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              5.942,
+              8.742
+            ],
+            [
+              6.142,
+              8.742
+            ]
+          ]
+        },
+        {
+          "id": "WL6",
+          "type": "wall",
+          "label": "Store room wall (north)",
+          "width_m": 0.15,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                6.892,
+                8.742
+              ],
+              [
+                10.575,
+                8.742
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              6.892,
+              8.742
+            ],
+            [
+              10.575,
+              8.742
+            ]
+          ]
+        },
+        {
+          "id": "WL7",
+          "type": "wall",
+          "label": "Store room wall (east)",
+          "width_m": 0.15,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                10.5,
+                8.742
+              ],
+              [
+                10.5,
+                9.39
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              10.5,
+              8.742
+            ],
+            [
+              10.5,
+              9.39
+            ]
+          ]
+        },
+        {
+          "id": "WL8",
+          "type": "wall",
+          "label": "Store room wall (east)",
+          "width_m": 0.15,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                10.5,
+                10.27
+              ],
+              [
+                10.5,
+                11.46
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              10.5,
+              10.27
+            ],
+            [
+              10.5,
+              11.46
+            ]
+          ]
+        },
+        {
+          "id": "WL9",
+          "type": "wall",
+          "label": "Vestibule wall (north)",
+          "width_m": 0.19,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                11.58,
+                5.54
+              ],
+              [
+                12.66,
+                5.54
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              11.58,
+              5.54
+            ],
+            [
+              12.66,
+              5.54
+            ]
+          ]
+        },
+        {
+          "id": "WL10",
+          "type": "wall",
+          "label": "Vestibule wall (south)",
+          "width_m": 0.2,
+          "outline": {
+            "kind": "polygon",
+            "open": true,
+            "points": [
+              [
+                11.58,
+                7.81
+              ],
+              [
+                12.66,
+                7.81
+              ]
+            ],
+            "radii": []
+          },
+          "vertices_m": [
+            [
+              11.58,
+              7.81
+            ],
+            [
+              12.66,
+              7.81
+            ]
+          ]
         }
       ]
     }

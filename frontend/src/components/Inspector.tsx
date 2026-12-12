@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
-import type { Feature, Item, Layout, Room, RoomTemplate, Selection, Validation } from "../types";
-import { clockToMin, clone, dirLabel, minToClock, nextFeatureId, QUEUE_FEATURES, seatingStyle, STATION_KINDS, STATION_LABEL } from "../util";
+import type { Feature, Item, Layout, Room, RoomTemplate, Selection, Validation, Vec } from "../types";
+import { clockToMin, clone, dirLabel, minToClock, QUEUE_FEATURES, seatingStyle, STATION_KINDS, STATION_LABEL } from "../util";
+import { featureOutline, smoothPoints, isOpen, polyLength, getOutline, maxCornerRadius, outlinePolygon, polyArea, polyPerimeter, roomOutline, setOutline,
+  setUniformRadius, withFeatureOutline, withRoomOutline, type Outline } from "../shapes";
+import { AREA_TONES, FINISHES } from "../library";
+import { Icon } from "../icons";
+import type { Tool } from "./Floorplan";
 import ModesEditor from "./ModesEditor";
 
 interface Props {
@@ -11,7 +16,41 @@ interface Props {
   onChange: (l: Layout) => void;
   onSelect: (s: Selection) => void;
   itemMetrics?: Record<string, number | null>;
+  onTool?: (t: Tool) => void;
 }
+
+function Head({ title, sub, onDelete, deleteLabel = "Delete" }: { title: string; sub?: string; onDelete?: () => void; deleteLabel?: string }) {
+  return (
+    <div className="insp-head">
+      <div>
+        <div className="insp-title">{title}</div>
+        {sub && <div className="insp-sub">{sub}</div>}
+      </div>
+      {onDelete && <button className="icon-btn danger" onClick={onDelete} title={deleteLabel} aria-label={deleteLabel}><Icon name="trash" /></button>}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="insp-section"><div className="insp-section-title">{title}</div>{children}</section>;
+}
+
+/** Corner rounding with a slider and an exact number. */
+function Radius({ value, max, onChange, label = "Corner radius (m)" }: { value: number; max: number; onChange: (v: number) => void; label?: string }) {
+  const top = Math.max(0.05, Math.floor(max * 100) / 100);
+  return (
+    <label className="num">
+      <span>{label}</span>
+      <div className="slider-row">
+        <input type="range" min={0} max={top} step={0.05} value={Math.min(value, top)} onChange={(e) => onChange(Math.min(top, parseFloat(e.target.value)))} />
+        <input type="number" min={0} max={top} step={0.05} value={Math.round(Math.min(value, top) * 100) / 100}
+          onChange={(e) => onChange(Math.min(top, Math.max(0, parseFloat(e.target.value) || 0)))} />
+      </div>
+    </label>
+  );
+}
+
+const fmt = (v: number, d = 1) => v.toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d });
 
 function Num({ label, value, step = 0.1, min, max, onChange, disabled }: {
   label: string; value: number; step?: number; min?: number; max?: number; onChange: (v: number) => void; disabled?: boolean;
@@ -38,10 +77,7 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
   const setP = (k: keyof Item["properties"], v: any) => update({ ...item, properties: { ...pr, [k]: v } });
   return (
     <div className="inspector">
-      <div className="row between">
-        <h3>{item.id}</h3>
-        <button className="danger small-btn" onClick={remove}>Delete</button>
-      </div>
+      <Head title={item.label || item.id} sub={`Furniture · ${item.id}`} onDelete={remove} />
       {issues.map((m, i) => <div key={i} className="issue error small">{m}</div>)}
       <label>Label<input value={item.label} onChange={(e) => update({ ...item, label: e.target.value })} /></label>
       <label>Seating
@@ -91,8 +127,9 @@ function ItemInspector({ item, update, remove, metrics, issues }: {
           </label>
         ))}
       </div>
-      <h4>Time-based modes</h4>
-      <ModesEditor modes={item.modes} onChange={(m) => update({ ...item, modes: m })} />
+      <Section title="Use over the day">
+        <ModesEditor modes={item.modes} onChange={(m) => update({ ...item, modes: m })} />
+      </Section>
       {metrics && (
         <>
           <h4>Last simulation (mean of seeds)</h4>
@@ -130,17 +167,20 @@ function DirPad({ value, label, autoTitle, onSet }: {
   );
 }
 
+const FEATURE_NAME: Record<string, string> = {
+  window_wall: "Window wall", entry_door: "Door", food_counter: "Food counter", power_outlet: "Power outlet", column: "Column",
+  food_line: "Food line", cashier_lane: "Cashier lane", tray_station: "Tray cart", dish_return: "Dish return", stairs: "Stairs",
+  zone: "Area", station: "Self-service station", elevator: "Elevator", curtain: "Curtain", wall: "Wall",
+};
+
 function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Feature) => void; remove: () => void }) {
   const n = (k: keyof Feature, label: string, step = 0.5) => (
     <Num key={k} label={label} value={(f[k] as number) ?? 0} step={step} onChange={(v) => update({ ...f, [k]: v })} />
   );
   return (
     <div className="inspector">
-      <div className="row between">
-        <h3>{f.id} · {f.type.replace("_", " ")}</h3>
-        <button className="danger small-btn" onClick={remove}>Delete</button>
-      </div>
-      {["food_line", "cashier_lane", "dish_return", "stairs", "tray_station", "zone", "station", "elevator"].includes(f.type) && (
+      <Head title={f.label || FEATURE_NAME[f.type] || f.type} sub={`${FEATURE_NAME[f.type] ?? f.type} · ${f.id}`} onDelete={remove} />
+      {["food_line", "cashier_lane", "dish_return", "stairs", "tray_station", "station", "elevator", "entry_door"].includes(f.type) && (
         <label>Label<input value={f.label ?? ""} onChange={(e) => update({ ...f, label: e.target.value })} /></label>
       )}
       <div className="grid2">
@@ -148,6 +188,14 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
           ? [n("x1", "x1"), n("y1", "y1"), n("x2", "x2"), n("y2", "y2")]
           : [n("x", "x (m)"), n("y", "y (m)")]}
         {f.type === "entry_door" && n("width_m", "width (m)", 0.1)}
+        {f.type === "entry_door" && (
+          <label className="num"><span>Used for</span>
+            <select value={f.role ?? ""} onChange={(e) => update({ ...f, role: (e.target.value || undefined) as Feature["role"] })}>
+              <option value="">coming in and leaving</option><option value="entrance">coming in only</option><option value="exit">leaving only</option>
+              <option value="internal">a door inside (nobody arrives here)</option>
+            </select>
+          </label>
+        )}
         {f.type === "column" && n("radius_m", "radius (m)", 0.05)}
         {f.type === "food_counter" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.1), n("noise_db", "noise dB", 1)]}
         {f.type === "food_line" && [n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.1), n("service_s_per_person", "service s/person", 1),
@@ -163,7 +211,6 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         {f.type === "station" && [n("width_m", "width (m)", 0.2), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation ° (blank = wall)", 90),
           n("service_s_per_person", "s/person", 1), n("queue_capacity", "queue area (people)", 1)]}
         {f.type === "elevator" && [n("width_m", "width (m)", 0.1), n("depth_m", "depth (m)", 0.1), n("rotation_deg", "rotation °", 90)]}
-        {f.type === "zone" && [n("radius_m", "radius (m, 0 = rect)", 0.5), n("width_m", "width (m)", 0.5), n("depth_m", "depth (m)", 0.5)]}
         {f.type === "tray_station" && n("width_m", "size (m)", 0.1)}
       </div>
       {QUEUE_FEATURES.includes(f.type) && (
@@ -240,15 +287,6 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
         <label className="check"><input type="checkbox" checked={f.side_station ?? true} onChange={(e) => update({ ...f, side_station: e.target.checked })} />
           Side station in lane (salad / pasta / fruit / yoghurt / cake)</label>
       )}
-      {f.type === "zone" && (
-        <label>What happens here
-          <select value={f.zone_kind ?? ""} onChange={(e) => update({ ...f, zone_kind: (e.target.value || undefined) as Feature["zone_kind"] })}>
-            <option value="">floor finish only (no effect)</option>
-            <option value="calm">calm area: quiet study, no calls, softer talking</option>
-            <option value="loud">loud area: group work, calls and talking</option>
-          </select>
-        </label>
-      )}
       {f.type === "stairs" && (
         <label>Role
           <select value={f.role ?? "both"} onChange={(e) => update({ ...f, role: e.target.value as Feature["role"] })}>
@@ -265,13 +303,127 @@ function FeatureInspector({ f, update, remove }: { f: Feature; update: (f: Featu
             onChange={(e) => update({ ...f, active_min: [f.active_min?.[0] ?? 180, clockToMin(e.target.value)] })} />
         </div>
       )}
-      <p className="muted small">Drag it on the plan to move it; drag the white squares to resize and the blue dot to turn it. Doors and counters without a set rotation line up with the nearest wall.</p>
+      <p className="insp-note">Drag it on the plan to move it; drag the white squares to resize and the blue dot to turn it. Doors and counters without a set rotation line up with the nearest wall.</p>
     </div>
   );
 }
 
-function RoomInspector({ layout, templates, onChange, validation }: {
-  layout: Layout; templates: RoomTemplate[]; onChange: (l: Layout) => void; validation: Validation | null;
+function AreaInspector({ layout, f, onChange, onSelect, onTool }: {
+  layout: Layout; f: Feature; onChange: (l: Layout) => void; onSelect: (s: Selection) => void; onTool?: (t: Tool) => void;
+}) {
+  const o = featureOutline(f);
+  const put = (nf: Feature) => onChange({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? nf : x)) } });
+  const setO = (no: Outline) => put(withFeatureOutline(f, no));
+  const kind = f.solid ? "solid" : f.zone_kind ?? "floor";
+  const setKind = (k: string) => {
+    const base: Feature = { ...f, solid: k === "solid" || undefined, zone_kind: k === "calm" || k === "loud" ? k : undefined };
+    const defaults: Record<string, string> = { calm: "Calm area", loud: "Loud area", floor: "Floor area", solid: "Solid area" };
+    const named = !f.label || Object.values(defaults).includes(f.label);
+    put({ ...base, ...(named ? { label: defaults[k] } : {}),
+      ...(k === "floor" && !f.color ? { color: FINISHES[0].color } : {}), ...(k === "solid" && !f.color ? { color: FINISHES[5].color } : {}) });
+  };
+  const flat = f.vertices_m ?? (o ? outlinePolygon(o) : []);
+  const maxR = o?.kind === "polygon" ? Math.max(0, ...o.points.map((_, i) => maxCornerRadius(o.points, i))) : 0;
+  const uni = o?.kind === "polygon" ? Math.max(0, ...(o.radii ?? [0])) : 0;
+  const remove = () => { onChange({ ...layout, room: { ...layout.room, features: layout.room.features.filter((x) => x.id !== f.id) } }); onSelect(null); };
+  return (
+    <div className="inspector">
+      <Head title={f.label || "Area"} sub={`Drawn area · ${f.id}`} onDelete={remove} />
+      <label>Name<input value={f.label ?? ""} onChange={(e) => put({ ...f, label: e.target.value })} /></label>
+      <Section title="What it is">
+        <div className="seg seg-wide" role="radiogroup" aria-label="Area type">
+          {(["calm", "loud", "floor", "solid"] as const).map((k) => (
+            <button key={k} role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>
+              <i className="tone-dot" style={{ background: AREA_TONES[k].stroke }} />{AREA_TONES[k].label}
+            </button>
+          ))}
+        </div>
+        <p className="insp-note">
+          {kind === "calm" && "Quiet study, no phone calls, people talk more softly at these tables."}
+          {kind === "loud" && "Group work, calls and talking are fine here; quiet studiers avoid it."}
+          {kind === "floor" && "A finish on the floor (rug, terrace, planting edge). People walk over it; it does not change behaviour."}
+          {kind === "solid" && "A built-in object such as a planter or island. People walk around it and furniture cannot overlap it."}
+        </p>
+        {(kind === "floor" || kind === "solid") && (
+          <div className="swatches" role="radiogroup" aria-label="Finish">
+            {FINISHES.map((x) => (
+              <button key={x.id} role="radio" aria-checked={f.color === x.color} className={`swatch ${f.color === x.color ? "on" : ""}`}
+                style={{ background: x.color }} title={x.label} aria-label={x.label} onClick={() => put({ ...f, color: x.color })} />
+            ))}
+          </div>
+        )}
+      </Section>
+      <Section title="Shape">
+        <div className="stat-row">
+          <span><b>{fmt(polyArea(flat))}</b> m²</span>
+          <span><b>{fmt(polyPerimeter(flat))}</b> m edge</span>
+          <span><b>{o?.kind === "polygon" ? o.points.length : "—"}</b> {o?.kind === "polygon" ? "points" : "ellipse"}</span>
+        </div>
+        {o?.kind === "polygon" && (
+          <Radius label="Round all corners (m)" value={uni} max={maxR} onChange={(r) => setO(setUniformRadius(o, r))} />
+        )}
+        {o?.kind === "ellipse" && (
+          <div className="grid2">
+            <Num label="width (m)" value={Math.round(o.rx * 200) / 100} step={0.1} min={0.1} onChange={(v) => v > 0 && setO({ ...o, rx: v / 2 })} />
+            <Num label="depth (m)" value={Math.round(o.ry * 200) / 100} step={0.1} min={0.1} onChange={(v) => v > 0 && setO({ ...o, ry: v / 2 })} />
+          </div>
+        )}
+        <div className="btn-row">
+          {o?.kind === "ellipse" && (
+            <button className="btn" onClick={() => setO(smoothPoints(o, 8))}>
+              Convert to points
+            </button>
+          )}
+          {o && (
+            <button className="btn" title="Replace the walls of the room with this shape"
+              onClick={() => {
+                const ro: Outline = smoothPoints(o, 12);
+                onChange({ ...layout, room: { ...withRoomOutline(layout.room, ro), features: layout.room.features.filter((x) => x.id !== f.id) } });
+                onSelect(null);
+              }}>Use as room outline</button>
+          )}
+        </div>
+        {o?.kind === "polygon" && <p className="insp-note">Drag a point to reshape. Drag a small dot on an edge to add a point; double-click a point to remove it. Select a point to round just that corner.</p>}
+      </Section>
+      {onTool && <p className="insp-note">Draw more areas with the rectangle, ellipse and polygon tools (M, O, P).</p>}
+    </div>
+  );
+}
+
+function CurtainInspector({ layout, f, onChange, onSelect }: {
+  layout: Layout; f: Feature; onChange: (l: Layout) => void; onSelect: (s: Selection) => void;
+}) {
+  const o = featureOutline(f);
+  const put = (nf: Feature) => onChange({ ...layout, room: { ...layout.room, features: layout.room.features.map((x) => (x.id === f.id ? nf : x)) } });
+  const flat = f.vertices_m ?? (o ? outlinePolygon(o) : []);
+  const open = isOpen(o);
+  const wall = f.type === "wall";
+  const remove = () => { onChange({ ...layout, room: { ...layout.room, features: layout.room.features.filter((x) => x.id !== f.id) } }); onSelect(null); };
+  return (
+    <div className="inspector">
+      <Head title={f.label || (wall ? "Wall" : "Curtain")} sub={`${wall ? "Wall" : "Curtain"} · ${f.id}`} onDelete={remove} />
+      <label>Name<input value={f.label ?? ""} onChange={(e) => put({ ...f, label: e.target.value })} /></label>
+      <div className="stat-row">
+        <span><b>{fmt(polyLength(flat, !open))}</b> m long</span>
+        <span><b>{o?.kind === "polygon" ? o.points.length : "—"}</b> points</span>
+        <span>{open ? "open line" : "closed ring"}</span>
+      </div>
+      {wall && <Num label="Thickness (m)" value={f.width_m ?? 0.15} step={0.01} min={0.03} onChange={(v) => v > 0 && put({ ...f, width_m: v })} />}
+      <Num label={`Sound reduction through the ${wall ? "wall" : "curtain"} (dB)`} value={f.acoustic_loss_db ?? (wall ? 10 : 6)} step={1} min={0}
+        onChange={(v) => put({ ...f, acoustic_loss_db: Math.max(0, v) })} />
+      {o?.kind === "polygon" && (
+        <div className="btn-row">
+          <button className="btn" onClick={() => put(withFeatureOutline(f, { ...o, open: !open }))}>{open ? "Close into a ring" : "Open the ring"}</button>
+        </div>
+      )}
+      <p className="insp-note">{wall ? "Nobody walks through a wall; leave a gap for a door." : "People can push through a curtain but prefer to walk around it."} Sound crossing it is reduced by the value above.
+        Drag a point to reshape, drag a small dot to add a point, double-click a point to remove it.</p>
+    </div>
+  );
+}
+
+function RoomInspector({ layout, templates, onChange, validation, onTool }: {
+  layout: Layout; templates: RoomTemplate[]; onChange: (l: Layout) => void; validation: Validation | null; onTool?: (t: Tool) => void;
 }) {
   const room = layout.room;
   const setRoom = (r: Partial<Room>) => onChange({ ...layout, room: { ...room, ...r } });
@@ -280,151 +432,113 @@ function RoomInspector({ layout, templates, onChange, validation }: {
   const [w, setW] = useState(30);
   const [d, setD] = useState(10);
   useEffect(() => setVtext(JSON.stringify(room.vertices_m)), [room.vertices_m]);
-
-  const addFeature = (type: Feature["type"], kind?: string) => {
-    const letter = { window_wall: "W", entry_door: "D", food_counter: "F", power_outlet: "P", column: "C",
-      food_line: "L", cashier_lane: "K", tray_station: "TR", dish_return: "DR", stairs: "ST", zone: "Z",
-      station: "S", elevator: "EL", light: "LI" }[type];
-    const id = nextFeatureId(layout, letter);
-    const xs = room.vertices_m.map((v) => v[0]);
-    const ys = room.vertices_m.map((v) => v[1]);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const y0 = Math.min(...ys);
-    const f: Feature =
-      type === "window_wall" ? { id, type, x1: Math.min(...xs), y1: y0, x2: Math.max(...xs), y2: y0 }
-      : type === "entry_door" ? { id, type, x: cx, y: Math.max(...ys), width_m: 2.0 }
-      : type === "food_counter" ? { id, type, x: Math.max(...xs) - 1, y: (y0 + Math.max(...ys)) / 2, width_m: 4, depth_m: 1, noise_db: 70, active_min: [180, 390] }
-      : type === "power_outlet" ? { id, type, x: cx, y: y0 }
-      : type === "food_line" ? { id, type, label: `Line ${id.slice(1)}`, offering: "main", x: cx, y: y0 + 0.6, width_m: 4, depth_m: 1, service_s_per_person: 21, queue_capacity: 6, noise_db: 60, active_min: [180, 390] }
-      : type === "cashier_lane" ? { id, type, label: `Cashier ${id.slice(1)}`, x: cx, y: (y0 + Math.max(...ys)) / 2, width_m: 1.2, length_m: 8, rotation_deg: 0, side_station: true, service_s_per_person: 20, queue_capacity: 8 }
-      : type === "tray_station" ? { id, type, label: "Tray cart", x: cx, y: (y0 + Math.max(...ys)) / 2 }
-      : type === "dish_return" ? { id, type, label: "Dish return", x: Math.max(...xs) - 0.4, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 0.8, service_s_per_person: 6, noise_db: 66 }
-      : type === "station" ? { id, type, station_kind: kind ?? "dessert", label: STATION_LABEL[kind ?? "dessert"], x: cx, y: y0 + 0.4, service_s_per_person: kind === "water" ? 15 : 12, queue_capacity: 4 }
-      : type === "elevator" ? { id, type, label: "Elevator", x: Math.min(...xs) + 2, y: y0 + 2, width_m: 2, depth_m: 2.2 }
-      : type === "zone" ? (kind === "loud" || kind === "calm"
-        ? { id, type, zone_kind: kind, label: kind === "calm" ? "Calm area" : "Loud area", x: cx, y: (y0 + Math.max(...ys)) / 2, width_m: 4, depth_m: 3 }
-        : { id, type, label: "Floor zone", x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 5 })
-      : type === "stairs" && kind === "spiral" ? { id, type, label: "Spiral stairs", role: "both", x: Math.min(...xs) + 1.5, y: (y0 + Math.max(...ys)) / 2,
-          radius_m: 1.4, width_m: 2.8, depth_m: 2.8, capacity_ppm: 18, rise_m: 3, landing_x: Math.min(...xs) + 1.5, landing_y: (y0 + Math.max(...ys)) / 2 - 1.7 }
-      : type === "stairs" ? { id, type, label: "Stairs", role: "entrance", x: Math.min(...xs) + 2, y: (y0 + Math.max(...ys)) / 2, width_m: 3, depth_m: 4, rotation_deg: 0 }
-      : { id, type, x: cx, y: (y0 + Math.max(...ys)) / 2, radius_m: 0.4 };
-    setRoom({ features: [...room.features, f] });
-  };
+  const o = roomOutline(room);
+  const maxR = o.kind === "polygon" ? Math.max(0, ...o.points.map((_, i) => maxCornerRadius(o.points, i))) : 0;
+  const uni = o.kind === "polygon" ? Math.max(0, ...(o.radii ?? [0])) : 0;
 
   return (
     <div className="inspector">
-      <h3>Layout & room</h3>
-      <label>Layout name<input value={layout.name ?? ""} onChange={(e) => onChange({ ...layout, name: e.target.value })} /></label>
-      <label>Layout id (file name)
-        <input value={layout.layout_id} onChange={(e) => onChange({ ...layout, layout_id: e.target.value.replace(/[^A-Za-z0-9_-]/g, "_") })} />
-      </label>
-      <Num label="demand × (scales all personas' daily groups)" value={layout.demand_scale ?? 1} step={0.25} min={0.1}
-        onChange={(v) => v > 0 && onChange({ ...layout, demand_scale: v })} />
-      <h4>Room template</h4>
-      <div className="col">
-        {templates.map((t) => (
-          <button key={t.template_id} className="small-btn" onClick={() => {
-            if (layout.items.length && !confirm("Replace room geometry and fixed features? Furniture is kept.")) return;
-            onChange({ ...layout, room: clone(t.room) });
-          }}>{t.label}</button>
-        ))}
-      </div>
-      <div className="row">
-        <Num label="W (m)" value={w} step={0.5} min={3} onChange={setW} />
-        <Num label="D (m)" value={d} step={0.5} min={3} onChange={setD} />
-        <button className="small-btn" onClick={() => setRoom({ shape: "rectangle", vertices_m: [[0, 0], [w, 0], [w, d], [0, d]] })}>Set rectangle</button>
-      </div>
-      <label>Vertices (m) — custom polygon
-        <textarea rows={2} value={vtext} onChange={(e) => setVtext(e.target.value)} onBlur={() => {
-          try {
-            const v = JSON.parse(vtext);
-            if (!Array.isArray(v) || v.length < 3 || !v.every((p) => Array.isArray(p) && p.length === 2)) throw new Error("need ≥3 [x,y] pairs");
-            setVerr("");
-            setRoom({ vertices_m: v, shape: v.length === 4 ? room.shape : "custom_polygon" });
-          } catch (err: any) {
-            setVerr(err.message);
-          }
-        }} />
-      </label>
-      {verr && <div className="issue error small">{verr}</div>}
-      <h4>Acoustics</h4>
+      <Head title={layout.name || layout.layout_id} sub="Layout · nothing selected" />
+      <label>Name<input value={layout.name ?? ""} onChange={(e) => onChange({ ...layout, name: e.target.value })} /></label>
       <div className="grid2">
-        <Num label="ambient dB" value={room.ambient_db} step={1} onChange={(v) => setRoom({ ambient_db: v })} />
-        <Num label="absorption γ" value={room.absorption_gamma} step={0.1} min={0.5} onChange={(v) => setRoom({ absorption_gamma: v })} />
-        <Num label="ceiling height" value={room.ceiling_height_m} step={0.1} onChange={(v) => setRoom({ ceiling_height_m: v })} />
-        <label className="check">
-          <input type="checkbox" checked={room.ceiling_baffles} onChange={(e) => setRoom({ ceiling_baffles: e.target.checked })} /> Ceiling baffles (γ +0.5)
+        <label>File name
+          <input value={layout.layout_id} onChange={(e) => onChange({ ...layout, layout_id: e.target.value.replace(/[^A-Za-z0-9_-]/g, "_") })} />
         </label>
+        <Num label="Visitors ×" value={layout.demand_scale ?? 1} step={0.25} min={0.1} onChange={(v) => v > 0 && onChange({ ...layout, demand_scale: v })} />
       </div>
-      <h4>Fixed features</h4>
-      <div className="chips">
-        <button className="small-btn" onClick={() => addFeature("entry_door")}>+ Door</button>
-        <button className="small-btn" onClick={() => addFeature("window_wall")}>+ Window wall</button>
-        <button className="small-btn" onClick={() => addFeature("power_outlet")}>+ Outlet</button>
-        <button className="small-btn" onClick={() => addFeature("column")}>+ Column</button>
-        <button className="small-btn" onClick={() => addFeature("food_counter")}>+ Food counter</button>
-      </div>
-      <h4>Service flow (queues)</h4>
-      <div className="chips">
-        <button className="small-btn" onClick={() => addFeature("food_line")}>+ Food line</button>
-        <button className="small-btn" onClick={() => addFeature("cashier_lane")}>+ Cashier lane</button>
-        <button className="small-btn" onClick={() => addFeature("tray_station")}>+ Tray station</button>
-        <button className="small-btn" onClick={() => addFeature("dish_return")}>+ Dish return</button>
-        <button className="small-btn" onClick={() => addFeature("stairs")}>+ Stairs</button>
-        <button className="small-btn" onClick={() => addFeature("stairs", "spiral")}>+ Spiral stairs</button>
-        <button className="small-btn" onClick={() => addFeature("zone")}>+ Floor zone</button>
-        <button className="small-btn" onClick={() => addFeature("zone", "loud")}>+ Loud area</button>
-        <button className="small-btn" onClick={() => addFeature("zone", "calm")}>+ Calm area</button>
-        <button className="small-btn" onClick={() => addFeature("elevator")}>+ Elevator</button>
-      </div>
-      <h4>Self-service stations</h4>
-      <div className="chips">
-        {STATION_KINDS.map((k) => <button key={k} className="small-btn" onClick={() => addFeature("station", k)}>+ {STATION_LABEL[k]}</button>)}
-      </div>
-      <div className="chips">
-        <button className="small-btn" onClick={() => addFeature("window_wall")}>+ Window wall</button>
-      </div>
-      <p className="muted small">With at least one cashier lane, visitors follow the full journey: tray cart → food line → cashier → cutlery & napkins →
-        seat → eat / study / talk → dish return → exit. Before 11:00 the croissant counter replaces the food lines.</p>
-      {validation?.egress && (
-        <p className="muted small">Egress: {validation.egress.egress_coverage_pct}% of free floor lies on the ≥ {validation.egress.width_m} m aisle network.</p>
-      )}
-      <p className="muted small">Select an item or feature on the plan to edit it.</p>
+      <Section title="Room">
+        <div className="stat-row">
+          <span><b>{fmt(polyArea(room.vertices_m))}</b> m²</span>
+          <span><b>{o.kind === "polygon" ? o.points.length : "—"}</b> corners</span>
+          <span><b>{layout.items.length}</b> items</span>
+        </div>
+        {onTool && <button className="btn wide" onClick={() => onTool("walls")}><Icon name="walls" /> Edit walls</button>}
+        {o.kind === "polygon" && <Radius label="Round all corners (m)" value={uni} max={maxR} onChange={(r) => setRoom(withRoomOutline(room, setUniformRadius(o, r)))} />}
+        <div className="row-end">
+          <Num label="Width (m)" value={w} step={0.5} min={3} onChange={setW} />
+          <Num label="Depth (m)" value={d} step={0.5} min={3} onChange={setD} />
+          <button className="btn" onClick={() => {
+            if (!confirm("Replace the walls with a plain rectangle?")) return;
+            setRoom(withRoomOutline(room, { kind: "polygon", points: [[0, 0], [w, 0], [w, d], [0, d]], radii: [] }));
+          }}>Set</button>
+        </div>
+        <p className="insp-note">Tip: draw any shape with the rectangle, ellipse or polygon tool, then choose <b>Use as room outline</b>.</p>
+      </Section>
+      <Section title="Acoustics">
+        <div className="grid2">
+          <Num label="Background level (dB)" value={room.ambient_db} step={1} onChange={(v) => setRoom({ ambient_db: v })} />
+          <Num label="Absorption γ" value={room.absorption_gamma} step={0.1} min={0.5} onChange={(v) => setRoom({ absorption_gamma: v })} />
+          <Num label="Ceiling height (m)" value={room.ceiling_height_m} step={0.1} onChange={(v) => setRoom({ ceiling_height_m: v })} />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={room.ceiling_baffles} onChange={(e) => setRoom({ ceiling_baffles: e.target.checked })} /> Sound-absorbing ceiling panels (γ +0.5)
+        </label>
+      </Section>
+      <details className="insp-more">
+        <summary>Room templates and exact corners</summary>
+        <div className="col">
+          {templates.map((t) => (
+            <button key={t.template_id} className="btn" onClick={() => {
+              if (layout.items.length && !confirm("Replace room geometry and fixed features? Furniture is kept.")) return;
+              onChange({ ...layout, room: clone(t.room) });
+            }}>{t.label}</button>
+          ))}
+        </div>
+        <label>Corners (m), as [[x, y], …]
+          <textarea rows={3} className="code" value={vtext} onChange={(e) => setVtext(e.target.value)} onBlur={() => {
+            try {
+              const v = JSON.parse(vtext);
+              if (!Array.isArray(v) || v.length < 3 || !v.every((q) => Array.isArray(q) && q.length === 2)) throw new Error("need ≥3 [x,y] pairs");
+              setVerr("");
+              if (JSON.stringify(v) !== JSON.stringify(room.vertices_m)) setRoom({ vertices_m: v, outline: undefined, shape: "custom_polygon" });
+            } catch (err: any) {
+              setVerr(err.message);
+            }
+          }} />
+        </label>
+        {verr && <div className="issue error small">{verr}</div>}
+      </details>
     </div>
   );
 }
 
-function VertexInspector({ layout, index, onChange, onSelect }: { layout: Layout; index: number; onChange: (l: Layout) => void; onSelect: (s: Selection) => void }) {
-  const v = layout.room.vertices_m;
+function VertexInspector({ layout, index, owner, onChange, onSelect }: {
+  layout: Layout; index: number; owner?: string; onChange: (l: Layout) => void; onSelect: (s: Selection) => void;
+}) {
+  const o = getOutline(layout, owner);
+  if (!o || o.kind !== "polygon" || !o.points[index]) return null;
+  const v = o.points;
   const q = v[index];
-  if (!q) return null;
-  const setV = (nv: number[][]) => onChange({ ...layout, room: { ...layout.room, shape: "custom_polygon", vertices_m: nv as [number, number][] } });
+  const radii = v.map((_, k) => o.radii?.[k] ?? 0);
+  const put = (pts: Vec[], rr: number[] = radii) => onChange(setOutline(layout, owner, { ...o, points: pts, radii: rr }));
   const len = (a: number[], b: number[]) => Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(2);
   const prev = v[(index + v.length - 1) % v.length], next = v[(index + 1) % v.length];
+  const word = owner ? "Point" : "Corner";
+  const ownerName = owner ? layout.room.features.find((x) => x.id === owner)?.label ?? owner : "Room walls";
   return (
     <div className="inspector">
-      <div className="row between">
-        <h3>Wall corner {index + 1} of {v.length}</h3>
-        <button className="danger small-btn" disabled={v.length <= 3}
-          onClick={() => { setV(v.filter((_, k) => k !== index)); onSelect(null); }}>Remove corner</button>
-      </div>
+      <Head title={`${word} ${index + 1} of ${v.length}`} sub={ownerName}
+        onDelete={v.length > (o.open ? 2 : 3) ? () => { put(v.filter((_, k) => k !== index), radii.filter((_, k) => k !== index)); onSelect(owner ? { kind: "feature", id: owner } : null); } : undefined}
+        deleteLabel={`Remove ${word.toLowerCase()}`} />
       <div className="grid2">
-        <Num label="x (m)" value={q[0]} step={0.05} onChange={(x) => setV(v.map((p, k) => (k === index ? [x, p[1]] : p)))} />
-        <Num label="y (m)" value={q[1]} step={0.05} onChange={(y) => setV(v.map((p, k) => (k === index ? [p[0], y] : p)))} />
+        <Num label="x (m)" value={q[0]} step={0.05} onChange={(x) => put(v.map((p, k) => (k === index ? [x, p[1]] : p)) as Vec[])} />
+        <Num label="y (m)" value={q[1]} step={0.05} onChange={(y) => put(v.map((p, k) => (k === index ? [p[0], y] : p)) as Vec[])} />
       </div>
-      <p className="muted small">Wall to the previous corner: {len(prev, q)} m · to the next corner: {len(q, next)} m.</p>
-      <div className="row">
-        <button className="small-btn" onClick={() => onSelect({ kind: "vertex", id: String((index + v.length - 1) % v.length) })}>← Previous corner</button>
-        <button className="small-btn" onClick={() => onSelect({ kind: "vertex", id: String((index + 1) % v.length) })}>Next corner →</button>
+      <Radius value={radii[index]} max={maxCornerRadius(v, index)} onChange={(r) => put(v, radii.map((x, k) => (k === index ? r : x)))} />
+      <p className="insp-note">Edge to the previous {word.toLowerCase()}: {len(prev, q)} m · to the next: {len(q, next)} m.</p>
+      <div className="btn-row">
+        <button className="btn" onClick={() => onSelect({ kind: "vertex", id: String((index + v.length - 1) % v.length), owner })}><Icon name="chevronLeft" size={14} /> Previous</button>
+        <button className="btn" onClick={() => onSelect({ kind: "vertex", id: String((index + 1) % v.length), owner })}>Next <Icon name="chevronRight" size={14} /></button>
+        {owner && <button className="btn" onClick={() => onSelect({ kind: "feature", id: owner })}>{o.open ? "Whole curtain" : "Whole shape"}</button>}
       </div>
-      <p className="muted small">The room outline is one closed line of corners. Furniture outside it is flagged, and people only walk inside it.</p>
+      {!owner && <p className="insp-note">The room outline is one closed line of corners. Furniture outside it is flagged, and people only walk inside it.</p>}
     </div>
   );
 }
 
 export default function Inspector(p: Props) {
   const sel = p.selection;
-  if (sel?.kind === "vertex") return <VertexInspector layout={p.layout} index={+sel.id} onChange={p.onChange} onSelect={p.onSelect} />;
+  if (sel?.kind === "vertex") return <VertexInspector layout={p.layout} index={+sel.id} owner={sel.owner} onChange={p.onChange} onSelect={p.onSelect} />;
   const issuesFor = (id: string) => (p.validation?.issues ?? []).filter((i) => i.item_ids.includes(id) || i.feature_ids.includes(id)).map((i) => i.message);
   if (sel?.kind === "item") {
     const item = p.layout.items.find((i) => i.id === sel.id);
@@ -437,6 +551,8 @@ export default function Inspector(p: Props) {
   }
   if (sel?.kind === "feature") {
     const f = p.layout.room.features.find((ff) => ff.id === sel.id);
+    if (f && (f.type === "curtain" || f.type === "wall")) return <CurtainInspector layout={p.layout} f={f} onChange={p.onChange} onSelect={p.onSelect} />;
+    if (f && f.type === "zone") return <AreaInspector layout={p.layout} f={f} onChange={p.onChange} onSelect={p.onSelect} onTool={p.onTool} />;
     if (f)
       return (
         <FeatureInspector f={f}
@@ -444,5 +560,5 @@ export default function Inspector(p: Props) {
           remove={() => { p.onChange({ ...p.layout, room: { ...p.layout.room, features: p.layout.room.features.filter((x) => x.id !== f.id) } }); p.onSelect(null); }} />
       );
   }
-  return <RoomInspector layout={p.layout} templates={p.templates} onChange={p.onChange} validation={p.validation} />;
+  return <RoomInspector layout={p.layout} templates={p.templates} onChange={p.onChange} validation={p.validation} onTool={p.onTool} />;
 }

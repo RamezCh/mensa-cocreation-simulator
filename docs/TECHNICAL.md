@@ -73,7 +73,7 @@ flowchart LR
     R[Results / Compare]
   end
   subgraph Server["FastAPI server (Python)"]
-    V[validation.py<br/>collisions, egress, power]
+    V[validation.py<br/>collisions, power]
     RU[runner.py<br/>n seeds, KPIs, CI]
     EN[engine.py<br/>one simulated day]
     AC[acoustics.py<br/>sound propagation]
@@ -95,7 +95,7 @@ flowchart LR
 |---|---|---|
 | `backend/app/schemas.py` | ~260 | Pydantic models for layouts, personas, staff, menus, requests. Single source of truth for the data format. |
 | `backend/app/geometry.py` | ~220 | Rotated rectangles, separating-axis overlap, point-in-polygon, segment tests. |
-| `backend/app/validation.py` | ~240 | Collisions, fire-egress aisle ≥ 1.2 m, power reach, step-free access. |
+| `backend/app/validation.py` | ~240 | Collisions (furniture, columns, counters, walls), power reach, step-free access. |
 | `backend/app/acoustics.py` | ~150 | Emission levels, propagation, barrier and wall losses, precomputed coefficient matrices. |
 | `backend/app/menu.py` | ~310 | Menu parser for the studierendenWERK pages, diet / pork / fish / tag detection, counter placement. |
 | `backend/app/engine.py` | ~1,850 | One replication: agents, queues, payment, dish choice, group splitting, seat choice, stress, positions, playback recording, walkable grid and router. |
@@ -164,7 +164,6 @@ The app keeps **four separate grids**, each built for one purpose, all derived f
 
 | Grid | Cell | Built in | Used for | What blocks a cell |
 |---|---|---|---|---|
-| **Validation raster** | 0.1 m | `validation.py` | Fire-egress check, collision overlay | Furniture footprints, columns, counters, walls (doors opened to the outside) |
 | **Walkable grid** (`nav`) | 0.2 m | `engine.nav_grid` | Routing people (engine heatmap + live view) | See below: walls absolutely; furniture, counters and lifts as hard; chairs and benches as soft |
 | **Acoustic grid** | 1.0 m | `acoustics.py` | Noise heatmap | Nothing (it samples the sound field everywhere inside the room) |
 | **Traffic grid** | 0.5 m | `engine.traffic_grid_spec` | "Where do people walk?" heatmap | Nothing (it counts footfall; routes already avoid obstacles) |
@@ -207,19 +206,23 @@ A test (`test_no_furniture_is_walkable_floor`) samples 15 × 15 points inside ev
 Two implementations share the same rules (one for the engine's heatmap, one for the animation):
 
 - **Graph:** every cell inside the room, 8 neighbours. A diagonal step is only allowed if both side cells are inside the room, so no route cuts a wall corner. A step costs 1 (straight) or √2 (diagonal), times 1 + the cost of the cell it enters (table above).
-- **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from a terrace table into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
+- **Interior walls** (`type: "wall"`, a line of points with a thickness `width_m`) are hard cells and take `acoustic_loss_db` (default 10 dB) off sound crossing them; gaps between walls are doorways. Doors with `role: "internal"` are only drawn (with their swing); nobody arrives or leaves there.
+- **Curtains** (`type: "curtain"`, an open or closed line of points) are soft cells: people can push through them but the router prefers to go around. In the acoustics model a source–listener line that crosses a curtain loses `acoustic_loss_db` (default 6 dB).
+- **Spiral stairs** standing on the floor (TU, outside the south-west door) are hard cells inside their radius; people step on and off at the landing.
+- **Groups on loose chairs:** single chairs (one seat, at most 0.6 m) within 1.3 m of each other count as neighbours, so a party sits on neighbouring chairs the same way it pushes touching tables together.
+- **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from the outside landing into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
 - **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall.
 - **Engine** (`NavRouter`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications. Routes keep only the cells where the direction changes.
 - **Browser** (`movement.ts`): A* with a binary heap over the same codes, then line-of-sight smoothing that only accepts shortcuts through free cells at least one cell away from obstacles. Paths are cached. Positions for people standing still (queues, waiting) use a breadth-first search *through the room*, so they also never jump across a wall.
 - A route is a straight line only if that line stays on free floor everywhere.
-- Tests: `test_walking_routes_stay_inside_the_walls` routes from every door and stair landing to every piece of furniture in the TU layouts and checks each segment stays inside the outline; `test_seats_on_the_terrace_reach_the_stairs_through_aisles` checks the terrace tables, the stair landing and the main door are in one connected area of free or soft floor.
+- Tests: `test_walking_routes_stay_inside_the_walls` routes from every door and stair landing to every piece of furniture in the TU layouts and checks each segment stays inside the outline; `test_stairs_main_door_and_every_seat_are_connected` checks every seat, the stair landing and the main door are in one connected area of free or soft floor.
 
 ### 5.4 What is checked before a run (guardrails)
 
 Shown live in the editor and returned by `POST /api/validate`:
 
 - **Collisions:** separating-axis test for rotated rectangles, circle tests for round tables and columns; items must lie fully inside the room polygon (works for concave rooms).
-- **Fire-egress aisle ≥ 1.2 m:** on the 0.1 m raster, a Euclidean distance transform marks every cell where a 1.2 m-wide body fits; the connected part touching a door or exit stair is the egress network. A seating item more than 1.4 m from that network is flagged.
+- **No escape-route check:** there is no fire-escape data for the rooms, so the layout check does not judge escape routes.
 - **Power:** an item with `has_power` must be within 3 m of an outlet, or be marked `daisy_chain` and within 3 m of a powered item (chains propagate).
 - **Step-free access:** a floor reachable only by stairs (no lift, no level door) raises `NO_STEP_FREE_ACCESS`.
 
@@ -597,7 +600,7 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 | Area | What is tested |
 |---|---|
-| Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, egress blocked by a wall of tables, round-table collisions, sample layouts valid |
+| Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, round-table collisions, sample layouts valid |
 | Engine invariants | **determinism** (same seed → same result) and **conservation of people** (everyone who arrives ends in exactly one final state) |
 | Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups |
 | Menus | parser on real JSON-LD structure, diet / pork / fish / half portions, counter placement, groups split and regroup, vegans without a vegan dish find nothing, budgets limit purchases, menu API |
@@ -646,7 +649,7 @@ Until then, **relative comparisons** (layout A vs B with the same assumptions an
 | Library | Used for | Why |
 |---|---|---|
 | **NumPy** | random generators (independent streams), per-minute arrays, acoustic matrices, grids | vectorised arithmetic: the sound field is one matrix–vector product per minute |
-| **SciPy** | `ndimage` (egress distance transform, connected areas, nearest walkable cell), `sparse.csgraph` (shortest paths for the traffic heatmap) | well-tested C implementations |
+| **SciPy** | `ndimage` (connected areas, nearest walkable cell), `sparse.csgraph` (shortest paths for the traffic heatmap) | well-tested C implementations |
 | **Pydantic v2** | all data models, validation at the API boundary, defaults, migration of old files | one source of truth for the data format |
 | **FastAPI + uvicorn** | REST API, automatic docs at `/docs`, serving the built frontend | typed endpoints from the Pydantic models, one process for API and UI |
 | **pyarrow** (optional) | Parquet telemetry | compact; falls back to `csv.gz` |
@@ -684,7 +687,7 @@ Defined in `backend/app/schemas.py` and mirrored in `frontend/src/types.ts`. Unk
 | GET | `/api/presets` | furniture presets and room templates |
 | GET | `/api/layouts`, `/api/layouts/{id}` | list / fetch layouts |
 | PUT · DELETE | `/api/layouts/{id}` | save / delete a saved layout |
-| POST | `/api/validate` | guardrails and egress raster |
+| POST | `/api/validate` | guardrails (collisions, power, step-free access) |
 | GET · PUT | `/api/personas` · POST `/api/personas/reset` | active personas |
 | GET · PUT · DELETE | `/api/persona-sets/{name}` | named persona sets |
 | GET · PUT | `/api/staff` · POST `/api/staff/reset` | cashier profiles |
@@ -704,7 +707,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
-| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`) | Room 070 on its raised platform, the spiral stairs to the street and the terrace south of store room 070A, traced from the 1:100 floor plan (102 m², glass façade with rounded corners), the 3D model, photos and the street view. Three setups on the same room: empty; hackathon (six team tables with power, presentation screen, calm terrace); mensa (one counter, one cashier, 24 joinable 2-seat tables = 48 seats, 26 places on the terrace: four 6-seat bench tables in two rows of two and a red standing table; the terrace is drawn about 5.5 m deep, deeper than the plan's 3.1 m, because the photos show two rows of tables and a 1.2 m aisle along 070A) |
+| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`, `tu_quiet_active`, `tu_live_music`, `tu_collab_work`, `tu_games`, `tu_talks`) | Room 070 (the hub) on its raised platform, measured from the architect's plans (1 grid cell = 0.625 m; chairs 0.45 m and the 1.525 × 2.74 m table tennis table confirm the scale): glass façade with rounded corners (outline with corner radii, editable in Architect mode), the column at the north glass, the counter, the east vestibule, the area behind the counter, the store room with its two doors, the glass vestibule with inner and outer double doors, interior walls, and the spiral stairs outside the south-west door. Mensa: one counter, one cashier, 24 joinable 2-seat tables = 48 seats. The five architect's scenarios are generated from `backend/scripts/tu_hub_plans.py`, which holds the furniture, stages and curtains measured from the drawings. |
 | **Baseline grid** (`baseline_grid`) | Concept: 30 × 10 m hall, 26 fixed tables, no zoning, no service flow |
 | **Zoned hub** (`zoned_hub`) | Concept: same hall with a quiet zone (window desks, dividers, phone pods), a co-creation zone (whiteboard islands, flip-top tables) and a dining zone; 93 % reused furniture |
 
@@ -712,8 +715,8 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 
 | | BHT | TU |
 |---|---|---|
-| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | room outline with the rounded glass corners, the column at the north glass, the east vestibule door, the south door, the spiral staircase in its stair opening (the dotted box, not floor: only the path from the stairs to the door and to the gate is walkable), the fence with its gate on the dotted line, one terrace south of 070A (scale 1:100, checked against the stated 102.43 m²) |
-| **From photos** | wooden tables with chairs and benches, Chesterfield sofas, long white tall table with bar stools, grey wall banquette | counter order (trays, warm counter, cold display, coffee machine, cashier), tray trolleys, 1.2 × 0.6 m tables with two chairs on one side set face to face and pushed into rows, the wooden terrace enclosure with its gate, chalkboard dishes and prices |
+| **From the floor plan** | hall size, columns, two internal staircases (scale from the 30 cm treads) | from the architect's plans: room outline with the rounded glass corners, the column at the north glass, the counter and the area behind it, the store room and its two doors, the glass vestibule with its two sets of double doors, interior walls, the spiral stairs outside the south-west door; the five scenarios' furniture, stages and curtains |
+| **From photos** | wooden tables with chairs and benches, Chesterfield sofas, long white tall table with bar stools, grey wall banquette | counter order (trays, warm counter, cold display, coffee machine, cashier), tray trolleys, 1.2 × 0.6 m tables with two chairs on one side set face to face and pushed into rows, chalkboard dishes and prices |
 | **From a student's description** | entrance and exit stairs (no doors), tray stacks by the arrival landing, croissants & coffee under the entrance stairs, lifts on the top wall, 6 food counters (two pairs + two middle), 3 cashier lanes with tray carts, yoghurt / cake / crème / water before the bottom lane, two cutlery spots and two top-up machines after the cashiers, the tall table in the centre, the dish return with Restmüll before the exit stairs | – |
 | **Estimated** | which staircase is entrance / exit, number of lifts, exact positions of counters, lanes, stations and furniture, service times | kitchen depth (from the 3D model), exact table positions, where the fence and gate are, the height of the platform (about 3 m), the stair capacity (18 people/min) and the 50/50 split between stairs and east door, whether the meat dishes contain pork, service times |
 
@@ -740,7 +743,7 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 **Reading the results:**
 - The zoned hub's dividers and quiet zone keep most morning studiers in when lunch starts and make the hall ~4.5 dB quieter, at the cost of fewer seats (more balking).
 - At BHT the three cashiers are the bottleneck at the 12:15 lecture break.
-- The TU cafeteria (Mensa setup) is small and full at lunch: 4.1 % of visitors find no seat even with 26 terrace places. About 14 parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there (peak about 1–2 people, about 0.4 min per trip including the climb), but at three times the demand up to about 13 people queue at the busiest moment. Its menu is the bigger issue: ~93 people a day find no dish within their budget (5–6 € against ~4.50 €) and ~29 find nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
+- The TU cafeteria (Mensa setup) is small and full at lunch: about a fifth of visitors find no seat (48 places). Parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there. The architect's event scenarios have 21–33 seats, so on a normal lunch day 43–57 % of visitors find no seat: they are meant for events, not for lunch. Its menu is the bigger issue: many people find no dish within their budget (5–6 € against ~4.50 €) or nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
 - In both real Mensas the morning studiers and professors are the groups most often driven out by noise: the main argument for acoustic zoning.
 
 ## 22. Assumptions and limitations
@@ -757,7 +760,6 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 | Persona numbers, emission levels, service times are estimates | absolute KPIs uncertain | calibration plan in §17 |
 | Dish popularity from keywords and defaults; halal / kosher = vegan, vegetarian or fish; no dish sells out | sales split approximate; no sold-out effects | till data per dish; sold-out rule |
 | Menu import depends on the studierendenWERK page format | import breaks if they redesign | built-in weeks and manual editing keep working |
-| Egress raster at 0.1 m | an aisle of exactly 1.2 m may register as 1.1–1.2 m | finer raster |
 | Daylight, weather, temperature, lighting not modelled | no seasonal effects | out of scope |
 
 ## 23. Questions a reviewer would ask

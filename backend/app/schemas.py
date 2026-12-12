@@ -28,6 +28,8 @@ FEATURE_TYPES = Literal[
     "zone",
     "station",
     "elevator",
+    "curtain",
+    "wall",
 ]
 STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water"]
 
@@ -56,7 +58,7 @@ class Feature(_Loose):
     service_s_per_person: Optional[float] = None
     queue_capacity: Optional[int] = None
     side_station: Optional[bool] = None
-    role: Optional[Literal["entrance", "exit", "both"]] = None
+    role: Optional[Literal["entrance", "exit", "both", "internal"]] = None
     station_kind: Optional[str] = None
     queue_dir_deg: Optional[float] = None
     queue_side_deg: Optional[float] = None
@@ -66,6 +68,9 @@ class Feature(_Loose):
     landing_y: Optional[float] = None
     staff_id: Optional[str] = None
     counter_slot: Optional[str] = None
+    vertices_m: Optional[List[Tuple[float, float]]] = None
+    solid: Optional[bool] = None
+    acoustic_loss_db: Optional[float] = None
 
 
 class Room(_Loose):
@@ -151,7 +156,7 @@ class Layout(_Loose):
     demand_scale: float = Field(1.0, gt=0)
     persona_demand: Dict[str, float] = Field(default_factory=dict)
     preset_group: Optional[str] = None
-    preset: Optional[Literal["empty", "hackathon", "mensa"]] = None
+    preset: Optional[Literal["empty", "hackathon", "mensa", "quiet_active", "live_music", "collab_work", "games", "talks"]] = None
     preset_label: Optional[str] = None
     zone_presets: List[ZonePreset] = Field(default_factory=list)
 

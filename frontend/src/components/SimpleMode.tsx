@@ -6,18 +6,30 @@ import Floorplan from "./Floorplan";
 import LiveView from "./LiveView";
 import SimpleDashboard from "./SimpleDashboard";
 import "./simple.css";
+import { Icon, type IconName } from "../icons";
 
-type PresetKey = "empty" | "hackathon" | "mensa";
+type PresetKey = NonNullable<Layout["preset"]>;
+type PresetCard = { key: PresetKey; id: string; icon: IconName; title: string; text: string; group: "daily" | "architect"; num?: number };
 
-const PRESETS: { key: PresetKey; id: string; icon: string; title: string; text: string }[] = [
-  { key: "empty", id: "tu_empty", icon: "🏠", title: "Empty room", text: "Just the room, counter and doors — start from scratch" },
-  { key: "hackathon", id: "tu_hackathon", icon: "💻", title: "Hackathon", text: "Team tables with power, a space to present" },
-  { key: "mensa", id: "tu_mensa", icon: "🍽", title: "Mensa", text: "Lunch service: counter, queue and dining tables" },
+const PRESETS: PresetCard[] = [
+  { key: "mensa", id: "tu_mensa", icon: "food", title: "Mensa", text: "Lunch service: counter, queue and dining tables", group: "daily" },
+  { key: "hackathon", id: "tu_hackathon", icon: "people", title: "Hackathon", text: "Team tables with power, a space to present", group: "daily" },
+  { key: "empty", id: "tu_empty", icon: "layout", title: "Empty room", text: "Just the room, counter and doors — start from scratch", group: "daily" },
+  { key: "quiet_active", id: "tu_quiet_active", icon: "book", title: "Quiet and active", num: 1, group: "architect",
+    text: "A small group event and quiet individual activities take place side by side." },
+  { key: "live_music", id: "tu_live_music", icon: "music", title: "Live music", num: 2, group: "architect",
+    text: "The hub opens up for a live music event, with a central performance area and informal seating around it." },
+  { key: "collab_work", id: "tu_collab_work", icon: "people", title: "Group and focused work", num: 3, group: "architect",
+    text: "Shared tables support group work, while separate study nooks offer privacy for focused work." },
+  { key: "games", id: "tu_games", icon: "paddle", title: "Games and recreation", num: 4, group: "architect",
+    text: "Separate areas let students play table tennis, gather for small-group games, or relax at the same time." },
+  { key: "talks", id: "tu_talks", icon: "presentation", title: "Talks and presentations", num: 5, group: "architect",
+    text: "The hub becomes one shared gathering space, with audience seating arranged around a single stage." },
 ];
 
-const ZONE_UI: Record<ZonePreset["kind"], { icon: string; hint: string }> = {
-  calm: { icon: "🌿", hint: "Calm: quiet study, no calls" },
-  loud: { icon: "🔊", hint: "Loud: group work, calls and talking" },
+const ZONE_UI: Record<ZonePreset["kind"], { icon: IconName; hint: string }> = {
+  calm: { icon: "leaf", hint: "Calm: quiet study, no calls" },
+  loud: { icon: "volume", hint: "Loud: group work, calls and talking" },
 };
 
 const DAY_PARAMS: SimParams = {
@@ -45,6 +57,8 @@ function Step({ n, title, help, children }: { n: number; title: string; help?: s
 
 function presetOf(l: Layout): PresetKey | null {
   if (l.preset) return l.preset;
+  const card = PRESETS.find((p) => p.id === l.layout_id);
+  if (card) return card.key;
   if (l.layout_id === "tu_mensa") return "mensa";
   if (l.layout_id === "tu_hackathon") return "hackathon";
   if (l.layout_id === "tu_empty") return "empty";
@@ -166,11 +180,9 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: strin
           <b>Mensa Co-Creation Simulator</b>
           <span>TU Mensa Cafeteria</span>
         </div>
-        <label className="sm-switch" title="Show the full interface with all settings">
-          <input type="checkbox" role="switch" checked={false} onChange={() => onAdvanced()} />
-          <span className="sm-track"><span className="sm-knob" /></span>
-          <span className="sm-switch-label">Advanced</span>
-        </label>
+        <button type="button" className="sm-arch" onClick={() => onAdvanced()} title="Open the full editor with all settings">
+          Architect mode <Icon name="arrowRight" />
+        </button>
       </header>
 
       <div className="sm-body">
@@ -182,23 +194,29 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: strin
           )}
 
           <Step n={1} title="How will the room be used?" help="Pick a starting point. You can change it any time; the plan on the right updates straight away.">
-            <div className="sm-cards" role="radiogroup" aria-label="Room use">
-              {PRESETS.map((p) => {
-                const l = byPreset[p.key];
-                const label = l?.preset_label ?? p.title;
-                return (
-                  <button key={p.key} type="button" role="radio" aria-checked={chosen === p.key}
-                    className={`sm-card${chosen === p.key ? " on" : ""}`} disabled={!l || running}
-                    onClick={() => select(p.key)}>
-                    <span className="sm-card-icon" aria-hidden>{p.icon}</span>
-                    <span className="sm-card-text">
-                      <b>{label}</b>
-                      <span>{l ? p.text : "Coming soon"}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {(["daily", "architect"] as const).map((grp) => (
+              <div key={grp} className="sm-group">
+                {grp === "architect" && <h3 className="sm-sub">Architect's scenarios</h3>}
+                <div className="sm-cards" role="radiogroup" aria-label={grp === "daily" ? "Everyday use" : "Architect's scenarios"}>
+                  {PRESETS.filter((p) => p.group === grp).map((p) => {
+                    const l = byPreset[p.key];
+                    const label = l?.preset_label ?? p.title;
+                    return (
+                      <button key={p.key} type="button" role="radio" aria-checked={chosen === p.key}
+                        className={`sm-card${chosen === p.key ? " on" : ""}`} disabled={!l || running}
+                        onClick={() => select(p.key)}>
+                        <span className="sm-card-icon" aria-hidden><Icon name={p.icon} size={22} /></span>
+                        <span className="sm-card-text">
+                          <b>{p.num ? <span className="sm-card-num">{p.num}</span> : null}{label}</b>
+                          <span>{l ? (l.preset_text ?? p.text) : "Coming soon"}</span>
+                          {l?.preset_tags && chosen === p.key && <span className="sm-tags">{l.preset_tags}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
             {mine.length > 0 && (
               <>
                 <h3 className="sm-sub">Your plans</h3>
@@ -207,7 +225,7 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: strin
                     <button key={l.layout_id} type="button" role="radio" aria-checked={chosen === l.layout_id}
                       className={`sm-card${chosen === l.layout_id ? " on" : ""}`} disabled={running}
                       onClick={() => select(l.layout_id)}>
-                      <span className="sm-card-icon" aria-hidden>📐</span>
+                      <span className="sm-card-icon" aria-hidden><Icon name="file" size={22} /></span>
                       <span className="sm-card-text">
                         <b>{l.name ?? l.layout_id}</b>
                         <span>{`Your own plan${l.preset_label ? `, started from ${l.preset_label}` : ""}`}</span>
@@ -219,8 +237,8 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: strin
             )}
             {base && (
               <button type="button" className="sm-edit" disabled={running} onClick={() => onAdvanced(base.layout_id)}>
-                <span aria-hidden>✏️</span> Edit this plan
-                <span className="sm-edit-sub">walls, terrace, doors, stairs, furniture</span>
+                <Icon name="pencil" /> Open in Architect mode
+                <span className="sm-edit-sub">Reshape walls and areas, drag in furniture, doors, stairs and more</span>
               </button>
             )}
             {loading && <p className="sm-muted">Loading rooms…</p>}
@@ -236,7 +254,7 @@ export default function SimpleMode({ onAdvanced }: { onAdvanced: (editId?: strin
                     <button key={z.id} type="button" aria-pressed={on} disabled={running}
                       className={`sm-chip ${z.kind}${on ? " on" : ""}`}
                       onClick={() => setZonesOn({ ...zonesOn, [z.id]: !on })}>
-                      <span className="sm-chip-icon" aria-hidden>{ui.icon}</span>
+                      <span className="sm-chip-icon" aria-hidden><Icon name={ui.icon} size={20} /></span>
                       <span className="sm-chip-text">
                         <b>{z.label}</b>
                         <span>{ui.hint}</span>

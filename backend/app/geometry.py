@@ -109,6 +109,78 @@ def convex_overlap(p: np.ndarray, q: np.ndarray, eps: float = 1e-6) -> bool:
     return True
 
 
+def polygons_overlap(p: np.ndarray, q: np.ndarray) -> bool:
+    """Overlap test that also works for concave polygons (drawn areas)."""
+    if points_in_polygon(p[:, 0], p[:, 1], q).any() or points_in_polygon(q[:, 0], q[:, 1], p).any():
+        return True
+    a, b = polygon_edges(p)
+    return bool(segments_cross_polygon_edges(a, b, q, strict=True).any())
+
+
+CURTAIN_DEFAULT_LOSS_DB = 6.0
+
+
+WALL_DEFAULT_THICKNESS_M = 0.15
+
+
+def line_segments(feature, kinds=("curtain", "wall")):
+    """Polyline of a curtain or interior wall as (A, B) arrays of segment ends, or None."""
+    v = getattr(feature, "vertices_m", None)
+    if feature.type not in kinds or not v or len(v) < 2:
+        return None
+    p = np.array(v, dtype=float)
+    return p[:-1], p[1:]
+
+
+def curtain_segments(feature):
+    return line_segments(feature, ("curtain",))
+
+
+def wall_polygons(feature):
+    """Each segment of an interior wall as a rectangle of the wall's thickness."""
+    segs = line_segments(feature, ("wall",))
+    if segs is None:
+        return []
+    t = feature.width_m or WALL_DEFAULT_THICKNESS_M
+    out = []
+    for a, b in zip(*segs):
+        L = float(np.hypot(*(b - a)))
+        if L < 1e-6:
+            continue
+        ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        out.append(rect_corners((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, L, t, ang))
+    return out
+
+
+def points_near_segments(px, py, segs, r):
+    A, B = segs
+    hit = np.zeros(np.shape(px), dtype=bool)
+    for a, b in zip(A, B):
+        hit |= point_segment_distance(px, py, a[0], a[1], b[0], b[1]) < r
+    return hit
+
+
+def segments_cross_polyline(A: np.ndarray, B: np.ndarray, segs) -> np.ndarray:
+    out = np.zeros(len(A), dtype=bool)
+    for c, d in zip(*segs):
+        out |= segments_cross_segment(A, B, c, d)
+    return out
+
+
+def area_polygon(feature):
+    """Polygon of a drawn area (zone feature): its stored outline, else its rectangle / circle."""
+    v = getattr(feature, "vertices_m", None)
+    if v and len(v) >= 3:
+        return np.array(v, dtype=float)
+    if feature.x is None or feature.y is None:
+        return None
+    if feature.radius_m:
+        return circle_polygon(feature.x, feature.y, feature.radius_m, 32)
+    if feature.width_m and feature.depth_m:
+        return rect_corners(feature.x, feature.y, feature.width_m, feature.depth_m, 0.0)
+    return None
+
+
 def circle_polygon_overlap(cx: float, cy: float, r: float, poly: np.ndarray, eps: float = 1e-6) -> bool:
     if point_in_polygon(cx, cy, poly):
         return True
@@ -208,6 +280,8 @@ def feature_footprint(feature, room_poly: np.ndarray):
         return rect_corners(feature.x, feature.y, feature.width_m or 2.0, feature.depth_m or 2.2, feature.rotation_deg or 0.0)
     if t == "tray_station":
         return rect_corners(feature.x, feature.y, feature.width_m or 0.6, feature.depth_m or 0.6, feature.rotation_deg or 0.0)
+    if t == "zone" and getattr(feature, "solid", False):
+        return area_polygon(feature)
     return None
 
 

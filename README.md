@@ -34,13 +34,13 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 
 | | |
 |---|---|
-| 🗺️ **Design** | Draw any room shape; place tables, sofas, phone pods, dividers, counters, cashiers, self-service stations, stairs and lifts. Live checks for collisions, a 1.2 m fire-escape aisle and power outlets. |
-| 🚶 **Realistic visitors** | 10 editable personas with arrival times (lecture breaks), group sizes, activities, noise tolerance, patience, walking speed, card balance, diet, budget and taste. |
-| 🍽️ **The real journey** | Card top-up → tray → food counter → extras → cashier → cutlery → seat → eat / study / talk → tray return → exit. Croissants before 11:00, hot food after. |
-| 🥗 **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
-| 🔊 **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups whose tolerance is exceeded for too long leave. |
-| ▶️ **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles, traffic and noise heatmaps. |
-| 📊 **Results** | Waits, balking, seat use, noise, early exits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Compare layouts side by side. |
+| **Architect mode** | Sketch the space like in a design tool: drag doors, stairs, counters, furniture, acoustic elements and planting in from an organised library; draw rectangles, ellipses or free polygons as calm, loud, floor or solid areas (or as the room outline itself), then add, move or remove points and round any corner. Live checks for collisions, a 1.2 m fire-escape aisle and power outlets. |
+| **Realistic visitors** | 10 editable personas with arrival times (lecture breaks), group sizes, activities, noise tolerance, patience, walking speed, card balance, diet, budget and taste. |
+| **The real journey** | Card top-up → tray → food counter → extras → cashier → cutlery → seat → eat / study / talk → tray return → exit. Croissants before 11:00, hot food after. |
+| **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
+| **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups whose tolerance is exceeded for too long leave. |
+| **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles, traffic and noise heatmaps. |
+| **Results** | Waits, balking, seat use, noise, early exits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Compare layouts side by side. |
 
 ## Screenshots
 
@@ -51,7 +51,7 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | ![Where people walk](docs/screenshots/results_traffic.png) | ![What people ate](docs/screenshots/food_results.png) |
 | **Results:** where people walk, averaged over 20 simulated days | **Food results:** sales per dish and counter, outcomes per diet |
 | ![Menu tab](docs/screenshots/menu.png) | ![TU Mensa live view](docs/screenshots/tu_live_view.png) |
-| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: Simple view with Empty / Hackathon / Mensa setups, loud and calm areas, shared spiral stairs, plain-language dashboard |
+| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: Simple view with Mensa / Hackathon / Empty setups and the architect's five hub scenarios, loud and calm areas, curtains, shared spiral stairs, plain-language dashboard |
 
 ## Quick start
 
@@ -114,7 +114,7 @@ backend/
   app/            FastAPI app and the simulation (engine, acoustics, menus, validation, runner)
   app/data/       seed personas, cashier profiles, furniture presets, 4 sample layouts, 2 menu weeks
   scripts/        build_samples.py (regenerate samples), take_screenshots.py (README images)
-  tests/          34 automated tests
+  tests/          automated tests (pytest)
 frontend/
   src/            React app: editor, live view, results, menu and persona editors, path finding
 docs/             user guide, installation guide, technical documentation, screenshots

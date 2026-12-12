@@ -17,11 +17,11 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
 3. The app opens in the **Simple view** for the TU Mensa Cafeteria:
-   - **How will the room be used?** Pick *Empty room*, *Hackathon* or *Mensa*.
+   - **How will the room be used?** Pick *Mensa*, *Hackathon* or *Empty room*, or one of the five **architect's scenarios** (quiet and active, live music, group and focused work, games and recreation, talks and presentations).
    - **Add areas:** switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit.
    - **See what happens:** *Simulate a day* runs 20 simulated days and shows the replay of one day and a dashboard: how full it gets, whether people find a seat, how calm it feels, how well the space is used, the wait for food, who gave up, and whether the spiral stairs become a bottleneck, plus an hour-by-hour chart and short advice.
    - The floor plan zooms with the mouse wheel, by pinching or with **+ / − / Fit**; drag the floor to move around. A scale bar shows the real size. Labels that don't fit their box at the current zoom are hidden and appear when you zoom in (hover shows the full name).
-4. Switch on **Advanced** (top right) for the full interface described below. **← Simple view** takes you back.
+4. Press **Architect mode** (top right) for the full interface described below. **Simple view** takes you back.
 
 The tabs at the top follow the order you work in: **1 · Design layout → 2 · Live view → 3 · Results**, plus **Compare layouts**, **Menu** and **Personas**. For BHT and TU, this week's menu is loaded automatically.
 
@@ -89,7 +89,7 @@ From the simple view, press **✏️ Edit this plan** under the room choices. Th
 - Moving a spiral stair also moves its landing (where people step on and off).
 
 **Walls**
-- Every corner of the room outline (including the terrace) gets an orange dot, and every wall shows its length.
+- Every corner of the room outline gets an orange dot, and every wall shows its length.
 - **Move a wall:** drag a corner. It snaps to 10 cm and lines up with its neighbouring corners, so straight walls stay straight; hold **Alt** for 1 cm. Arrow keys nudge the selected corner.
 - **Add a corner:** drag one of the small dots in the middle of a wall.
 - **Remove a corner:** double-click it, or select it and press **Delete**.
@@ -108,10 +108,10 @@ Click an empty spot on the plan, then use the buttons:
 
 | Button | What it is | What it does in the simulation |
 |---|---|---|
-| **+ Stairs** (choose *entrance* / *exit*) | a staircase | where people come in and leave; also an escape route |
+| **+ Stairs** (choose *entrance* / *exit*) | a staircase | where people come in and leave |
 | **+ Spiral stairs** | a narrow spiral stair used both ways | people going up and down share it and slow each other down |
 | **+ Loud area** / **+ Calm area** | an area on the floor | loud: group work and calls allowed; calm: quiet study, no calls, softer talking |
-| **+ Door** | a level door | escape route and step-free access |
+| **+ Door** | a level door | where people come in and leave; step-free access |
 | **+ Elevator** | a lift | step-free access (the app warns you if a floor only has stairs) |
 | **Card top-up** | top-up machine (notes only) | visitors whose balance is too low top up here first; forgetful ones are sent back from the cashier |
 | **+ Tray station** | tray cart | step 1: everyone with a meal takes a tray at the nearest free cart |
@@ -140,7 +140,6 @@ Select any of these to change its size, name, opening times, how fast it serves,
 ### The live check (badge above the plan)
 While you edit, the app keeps checking the layout:
 - **Collisions**: furniture overlapping walls, columns, counters or each other (red outline).
-- **Fire escape**: every table must be near a continuous **1.2 m wide** walkway to a door or staircase. Click **Egress check** to see the walkways in green.
 - **Power**: laptop tables more than 3 m from a socket.
 - **Step-free access**: warns if only stairs lead in.
 
@@ -296,15 +295,14 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
 
 ## 12. Good to know
 
-- The **TU Mensa Cafeteria** (room 070) follows the 1:100 floor plan, the 3D model and photos:
+- The **TU Mensa Cafeteria** (room 070, the hub) follows the architect's plans (1 grid cell = 0.625 m), checked against the 1:100 floor plan and photos:
   - Only the public area is drawn: the kitchen behind the counter, the back corridor and store room 070A are left out.
-  - The cafeteria sits on a platform about one storey above the street. You come in through the glass vestibule on the east side (from the building) or up the **spiral staircase** from the street. From the top of the stairs the cafeteria's south door is straight ahead; the terrace is to the right, through the gate in the wooden fence. The dotted box around the stairs on the plan is the stair opening to the street, not floor, so only the short path from the stairs to the door and the gate is walkable there.
+  - The room sits on a platform about one storey above the street. You come in through the glass vestibule on the east side (from the building, outer and inner double doors) or up the **spiral staircase** from the street, which stands outside the south-west door. The store room with its two doors and the area behind the counter are part of the plan; interior walls block walking and sound, door gaps let people through.
   - The spiral stairs are narrow and used in both directions: people going up and down slow each other down, and at busy times they queue. The live view shows how many wait to go up and down, and people waiting to go down stand at the top of the stairs.
   - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
-  - Cutlery on the kitchen wall, tray trolleys in the south-west corner by the south door.
+  - Cutlery at the west end of the counter next to the cashier, tray trolleys in the passage east of the counter.
   - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
-  - The **terrace** lies along the south side of store room 070A, behind a wooden fence with a gate, between the curved wall of 070A and the railing. In the Mensa setup it has four wooden tables with benches in two rows of two and a red standing table (26 places). It is drawn about 5.5 m deep, deeper than the 1:100 plan suggests, because the photos show two rows of tables; drag its corners in the editor if you measure it.
-  - Three setups share the same room: **Empty room** (only the building: counter, doors, stairs, fence), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider, the terrace as a calm focus area; more project teams and study sessions, fewer lunch guests) and **Mensa** (the tables above).
+  - Eight setups share the same room: **Mensa** (the tables above), **Hackathon** (six team tables with whiteboard tops and power, a presentation screen behind an acoustic divider), **Empty room**, and the architect's five scenarios, measured from the drawings: **1 Quiet and active** (a small stage with 24 event chairs, three curtained study nooks, informal chairs), **2 Live music** (a 6 × 5 module stage, two social circles, audience chairs), **3 Group and focused work** (a 6-seat and a 12-seat table, five curtained study nooks), **4 Games and recreation** (table tennis, a curtained small-group corner, lounge chairs) and **5 Talks and presentations** (a 5 × 6 module stage with 23 audience chairs). Wavy lines on the plans are curtains: people can push through them but prefer to walk around, and they take about 6 dB off the sound passing through. People in a group sit on neighbouring chairs.
   - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
 
   Kitchen depth, counter order and table positions are estimated from the photos.

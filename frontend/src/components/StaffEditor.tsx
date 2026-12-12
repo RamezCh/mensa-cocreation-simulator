@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { StaffProfile } from "../types";
 import { clone } from "../util";
+import { Icon } from "../icons";
 
 interface Props {
   staff: StaffProfile[];
@@ -41,7 +42,7 @@ export default function StaffEditor({ staff, onSave, onReset }: Props) {
               <td><input type="number" step={0.05} min={0.3} max={3} value={sp.time_factor} onChange={(e) => set(i, { time_factor: +e.target.value })} aria-label="Speed" /></td>
               <td><input type="number" step={0.05} min={0} value={sp.weight} onChange={(e) => set(i, { weight: +e.target.value })} aria-label="Share" />
                 <span className="muted small"> {Math.round((100 * (sp.weight || 0)) / total)}%</span></td>
-              <td><button className="icon" title="Remove" onClick={() => setDraft(draft.filter((_, k) => k !== i))} disabled={draft.length <= 1}>✕</button></td>
+              <td><button className="icon" title="Remove" onClick={() => setDraft(draft.filter((_, k) => k !== i))} disabled={draft.length <= 1}><Icon name="close" size={14} /></button></td>
             </tr>
           ))}
         </tbody>

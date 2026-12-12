@@ -1,4 +1,5 @@
 import type { Dashboard } from "./dashboard";
+import type { Outline } from "./shapes";
 
 export type Vec = [number, number];
 
@@ -7,7 +8,7 @@ export interface Feature {
   type:
     | "window_wall" | "entry_door" | "food_counter" | "power_outlet" | "column"
     | "food_line" | "cashier_lane" | "tray_station" | "dish_return" | "stairs" | "zone"
-    | "station" | "elevator";
+    | "station" | "elevator" | "curtain" | "wall";
   zone_kind?: "loud" | "calm";
   capacity_ppm?: number;
   rise_m?: number;
@@ -29,7 +30,10 @@ export interface Feature {
   service_s_per_person?: number;
   queue_capacity?: number;
   side_station?: boolean;
-  role?: "entrance" | "exit" | "both";
+  role?: "entrance" | "exit" | "both" | "internal";
+  /** Door drawn as an architect's swing symbol: side the leaves open to (local y) and where they are hinged. */
+  swing?: 1 | -1;
+  hinge?: "start" | "end" | "both";
   station_kind?: string;
   staff_id?: string;
   queue_dir_deg?: number | null;
@@ -39,6 +43,17 @@ export interface Feature {
   landing_x?: number;
   landing_y?: number;
   counter_slot?: string | null;
+  /** Editable outline of a drawn area (zones). */
+  outline?: Outline;
+  /** Flattened polygon of the outline, read by the simulation. */
+  vertices_m?: Vec[];
+  /** Solid area: people walk around it (planter, built-in island). */
+  solid?: boolean;
+  color?: string;
+  /** Curtains: sound reduction for sound passing through (dB). */
+  acoustic_loss_db?: number;
+  /** Where an area's name is written, if not in its middle. */
+  label_at?: Vec;
 }
 
 export interface Room {
@@ -49,6 +64,10 @@ export interface Room {
   absorption_gamma: number;
   ceiling_baffles: boolean;
   features: Feature[];
+  /** Editable outline of the walls; `vertices_m` is derived from it when present. */
+  outline?: Outline;
+  /** Room edges that are not walls (terrace edge, open passages) as [x1, y1, x2, y2]; drawn dashed. */
+  open_edges?: number[][];
 }
 
 export interface Mode {
@@ -82,6 +101,9 @@ export interface Item {
   seating?: "chairs" | "benches" | "stools" | "none";
   chairs_one_side?: boolean;
   color?: string;
+  /** Drawing style for special furniture: stage platforms (module grid) and table tennis tables. */
+  decor?: "stage" | "table_tennis";
+  modules?: [number, number];
 }
 
 export interface Layout {
@@ -93,8 +115,11 @@ export interface Layout {
   demand_scale?: number;
   default_menu?: string;
   preset_group?: string;
-  preset?: "empty" | "hackathon" | "mensa";
+  preset?: "empty" | "hackathon" | "mensa" | "quiet_active" | "live_music" | "collab_work" | "games" | "talks";
   preset_label?: string;
+  preset_text?: string;
+  preset_tags?: string;
+  preset_source?: "architect";
   zone_presets?: ZonePreset[];
 }
 
@@ -139,12 +164,6 @@ export interface Validation {
   issues: Issue[];
   powered_item_ids: string[];
   circularity_pct?: number;
-  egress?: {
-    grid: { x0: number; y0: number; cell: number; nx: number; ny: number; rows: string[] };
-    item_access_m: Record<string, number | null>;
-    egress_coverage_pct: number;
-    width_m: number;
-  };
 }
 
 export interface Stat {
@@ -323,9 +342,9 @@ export interface FoodResults {
   revenue_eur: number;
 }
 
-export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | { kind: "vertex"; id: string } | null;
+export type Selection = { kind: "item"; id: string } | { kind: "feature"; id: string } | { kind: "vertex"; id: string; owner?: string } | null;
 
-export type OverlayMode = "none" | "egress" | "occupancy" | "acoustic" | "traffic" | "both" | "balking" | "queues";
+export type OverlayMode = "none" | "occupancy" | "acoustic" | "traffic" | "both" | "balking" | "queues";
 
 export interface Playback {
   seed: number;

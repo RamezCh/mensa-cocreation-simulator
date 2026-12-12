@@ -1,5 +1,6 @@
 import type { Mode } from "../types";
 import { clockToMin, minToClock, TASK_LABEL, TASKS } from "../util";
+import { Icon } from "../icons";
 
 interface Props {
   modes: Mode[];
@@ -15,7 +16,7 @@ export default function ModesEditor({ modes, onChange }: Props) {
         <div key={i} className="mode-card">
           <div className="row">
             <input className="grow" value={m.name} onChange={(e) => set(i, { name: e.target.value })} aria-label="Mode name" />
-            <button className="icon" title="Remove mode" onClick={() => onChange(modes.filter((_, k) => k !== i))}>✕</button>
+            <button className="icon" title="Remove mode" onClick={() => onChange(modes.filter((_, k) => k !== i))}><Icon name="close" size={14} /></button>
           </div>
           <div className="row">
             <label className="small">from</label>

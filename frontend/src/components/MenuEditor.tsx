@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { Dish, DishCategory, DishDiet, Layout, Menu, MenuSummary } from "../types";
 import { clone, download, foodSlots } from "../util";
+import { Icon } from "../icons";
 
 interface Props {
   menus: MenuSummary[];
@@ -173,7 +174,7 @@ export default function MenuEditor({ menus, menu, day, layout, onSelect, onDay, 
                       );
                     })}
                   </td>
-                  <td><button className="icon" title="Remove dish" onClick={() => setDishes(d.dishes.filter((_, j) => j !== i))}>✕</button></td>
+                  <td><button className="icon" title="Remove dish" onClick={() => setDishes(d.dishes.filter((_, j) => j !== i))}><Icon name="close" size={14} /></button></td>
                 </tr>
               ))}
             </tbody>

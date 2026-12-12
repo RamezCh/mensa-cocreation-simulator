@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation } from "../types";
+import type { Feature, HeatLayer, Item, Layout, OverlayMode, Period, Selection, SimResult, Validation, Vec } from "../types";
 import "./floorplan-view.css";
+import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlinePolygon, rectOutline, setOutline, svgPath, wavyPath, withFeatureOutline, type Outline } from "../shapes";
+import { AREA_TONES, LIB_MIME } from "../library";
+import { Icon } from "../icons";
 import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, heat, heatRgb, loudness, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
@@ -10,7 +13,12 @@ interface Props {
   onBeginEdit?: () => void;
   onPreview?: (l: Layout) => void;
   editable: boolean;
-  wallEdit?: boolean;
+  /** Active canvas tool (Architect mode). Defaults to "select". */
+  tool?: Tool;
+  onDrawShape?: (o: Outline, closed: boolean) => void;
+  onDropEntry?: (entryId: string, x: number, y: number) => void;
+  /** Receives the centre of the visible area, for placing things "in the middle of the view". */
+  centerRef?: { current: { x: number; y: number } | null };
   overlay: OverlayMode;
   period: Period;
   validation: Validation | null;
@@ -25,6 +33,9 @@ interface Props {
   chairExtra?: number[] | null;
   joinedBoxes?: [number, number, number, number][] | null;
 }
+
+export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "walls";
+const DRAW_TOOLS: Tool[] = ["rect", "ellipse", "polygon"];
 
 const LABEL_MIN_PX = 9;
 const CHAR_W = 0.64;
@@ -126,7 +137,8 @@ type Target = { kind: "item" | "feature"; id: string };
 type Drag =
   | { kind: "item" | "feature"; id: string; dx: number; dy: number; moved: boolean }
   | { kind: "handle"; target: Target; h: string; box: BoxT; moved: boolean }
-  | { kind: "vertex"; index: number; moved: boolean }
+  | { kind: "vertex"; index: number; owner?: string; moved: boolean }
+  | { kind: "draw"; tool: "rect" | "ellipse"; x0: number; y0: number; x1: number; y1: number }
   | null;
 
 const HANDLE_DIR: Record<string, [number, number]> = {
@@ -168,9 +180,11 @@ function featureBox(f: Feature, poly: [number, number][]): BoxT | null {
       }
       return { ...base, w: f.width_m ?? 3, d: f.depth_m ?? 4, ang: f.rotation_deg ?? 0 };
     }
-    case "zone":
-      if (f.radius_m) return { ...base, w: 2 * f.radius_m, d: 2 * f.radius_m, ang: 0, circle: true, rotatable: false };
-      return { ...base, w: f.width_m ?? 4, d: f.depth_m ?? 4, ang: 0, rotatable: false };
+    case "zone": {
+      const o = featureOutline(f);
+      if (!o || o.kind !== "ellipse") return null;
+      return { ...base, cx: o.cx, cy: o.cy, w: 2 * o.rx, d: 2 * o.ry, ang: 0, rotatable: false };
+    }
     case "column": {
       const r = f.radius_m ?? 0.3;
       return { ...base, w: 2 * r, d: 2 * r, ang: 0, circle: true, rotatable: false };
@@ -202,7 +216,7 @@ function applyFeatureBox(f: Feature, b: BoxT, rotated: boolean): Feature {
     case "stairs":
       return b.circle ? { ...f, x, y, radius_m: round(w / 2, 2), width_m: w, depth_m: w } : { ...f, x, y, width_m: w, depth_m: d, rotation_deg: rot };
     case "zone":
-      return b.circle ? { ...f, x, y, radius_m: round(w / 2, 2) } : { ...f, x, y, width_m: w, depth_m: d, radius_m: undefined };
+      return withFeatureOutline(f, ellipseOutline(x, y, w / 2, d / 2));
     case "column":
       return { ...f, x, y, radius_m: round(w / 2, 2) };
     case "entry_door":
@@ -268,36 +282,16 @@ function nearestEdge(poly: [number, number][], x: number, y: number) {
   return { angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI, ...best };
 }
 
-function useEgressImage(validation: Validation | null) {
-  return useMemo(() => {
-    const g = validation?.egress?.grid;
-    if (!g) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = g.nx;
-    canvas.height = g.ny;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    const img = ctx.createImageData(g.nx, g.ny);
-    for (let j = 0; j < g.ny; j++) {
-      const row = g.rows[j];
-      for (let i = 0; i < g.nx; i++) {
-        const k = (j * g.nx + i) * 4;
-        const c = row.charCodeAt(i) - 48;
-        if (c === 2) {
-          img.data.set([34, 160, 90, 150], k);
-        } else if (c === 1) {
-          img.data.set([245, 166, 35, 90], k);
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return { href: canvas.toDataURL(), ...g };
-  }, [validation]);
-}
 
 export default function Floorplan(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag>(null);
+  const tool: Tool = p.tool ?? "select";
+  const wallEdit = tool === "walls";
+  const drawing = DRAW_TOOLS.includes(tool);
+  const [pen, setPen] = useState<Vec[]>([]);
+  const [hover, setHover] = useState<Vec | null>(null);
+  const [dropping, setDropping] = useState(false);
   const layoutRef = useRef(p.layout);
   layoutRef.current = p.layout;
 
@@ -319,10 +313,12 @@ export default function Floorplan(p: Props) {
   const gesture = useRef<{ pts: Map<number, { x: number; y: number }>; start?: { view: Box; cx: number; cy: number; dist: number; mx: number; my: number } }>({ pts: new Map() });
 
   const fitRef = useRef(fit);
-  if (!p.wallEdit) fitRef.current = fit;
-  useEffect(() => { if (!p.wallEdit) setView(null); }, [fitKey]);
+  if (!wallEdit) fitRef.current = fit;
+  useEffect(() => { if (!wallEdit) setView(null); }, [fitKey]);
   useEffect(() => { setView(null); }, [p.layout.layout_id]);
-  useEffect(() => { if (p.wallEdit && !view) setView(fitRef.current); }, [p.wallEdit]);
+  useEffect(() => { if (wallEdit && !view) setView(fitRef.current); }, [wallEdit]);
+  useEffect(() => { setPen([]); setHover(null); }, [tool]);
+  if (p.centerRef) p.centerRef.current = { x: cur.x + cur.w / 2, y: cur.y + cur.h / 2 };
 
   useEffect(() => {
     const svg = svgRef.current;
@@ -409,7 +405,6 @@ export default function Floorplan(p: Props) {
     return m;
   }, [p.validation]);
 
-  const egressImg = useEgressImage(p.overlay === "egress" ? p.validation : null);
 
   const toWorld = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!;
@@ -424,48 +419,113 @@ export default function Floorplan(p: Props) {
   const handleScale = 1 / Math.max(1e-6, ppm);
 
   const startHandle = (e: React.PointerEvent, target: Target, h: string, box: BoxT) => {
-    if (spaceRef.current || e.button === 1) return;
+    if (spaceRef.current || e.button === 1 || tool === "pan") return;
     e.stopPropagation();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     setDrag({ kind: "handle", target, h, box, moved: false });
   };
 
-  const setVertices = (L: Layout, v: [number, number][]) =>
-    ({ ...L, room: { ...L.room, shape: "custom_polygon" as const, vertices_m: v } });
-
-  const startVertex = (e: React.PointerEvent, index: number) => {
-    if (spaceRef.current || e.button === 1) return;
-    e.stopPropagation();
-    p.onSelect({ kind: "vertex", id: String(index) });
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-    setDrag({ kind: "vertex", index, moved: false });
+  const outlinePts = (L: Layout, owner?: string): Vec[] | null => {
+    const o = getOutline(L, owner);
+    return o && o.kind === "polygon" ? o.points : null;
+  };
+  const setPts = (L: Layout, owner: string | undefined, pts: Vec[], radii?: number[]): Layout => {
+    const o = getOutline(L, owner);
+    if (!o || o.kind !== "polygon") return L;
+    return setOutline(L, owner, { ...o, points: pts, radii: radii ?? o.radii });
   };
 
-  const insertVertex = (e: React.PointerEvent, after: number) => {
+  const startVertex = (e: React.PointerEvent, index: number, owner?: string) => {
+    if (spaceRef.current || e.button === 1) return;
+    e.stopPropagation();
+    p.onSelect({ kind: "vertex", id: String(index), owner });
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    setDrag({ kind: "vertex", index, owner, moved: false });
+  };
+
+  const insertVertex = (e: React.PointerEvent, after: number, owner?: string) => {
     if (spaceRef.current || e.button === 1) return;
     e.stopPropagation();
     const L = layoutRef.current;
-    const v = L.room.vertices_m as [number, number][];
+    const o = getOutline(L, owner);
+    if (!o || o.kind !== "polygon") return;
+    const v = o.points;
     const a = v[after], b = v[(after + 1) % v.length];
-    const mid: [number, number] = [round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 2)];
+    const mid: Vec = [round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 2)];
+    const radii = v.map((_, k) => o.radii?.[k] ?? 0);
+    radii.splice(after + 1, 0, 0);
     p.onBeginEdit?.();
-    p.onPreview?.(setVertices(L, [...v.slice(0, after + 1), mid, ...v.slice(after + 1)]));
-    p.onSelect({ kind: "vertex", id: String(after + 1) });
+    p.onPreview?.(setPts(L, owner, [...v.slice(0, after + 1), mid, ...v.slice(after + 1)], radii));
+    p.onSelect({ kind: "vertex", id: String(after + 1), owner });
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    setDrag({ kind: "vertex", index: after + 1, moved: true });
+    setDrag({ kind: "vertex", index: after + 1, owner, moved: true });
   };
 
-  const removeVertex = (index: number) => {
+  const removeVertex = (index: number, owner?: string) => {
     const L = layoutRef.current;
-    const v = L.room.vertices_m as [number, number][];
-    if (v.length <= 3) return;
+    const o = getOutline(L, owner);
+    if (!o || o.kind !== "polygon" || o.points.length <= (o.open ? 2 : 3)) return;
     p.onBeginEdit?.();
-    p.onPreview?.(setVertices(L, v.filter((_, k) => k !== index)));
-    p.onSelect(null);
+    p.onPreview?.(setPts(L, owner, o.points.filter((_, k) => k !== index), o.radii ? o.radii.filter((_, k) => k !== index) : undefined));
+    p.onSelect(owner ? { kind: "feature", id: owner } : null);
   };
+
+  /** Grid snap (10 cm, Alt = 1 cm) plus magnetism to room corners and the first pen point. */
+  const snapPoint = (x: number, y: number, alt: boolean): Vec => {
+    const st = alt ? 0.01 : 0.1;
+    let q: Vec = [round(snap(x, st), 2), round(snap(y, st), 2)];
+    if (alt) return q;
+    const tol = 9 / Math.max(1e-6, ppm);
+    const cands: Vec[] = [...(outlinePts(layoutRef.current) ?? []), ...(pen.length ? [pen[0]] : [])];
+    for (const c of cands) if (Math.hypot(c[0] - x, c[1] - y) < tol) { q = [c[0], c[1]]; break; }
+    return q;
+  };
+  const constrain = (from: Vec, x: number, y: number): [number, number] => {
+    const L = Math.hypot(x - from[0], y - from[1]);
+    const a = Math.round(Math.atan2(y - from[1], x - from[0]) / (Math.PI / 4)) * (Math.PI / 4);
+    return [from[0] + L * Math.cos(a), from[1] + L * Math.sin(a)];
+  };
+  const penPoint = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }): Vec => {
+    let { x, y } = toWorld(e);
+    if (e.shiftKey && pen.length) [x, y] = constrain(pen[pen.length - 1], x, y);
+    return snapPoint(x, y, e.altKey);
+  };
+  const finishPen = (pts: Vec[] = pen, closed = false) => {
+    const clean = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-6);
+    if (clean.length > 3 && Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) < 1e-6) clean.pop();
+    setPen([]);
+    setHover(null);
+    if (clean.length >= 3 || (clean.length === 2 && !closed)) p.onDrawShape?.({ kind: "polygon", points: clean, radii: [] }, closed);
+  };
+
+  const startDraw = (e: React.PointerEvent) => {
+    if (tool === "polygon") {
+      const q = penPoint(e);
+      if (pen.length >= 3 && Math.hypot(q[0] - pen[0][0], q[1] - pen[0][1]) * ppm < 10) { finishPen(pen, true); return; }
+      const last = pen[pen.length - 1];
+      if (!last || Math.hypot(q[0] - last[0], q[1] - last[1]) > 1e-6) setPen([...pen, q]);
+      return;
+    }
+    const q = snapPoint(toWorld(e).x, toWorld(e).y, e.altKey);
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    setDrag({ kind: "draw", tool: tool as "rect" | "ellipse", x0: q[0], y0: q[1], x1: q[0], y1: q[1] });
+  };
+
+  useEffect(() => {
+    if (tool !== "polygon") return;
+    const key = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+      if (e.key === "Enter") { e.preventDefault(); finishPen(); }
+      else if (e.key === "Escape") { setPen([]); setHover(null); }
+      else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); setPen((q) => q.slice(0, -1)); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
 
   const startDrag = (e: React.PointerEvent, kind: "item" | "feature", id: string, ox: number, oy: number) => {
-    if (spaceRef.current || e.button === 1) return;
+    if (spaceRef.current || e.button === 1 || tool === "pan" || drawing) return;
     e.stopPropagation();
     p.onSelect({ kind, id });
     if (!p.editable) return;
@@ -482,6 +542,16 @@ export default function Floorplan(p: Props) {
     if (!drag) return;
     const move = (e: PointerEvent) => {
       const w = toWorld(e);
+      if (drag.kind === "draw") {
+        let [x1, y1] = snapPoint(w.x, w.y, e.altKey);
+        if (e.shiftKey) {
+          const s = Math.max(Math.abs(x1 - drag.x0), Math.abs(y1 - drag.y0));
+          x1 = drag.x0 + Math.sign(x1 - drag.x0 || 1) * s;
+          y1 = drag.y0 + Math.sign(y1 - drag.y0 || 1) * s;
+        }
+        if (x1 !== drag.x1 || y1 !== drag.y1) setDrag({ ...drag, x1: round(x1, 2), y1: round(y1, 2) });
+        return;
+      }
       if (drag.kind === "vertex" || drag.kind === "handle") {
         const L = layoutRef.current;
         if (!drag.moved) {
@@ -489,7 +559,9 @@ export default function Floorplan(p: Props) {
           setDrag({ ...drag, moved: true });
         }
         if (drag.kind === "vertex") {
-          const v = (L.room.vertices_m as [number, number][]).map((q) => [q[0], q[1]] as [number, number]);
+          const base = outlinePts(L, drag.owner);
+          if (!base) return;
+          const v = base.map((q) => [q[0], q[1]] as Vec);
           const k = drag.index;
           if (!v[k]) return;
           const st = e.altKey ? 0.01 : 0.1;
@@ -503,7 +575,7 @@ export default function Floorplan(p: Props) {
           }
           if (v[k][0] === nx && v[k][1] === ny) return;
           v[k] = [nx, ny];
-          p.onPreview?.(setVertices(L, v));
+          p.onPreview?.(setPts(L, drag.owner, v));
           return;
         }
         if (drag.h === "x1" || drag.h === "x2") {
@@ -537,18 +609,22 @@ export default function Floorplan(p: Props) {
         const f = L.room.features.find((ff) => ff.id === drag.id);
         if (!f || f.type === "window_wall" || (f.x === nx && f.y === ny)) return;
         const mx = nx - (f.x ?? 0), my = ny - (f.y ?? 0);
-        const moved = (ff: Feature): Feature => ({
-          ...ff, x: nx, y: ny,
-          ...(ff.type === "stairs" && ff.landing_x != null ? { landing_x: round(ff.landing_x + mx, 2) } : {}),
-          ...(ff.type === "stairs" && ff.landing_y != null ? { landing_y: round(ff.landing_y + my, 2) } : {}),
-        });
         p.onPreview?.({
           ...L,
-          room: { ...L.room, features: L.room.features.map((ff) => (ff.id === drag.id ? moved(ff) : ff)) },
+          room: { ...L.room, features: L.room.features.map((ff) => (ff.id === drag.id ? { ...moveFeature(ff, mx, my), x: nx, y: ny } : ff)) },
         });
       }
     };
-    const up = () => setDrag(null);
+    const up = () => {
+      if (drag.kind === "draw") {
+        const w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
+        if (w >= 0.2 && h >= 0.2)
+          p.onDrawShape?.(drag.tool === "rect"
+            ? rectOutline(drag.x0, drag.y0, drag.x1, drag.y1)
+            : ellipseOutline(round((drag.x0 + drag.x1) / 2, 2), round((drag.y0 + drag.y1) / 2, 2), round(w / 2, 2), round(h / 2, 2)), true);
+      }
+      setDrag(null);
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     return () => {
@@ -636,13 +712,34 @@ export default function Floorplan(p: Props) {
           </g>
         );
       case "entry_door": {
-        const e = nearestEdge(poly, f.x!, f.y!);
+        const e0 = nearestEdge(poly, f.x!, f.y!);
+        const e = f.rotation_deg != null ? { ...e0, angle: f.rotation_deg } : e0;
+        if (f.swing) {
+          const w = f.width_m ?? 0.9, s = f.swing;
+          const hinges = f.hinge === "both" ? [[-w / 2, w / 2], [w / 2, w / 2]] : f.hinge === "end" ? [[w / 2, w]] : [[-w / 2, w]];
+          return (
+            <g key={f.id} className={`${cls} swing-door`} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${e.angle})`}>
+              <rect x={-w / 2} y={-0.12} width={w} height={0.24} className="door-hit" />
+              <line x1={-w / 2} x2={w / 2} y1={0} y2={0} className="door-gap" />
+              {hinges.map(([hx, L], k) => {
+                const dir = hx < 0 ? 1 : -1;
+                return (
+                  <g key={k}>
+                    <line x1={hx} y1={0} x2={hx} y2={s * L} className="door-leaf" />
+                    <path d={`M ${hx} ${s * L} A ${L} ${L} 0 0 ${(s > 0) === (dir > 0) ? 0 : 1} ${hx + dir * L} 0`} className="door-arc" />
+                  </g>
+                );
+              })}
+              <title>{`${f.label ?? f.id}${f.role === "internal" ? " · door inside the building" : f.role ? ` · ${f.role === "both" ? "entrance and exit" : f.role}` : ""}, ${w.toFixed(2)} m`}</title>
+            </g>
+          );
+        }
         const w = f.width_m ?? 1.2;
         return (
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${e.angle})`}>
-            <rect x={-w / 2} y={-0.18} width={w} height={0.36} className="door" />
-            <text y={0.75} className="flabel" transform={`rotate(${-e.angle} 0 0.75)`}>DOOR</text>
-            <title>{`${f.id} · entry door ${w} m`}</title>
+            <rect x={-w / 2} y={-0.18} width={w} height={0.36} className={`door ${f.role ?? ""}`} />
+            <text y={0.75} className="flabel" transform={`rotate(${-e.angle} 0 0.75)`}>{f.role === "entrance" ? "IN" : f.role === "exit" ? "OUT" : "DOOR"}</text>
+            <title>{`${f.label ?? f.id} · ${f.role === "entrance" ? "entrance only" : f.role === "exit" ? "exit only" : "door"}, ${w} m wide`}</title>
           </g>
         );
       }
@@ -662,14 +759,17 @@ export default function Floorplan(p: Props) {
         return (
           <g key={f.id} className={cls} onPointerDown={down}>
             <circle cx={f.x} cy={f.y} r={0.22} className="outlet" />
-            <text x={f.x} y={(f.y ?? 0) + 0.09} className="outlet-icon">⚡</text>
+            <line x1={f.x! - 0.06} x2={f.x! - 0.06} y1={f.y! - 0.07} y2={f.y! + 0.07} className="outlet-pin" />
+            <line x1={f.x! + 0.06} x2={f.x! + 0.06} y1={f.y! - 0.07} y2={f.y! + 0.07} className="outlet-pin" />
             <title>{`${f.id} · power outlet (3 m reach)`}</title>
           </g>
         );
       case "column":
         return (
           <g key={f.id} className={cls} onPointerDown={down}>
-            <circle cx={f.x} cy={f.y} r={f.radius_m ?? 0.3} className="column" />
+            {f.width_m
+              ? <rect x={f.x! - f.width_m / 2} y={f.y! - f.width_m / 2} width={f.width_m} height={f.width_m} className="column" />
+              : <circle cx={f.x} cy={f.y} r={f.radius_m ?? 0.3} className="column" />}
             <title>{`${f.id} · structural column`}</title>
           </g>
         );
@@ -741,22 +841,47 @@ export default function Floorplan(p: Props) {
           <g key={f.id} className={cls} onPointerDown={down} transform={`translate(${f.x} ${f.y}) rotate(${f.rotation_deg ?? 0})`}>
             <rect x={-w / 2} y={-d / 2} width={w} height={d} className="elevator" />
             <line x1={0} y1={-d / 2} x2={0} y2={d / 2} className="elevator-door" />
-            <text className="flabel" y={0.12} fontSize={0.34} transform={`rotate(${-(f.rotation_deg ?? 0)})`}>LIFT ⇅</text>
-            <title>{`${f.id} · ${f.label ?? "elevator"} — step-free access (not used for fire egress)`}</title>
+            <text className="flabel" y={0.12} fontSize={0.34} transform={`rotate(${-(f.rotation_deg ?? 0)})`}>LIFT</text>
+            <title>{`${f.id} · ${f.label ?? "elevator"} — step-free access`}</title>
+          </g>
+        );
+      }
+      case "wall": {
+        const o = featureOutline(f);
+        const pts = f.vertices_m && f.vertices_m.length >= 2 ? f.vertices_m : o ? outlinePolygon(o) : [];
+        const closed = !!o && !isOpen(o);
+        return (
+          <g key={f.id} className={`${cls} inner-wall`} onPointerDown={down}>
+            <path d={svgPath(pts, closed)} className="curtain-hit" />
+            <path d={svgPath(pts, closed)} className="inner-wall-line" style={{ strokeWidth: f.width_m ?? 0.15 }} />
+            <title>{`${f.label ?? "Wall"} · ${(f.width_m ?? 0.15).toFixed(2)} m thick; blocks walking and about ${f.acoustic_loss_db ?? 10} dB of sound`}</title>
+          </g>
+        );
+      }
+      case "curtain": {
+        const o = featureOutline(f);
+        const pts = f.vertices_m && f.vertices_m.length >= 2 ? f.vertices_m : o ? outlinePolygon(o) : [];
+        const closed = !!o && !isOpen(o);
+        return (
+          <g key={f.id} className={`${cls} curtain`} onPointerDown={down}>
+            <path d={svgPath(pts, closed)} className="curtain-hit" />
+            <path d={wavyPath(pts, closed)} className="curtain-line" />
+            <title>{`${f.label ?? "Curtain"} · people can push through but prefer to go around; about ${f.acoustic_loss_db ?? 6} dB less sound through it`}</title>
           </g>
         );
       }
       case "zone": {
-        const r = f.radius_m;
         const kind = f.zone_kind;
-        const zw = r ? 2 * r : f.width_m ?? 4, zd = r ? 2 * r : f.depth_m ?? 4;
-        const name = kind === "calm" ? `🌿 ${f.label ?? "Calm area"}` : kind === "loud" ? `🔊 ${f.label ?? "Loud area"}` : "";
-        const tip = kind === "calm" ? "Calm area: quiet study, no calls" : kind === "loud" ? "Loud area: group work, calls and talking allowed"
-          : "floor finish only, no effect on simulation";
+        const o = featureOutline(f);
+        const pts = f.vertices_m && f.vertices_m.length >= 3 ? f.vertices_m : o ? outlinePolygon(o) : [];
+        const tone = f.solid ? AREA_TONES.solid : kind ? AREA_TONES[kind] : AREA_TONES.floor;
+        const fill = (f.solid || !kind) && f.color ? f.color : tone.fill;
+        const tip = f.solid ? "solid: people walk around it" : kind === "calm" ? "calm area: quiet study, no calls"
+          : kind === "loud" ? "loud area: group work, calls and talking allowed" : "floor finish only, no effect on people";
         return (
-          <g key={f.id} className={cls} onPointerDown={down}>
-            {r ? <circle cx={f.x} cy={f.y} r={r} className={`zone ${kind ?? ""}`} />
-              : <rect x={f.x! - zw / 2} y={f.y! - zd / 2} width={zw} height={zd} className={`zone ${kind ?? ""}`} rx={kind ? 0.25 : 0} />}
+          <g key={f.id} className={`${cls} area ${f.solid ? "solid" : kind ?? "floor"}`} onPointerDown={down}>
+            <path d={svgPath(pts)} className="area-shape" fill={fill} stroke={tone.stroke} />
+            {f.solid && <path d={svgPath(pts)} fill="url(#hatch-solid)" pointerEvents="none" />}
             <title>{`${f.label ?? f.id} · ${tip}`}</title>
           </g>
         );
@@ -812,7 +937,7 @@ export default function Floorplan(p: Props) {
             <g transform={`rotate(${-rot})`} pointerEvents="none">
               <text className="flabel stair-label" y={0.1} fontSize={0.36}>{role === "entrance" ? `IN ${arrow(1)}` : role === "exit" ? `OUT ${arrow(-1)}` : "STAIRS"}</text>
             </g>
-            <title>{`${f.id} · ${f.label ?? "stairs"} (${role}) — egress target`}</title>
+            <title>{`${f.id} · ${f.label ?? "stairs"} (${role})`}</title>
           </g>
         );
       }
@@ -852,7 +977,8 @@ export default function Floorplan(p: Props) {
   function softSeat(it: Item) {
     const { width: w, depth: d, height: h } = it.dimensions_m;
     const cap = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
-    if (it.shape === "circle" || h >= 1.4 || it.properties.is_call_pod || cap <= 0 || seatingStyle(it) !== "none") return null;
+    if (it.shape === "circle" || h >= 1.4 || it.properties.is_call_pod || cap <= 0 || seatingStyle(it) !== "none" || it.decor) return null;
+    if (cap === 1 && Math.max(w, d) <= 0.6) return null;
     const horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w;
     const bench = (it.label || "").toLowerCase().includes("bench");
     const t = (it.rotation_deg * Math.PI) / 180;
@@ -877,6 +1003,28 @@ export default function Floorplan(p: Props) {
     return <g transform={horiz ? undefined : "rotate(90)"} pointerEvents="none">{g}</g>;
   }
 
+  function decor(it: Item) {
+    const { width: w, depth: d } = it.dimensions_m;
+    if (it.decor === "stage") {
+      const [nx, ny] = it.modules ?? [Math.max(1, Math.round(w / 0.445)), Math.max(1, Math.round(d / 0.445))];
+      const g: JSX.Element[] = [];
+      for (let k = 1; k < nx; k++) g.push(<line key={`x${k}`} x1={-w / 2 + (w * k) / nx} x2={-w / 2 + (w * k) / nx} y1={-d / 2} y2={d / 2} className="stage-grid" />);
+      for (let k = 1; k < ny; k++) g.push(<line key={`y${k}`} y1={-d / 2 + (d * k) / ny} y2={-d / 2 + (d * k) / ny} x1={-w / 2} x2={w / 2} className="stage-grid" />);
+      return <g pointerEvents="none">{g}</g>;
+    }
+    if (it.decor === "table_tennis") {
+      const long = d >= w;
+      return (
+        <g pointerEvents="none" className="tt">
+          <rect x={-w / 2 + 0.03} y={-d / 2 + 0.03} width={w - 0.06} height={d - 0.06} className="tt-edge" />
+          {long ? <line x1={-w / 2} x2={w / 2} y1={0} y2={0} className="tt-net" /> : <line y1={-d / 2} y2={d / 2} x1={0} x2={0} className="tt-net" />}
+          {long ? <line y1={-d / 2} y2={d / 2} x1={0} x2={0} className="tt-mid" /> : <line x1={-w / 2} x2={w / 2} y1={0} y2={0} className="tt-mid" />}
+        </g>
+      );
+    }
+    return null;
+  }
+
   function distToRoomEdge(pt: [number, number]) {
     const poly = p.layout.room.vertices_m;
     let best = Infinity;
@@ -896,7 +1044,8 @@ export default function Floorplan(p: Props) {
     const { fill, label } = itemFill(it);
     const mode = activeMode(it, p.minute);
     const tall = h >= 1.4;
-    const icons = `${it.properties.has_power ? "⚡" : ""}${it.properties.has_writable_surface ? "✎" : ""}${it.properties.circular_repo_item ? "♻" : ""}`;
+    const quiet = !!it.decor || (Math.max(w, d) <= 0.6 && (mode?.seat_capacity ?? 0) <= 1);
+    const marks = quiet ? [] : [it.properties.has_power && "power", it.properties.has_writable_surface && "write"].filter(Boolean) as string[];
     const m = metrics[it.id];
     const tip = [
       `${it.label || it.id} (${it.id})`,
@@ -918,14 +1067,25 @@ export default function Floorplan(p: Props) {
           <rect x={-w / 2} y={-d / 2} width={w} height={d} fill={fill} rx={it.properties.is_call_pod ? 0.15 : 0.04} />
         )}
         {tall && <rect x={-w / 2} y={-d / 2} width={w} height={d} fill="url(#hatch)" pointerEvents="none" />}
+        {decor(it)}
         {softSeat(it)}
         <g transform={`rotate(${-it.rotation_deg})`} pointerEvents="none">
           {p.liveDb || fs === 0 ? null : label ? (
             <text className="ilabel strong" y={fs * 0.35} fontSize={fs * 1.15}>{label}</text>
           ) : (
             <>
-              {mode && mode.seat_capacity > 0 && <text className="ilabel" y={icons ? -fs * 0.1 : fs * 0.35} fontSize={fs}>{mode.seat_capacity}</text>}
-              {icons && <text className="ilabel icons" y={mode && mode.seat_capacity > 0 ? fs * 0.95 : fs * 0.35} fontSize={fs * 0.8}>{icons}</text>}
+              {mode && mode.seat_capacity > 0 && !quiet && <text className="ilabel" y={marks.length ? -fs * 0.1 : fs * 0.35} fontSize={fs}>{mode.seat_capacity}</text>}
+              {marks.length > 0 && (
+                <g transform={`translate(${-((marks.length - 1) * fs * 0.45)} ${mode && mode.seat_capacity > 0 ? fs * 0.62 : 0}) scale(${fs * 0.034})`} className="item-marks">
+                  {marks.map((m, k) => (
+                    <g key={m} transform={`translate(${k * 26} 0)`}>
+                      {m === "power"
+                        ? <path d="M2 -9 L-5 2 L0 2 L-2 9 L5 -2 L0 -2 Z" className="mark-power" />
+                        : <path d="M-6 6 L-5 2 L3 -6 L6 -3 L-2 5 Z" className="mark-write" />}
+                    </g>
+                  ))}
+                </g>
+              )}
             </>
           )}
         </g>
@@ -995,11 +1155,22 @@ export default function Floorplan(p: Props) {
     if (!canEdit) return null;
     const hs = 9 * handleScale;
     const out: JSX.Element[] = [];
-    if (p.wallEdit) {
-      const ccw = polyArea2(poly) > 0;
-      const vsel = p.selection?.kind === "vertex" ? +p.selection.id : -1;
-      poly.forEach((a, i) => {
-        const b = poly[(i + 1) % poly.length];
+    const outlineHandles = (owner?: string) => {
+      const pts = outlinePts(p.layout, owner);
+      if (!pts) return null;
+      const open = isOpen(getOutline(p.layout, owner));
+      const ccw = polyArea2(pts) > 0;
+      const vsel = p.selection?.kind === "vertex" && p.selection.owner === owner ? +p.selection.id : -1;
+      const word = owner ? "point" : "corner";
+      if (owner) {
+        const f = room.features.find((x) => x.id === owner);
+        const flat = f?.vertices_m ?? outlinePolygon({ kind: "polygon", points: pts, open });
+        out.push(<path key="outl" d={svgPath(pts, !open)} className="shape-guide" />);
+        if (f?.type !== "curtain" && f?.type !== "wall") out.push(<path key="flat" d={svgPath(flat)} className="sel-outline" />);
+      }
+      pts.forEach((a, i) => {
+        if (open && i === pts.length - 1) return;
+        const b = pts[(i + 1) % pts.length];
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         if (L * ppm > 48) {
@@ -1015,20 +1186,31 @@ export default function Floorplan(p: Props) {
         }
         if (L * ppm > 22)
           out.push(
-            <circle key={`mid${i}`} cx={mx} cy={my} r={hs * 0.5} className="wall-mid" onPointerDown={(e) => insertVertex(e, i)}>
-              <title>Drag to add a corner here</title>
+            <circle key={`mid${i}`} cx={mx} cy={my} r={hs * 0.5} className="wall-mid" onPointerDown={(e) => insertVertex(e, i, owner)}>
+              <title>{`Drag to add a ${word} here`}</title>
             </circle>,
           );
       });
-      poly.forEach((a, i) =>
+      pts.forEach((a, i) =>
         out.push(
-          <circle key={`v${i}`} cx={a[0]} cy={a[1]} r={hs * 0.7} className={`wall-vertex ${i === vsel ? "sel" : ""}`}
-            onPointerDown={(e) => startVertex(e, i)} onDoubleClick={(e) => { e.stopPropagation(); removeVertex(i); }}>
-            <title>{`Corner ${i + 1}: ${a[0].toFixed(2)}, ${a[1].toFixed(2)} m — drag to move, double-click to remove`}</title>
+          <circle key={`v${i}`} cx={a[0]} cy={a[1]} r={hs * 0.7} className={`wall-vertex ${owner ? "pt" : ""} ${i === vsel ? "sel" : ""}`}
+            onPointerDown={(e) => startVertex(e, i, owner)} onDoubleClick={(e) => { e.stopPropagation(); removeVertex(i, owner); }}>
+            <title>{`${word[0].toUpperCase() + word.slice(1)} ${i + 1}: ${a[0].toFixed(2)}, ${a[1].toFixed(2)} m — drag to move, double-click to remove`}</title>
           </circle>,
         ),
       );
       return <g className="edit-layer">{out}</g>;
+    };
+    if (wallEdit) return outlineHandles();
+    if (tool !== "select") return null;
+    {
+      const s0 = p.selection;
+      const owner = s0?.kind === "vertex" ? s0.owner : s0?.kind === "feature" ? s0.id : undefined;
+      const f = owner ? room.features.find((x) => x.id === owner) : undefined;
+      if (f && (f.type === "zone" || f.type === "curtain" || f.type === "wall")) {
+        const o = featureOutline(f);
+        if (o?.kind === "polygon") return outlineHandles(owner);
+      }
     }
     const sel = p.selection;
     if (!sel || sel.kind === "vertex") return null;
@@ -1100,16 +1282,80 @@ export default function Floorplan(p: Props) {
   })();
 
   const scaleLen = NICE_LENGTHS.filter((L) => L * ppm <= 150).pop() ?? NICE_LENGTHS[0];
+
+  const draft = (() => {
+    const fs = 11 * handleScale;
+    if (drag?.kind === "draw") {
+      const x0 = Math.min(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1);
+      const w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
+      return (
+        <g className="draft" pointerEvents="none">
+          {drag.tool === "rect"
+            ? <rect x={x0} y={y0} width={w} height={h} className="draft-shape" />
+            : <ellipse cx={x0 + w / 2} cy={y0 + h / 2} rx={w / 2} ry={h / 2} className="draft-shape" />}
+          <text x={x0 + w / 2} y={y0 + h + 16 * handleScale} className="dim-label" style={{ fontSize: `${fs}px` }}>{`${w.toFixed(2)} × ${h.toFixed(2)} m`}</text>
+        </g>
+      );
+    }
+    if (tool === "polygon" && (pen.length || hover)) {
+      const pts = hover ? [...pen, hover] : pen;
+      const last = pen[pen.length - 1];
+      const closing = !!hover && pen.length >= 3 && Math.hypot(hover[0] - pen[0][0], hover[1] - pen[0][1]) * ppm < 10;
+      return (
+        <g className="draft" pointerEvents="none">
+          {pts.length >= 3 && <path d={svgPath(pts)} className="draft-fill" />}
+          <polyline points={pts.map((q) => q.join(",")).join(" ")} className="draft-line" />
+          {pen.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={(i === 0 && closing ? 6 : 4) * handleScale} className={`draft-pt ${i === 0 ? "first" : ""}`} />)}
+          {hover && last && (
+            <text x={(hover[0] + last[0]) / 2} y={(hover[1] + last[1]) / 2 - 8 * handleScale} className="dim-label" style={{ fontSize: `${fs}px` }}>
+              {`${Math.hypot(hover[0] - last[0], hover[1] - last[1]).toFixed(2)} m`}
+            </text>
+          )}
+          {hover && !pen.length && <circle cx={hover[0]} cy={hover[1]} r={3 * handleScale} className="draft-pt" />}
+        </g>
+      );
+    }
+    return null;
+  })();
+
   return (
-    <div className="fp-wrap">
-    <svg ref={svgRef} className={`floorplan ${p.wallEdit && canEdit ? "walls-mode" : ""}`} viewBox={vb.join(" ")} preserveAspectRatio="xMidYMid meet"
+    <div className={`fp-wrap ${dropping ? "dropping" : ""}`}
+      onDragOver={(e) => {
+        if (!p.onDropEntry || !e.dataTransfer.types.includes(LIB_MIME)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        if (!dropping) setDropping(true);
+      }}
+      onDragLeave={(e) => { if (!(e.currentTarget as Element).contains(e.relatedTarget as Node)) setDropping(false); }}
+      onDrop={(e) => {
+        setDropping(false);
+        const id = e.dataTransfer.getData(LIB_MIME);
+        if (!id || !p.onDropEntry) return;
+        e.preventDefault();
+        const w = toWorld(e);
+        p.onDropEntry(id, w.x, w.y);
+      }}>
+    <svg ref={svgRef} className={`floorplan tool-${canEdit ? tool : "none"} ${wallEdit && canEdit ? "walls-mode" : ""}`} viewBox={vb.join(" ")} preserveAspectRatio="xMidYMid meet"
       style={{ aspectRatio: `${fit.w} / ${fit.h}` }} role="img"
       aria-label={`Floorplan of ${p.layout.name ?? p.layout.layout_id}: ${p.layout.items.length} furniture items${p.overlay !== "none" ? `, ${p.overlay} overlay` : ""}`}
-      onPointerDown={(e) => { if (e.button !== 1 && !spaceRef.current) p.onSelect(null); panStart(e); }}
-      onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd}>
+      onPointerDown={(e) => {
+        if (canEdit && drawing && e.button === 0 && !spaceRef.current) { startDraw(e); return; }
+        if (e.button !== 1 && !spaceRef.current && tool !== "pan") p.onSelect(null);
+        panStart(e);
+      }}
+      onPointerMove={(e) => {
+        if (canEdit && tool === "polygon") setHover(penPoint(e));
+        panMove(e);
+      }}
+      onPointerLeave={() => { if (tool === "polygon") setHover(null); }}
+      onDoubleClick={() => { if (canEdit && tool === "polygon") finishPen(); }}
+      onPointerUp={panEnd} onPointerCancel={panEnd}>
       <defs>
         <pattern id="hatch" width="0.25" height="0.25" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="0.25" stroke="rgba(255,255,255,0.35)" strokeWidth="0.08" />
+        </pattern>
+        <pattern id="hatch-solid" width="0.2" height="0.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="0.2" stroke="rgba(60,56,52,0.22)" strokeWidth="0.03" />
         </pattern>
       </defs>
       <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-floor" />
@@ -1118,11 +1364,31 @@ export default function Floorplan(p: Props) {
         <image key={k} href={im.href} x={im.x0} y={im.y0} width={im.nx * im.cell} height={im.ny * im.cell}
           preserveAspectRatio="none" style={{ imageRendering: "auto" }} pointerEvents="none" />
       ))}
-      {egressImg && (
-        <image href={egressImg.href} x={egressImg.x0} y={egressImg.y0} width={egressImg.nx * egressImg.cell}
-          height={egressImg.ny * egressImg.cell} preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} pointerEvents="none" />
-      )}
-      <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />
+      {room.open_edges?.length ? (() => {
+        const onSeg = (q: [number, number], s: number[]) => {
+          const [x1, y1, x2, y2] = s, dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((q[0] - x1) * dx + (q[1] - y1) * dy) / L2));
+          return Math.hypot(q[0] - (x1 + t * dx), q[1] - (y1 + t * dy)) < 0.012;
+        };
+        const walls: string[] = [], open: JSX.Element[] = [];
+        let run: [number, number][] = [];
+        const flush = () => { if (run.length > 1) walls.push(run.map((v) => v.join(",")).join(" ")); run = []; };
+        const start = poly.findIndex((a, i) => { const b = poly[(i + 1) % poly.length]; return room.open_edges!.some((s) => onSeg(a, s) && onSeg(b, s)); });
+        for (let k = 0; k < poly.length; k++) {
+          const i = ((start < 0 ? 0 : start + 1) + k) % poly.length;
+          const a = poly[i], b = poly[(i + 1) % poly.length];
+          if (room.open_edges!.some((s) => onSeg(a, s) && onSeg(b, s))) {
+            flush();
+            open.push(<line key={`oe${i}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="room-open-edge" />);
+          } else {
+            if (!run.length) run.push(a);
+            run.push(b);
+          }
+        }
+        flush();
+        if (start < 0) return <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />;
+        return <>{walls.map((w, k) => <polyline key={k} points={w} className="room-wall" />)}{open}</>;
+      })() : <polygon points={poly.map((v) => v.join(",")).join(" ")} className="room-wall" />}
       {room.features.filter((f) => f.type === "zone").map(renderFeature)}
       {room.features.filter((f) => !["power_outlet", "tray_station", "zone"].includes(f.type)).map(renderFeature)}
       {room.features.filter((f) => f.type === "tray_station").map(renderFeature)}
@@ -1149,18 +1415,29 @@ export default function Floorplan(p: Props) {
       {p.layout.items.map(renderItem)}
       {!p.liveDots && room.features.filter((f) => f.type === "power_outlet").map(renderFeature)}
       {markers}
-      {room.features.filter((f) => f.type === "zone" && f.zone_kind && f.x != null).map((f) => {
-        const zw = f.radius_m ? 2 * f.radius_m : f.width_m ?? 4, zd = f.radius_m ? 2 * f.radius_m : f.depth_m ?? 4;
-        const name = `${f.zone_kind === "calm" ? "🌿" : "🔊"} ${f.label ?? (f.zone_kind === "calm" ? "Calm area" : "Loud area")}`;
-        const r = fitLabel(name, zw * 0.85, Math.min(1.2, zd * 0.4), ppm);
+      {room.features.filter((f) => f.type === "zone" && f.x != null && (f.zone_kind || f.label)
+        && !(canEdit && ((p.selection?.kind === "feature" && p.selection.id === f.id) || (p.selection?.kind === "vertex" && p.selection.owner === f.id)))).map((f) => {
+        const zw = f.width_m ?? (f.radius_m ? 2 * f.radius_m : 4), zd = f.depth_m ?? (f.radius_m ? 2 * f.radius_m : 4);
+        const name = f.label ?? (f.zone_kind === "calm" ? "Calm area" : f.zone_kind === "loud" ? "Loud area" : "");
+        if (!name) return null;
+        if (!f.zone_kind)
+          return (
+            <g key={`zt${f.id}`} transform={`translate(${f.label_at?.[0] ?? f.x} ${f.label_at?.[1] ?? f.y})`} pointerEvents="none">
+              <FitText text={name} w={zw * 0.8} h={Math.min(0.9, zd * 0.5)} ppm={ppm} cls={`area-label ${f.solid ? "solid" : "floor"}`} />
+            </g>
+          );
+        const r = fitLabel(name, zw * 0.8, Math.min(1.1, zd * 0.4), ppm);
         if (!r) return null;
-        const tw = Math.max(...r.lines.map((l) => [...l].length)) * CHAR_W * r.fs + 0.3;
-        const th = r.lines.length * r.fs * 1.12 + 0.18;
-        const cy = f.y! - zd / 2 + th / 2 + 0.12;
+        const tw = Math.max(...r.lines.map((l) => [...l].length)) * CHAR_W * r.fs + r.fs * 1.6;
+        const th = r.lines.length * r.fs * 1.12 + 0.16;
+        const cy = f.y! - zd / 2 + th / 2 + 0.14;
         return (
           <g key={`zt${f.id}`} transform={`translate(${f.x} ${cy})`} pointerEvents="none" className="zone-tag">
             <rect x={-tw / 2} y={-th / 2} width={tw} height={th} rx={th / 2} className={`zone-pill ${f.zone_kind}`} />
-            <FitText text={name} w={zw * 0.85} h={Math.min(1.2, zd * 0.4)} ppm={ppm} cls={`zone-label ${f.zone_kind}`} />
+            <circle cx={-tw / 2 + r.fs * 0.75} cy={0} r={r.fs * 0.22} className={`zone-dot ${f.zone_kind}`} />
+            <g transform={`translate(${r.fs * 0.4} 0)`}>
+              <FitText text={name} w={zw * 0.8} h={Math.min(1.1, zd * 0.4)} ppm={ppm} cls={`zone-label ${f.zone_kind}`} />
+            </g>
           </g>
         );
       })}
@@ -1169,6 +1446,7 @@ export default function Floorplan(p: Props) {
           className="joined-tables" pointerEvents="none" />
       ))}
       {editLayer}
+      {draft}
       {p.liveDots && (
         <g className="live-people" pointerEvents="none">
           {p.liveDots.map((d) => (
@@ -1178,10 +1456,10 @@ export default function Floorplan(p: Props) {
       )}
     </svg>
     <div className="fp-zoom" role="group" aria-label="Zoom">
-      <button type="button" aria-label="Zoom in" onClick={() => zoomCenter(1.4)}>+</button>
+      <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCenter(1.4)}><Icon name="plus" /></button>
       <span className="fp-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom out" onClick={() => zoomCenter(1 / 1.4)}>−</button>
-      <button type="button" aria-label="Fit to screen" className="fp-fit" onClick={() => setView(null)}>Fit</button>
+      <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCenter(1 / 1.4)}><Icon name="minus" /></button>
+      <button type="button" aria-label="Fit to screen" title="Fit to screen" className="fp-fit" onClick={() => setView(null)}><Icon name="fit" /></button>
     </div>
     <div className="fp-scale" aria-label={`Scale: the bar is ${scaleLen} m long`}>
       <div className="fp-scale-bar" style={{ width: `${scaleLen * ppm}px` }} />

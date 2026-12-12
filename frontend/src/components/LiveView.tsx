@@ -3,6 +3,7 @@ import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
 import { chairSpots, clockToMin, seatingStyle, sitOnSpots, heat, heatRgb, JOURNEY, JOURNEY_COLOR, journeyStep, loudness, minToClock, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan from "./Floorplan";
 import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
+import { Icon } from "../icons";
 
 interface Props {
   result: SimResult;
@@ -355,7 +356,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
       <div className="live-main">
         <div className="live-controls">
           <button className="primary play" onClick={() => { if (t >= T - 1) setT(0); setPlaying(!playing); }} aria-label={playing ? "Pause" : "Play"}>
-            {playing ? "❚❚ Pause" : "▶ Play"}
+            {playing ? <><Icon name="pause" size={14} /> Pause</> : <><Icon name="play" size={14} /> Play</>}
           </button>
           <div className="clock" aria-live="off">{clockFull}</div>
           <input className="timeline" type="range" min={0} max={T - 1} step={1} value={m0}
@@ -422,7 +423,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
             <div className="now-row"><span>Waiting at the spiral stairs</span><b className={stairWait[0] + stairWait[1] >= 8 ? "bad" : ""}>{stairWait[0]} up · {stairWait[1]} down</b></div>
           )}
           <div className={`now-food ${hotFood ? "hot" : "bakery"}`}>
-            {hotFood ? "🍽 Hot food is being served (from 11:00)" : "🥐 Before 11:00: croissants, pastries & coffee only"}
+            {hotFood ? "Hot food is being served (from 11:00)" : "Before 11:00: croissants, pastries and coffee only"}
           </div>
         </div>
 
@@ -468,7 +469,7 @@ export default function LiveView({ result, layout, personas, onMinute, simple }:
               <b className="jcount">{counts[j.key] ?? 0}</b>
             </li>
           ))}
-          <li className="exit-step"><span className="jnum exit">✓</span><span className="jlabel">Exit</span></li>
+          <li className="exit-step"><span className="jnum exit"><Icon name="check" size={12} strokeWidth={2.4} /></span><span className="jlabel">Exit</span></li>
         </ol>
         <p className="muted small">Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue.</p>
 

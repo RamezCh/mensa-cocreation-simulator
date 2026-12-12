@@ -70,6 +70,13 @@ class AcousticField:
             for k, it in enumerate(items)
             if it.dimensions_m.height >= BARRIER_MIN_HEIGHT_M and it.properties.acoustic_loss_db > 0
         ]
+        self.curtains = []
+        for f in layout.room.features:
+            segs = G.line_segments(f)
+            if segs is not None:
+                default = WALL_LOSS_DB if f.type == "wall" else G.CURTAIN_DEFAULT_LOSS_DB
+                loss = f.acoustic_loss_db if f.acoustic_loss_db is not None else default
+                self.curtains.append((segs, float(loss)))
         self.enclosures = {k: float(it.properties.acoustic_loss_db) for k, it in enumerate(items)
                            if it.properties.is_call_pod}
 
@@ -107,6 +114,8 @@ class AcousticField:
             hit = G.segments_hit_polygon(A, B, poly)
             hit &= (si != k) & (li != k)
             att += loss * hit
+        for segs, loss in self.curtains:
+            att += loss * G.segments_cross_polyline(A, B, segs)
         for k, loss in self.enclosures.items():
             att += loss * (((si == k) | (li == k)) & (si != li))
         if len(self.room_poly) > 4 or not _is_convex(self.room_poly):
