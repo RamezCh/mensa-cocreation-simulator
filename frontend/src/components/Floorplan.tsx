@@ -38,7 +38,7 @@ interface Props {
 
 export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "wall" | "walls";
 
-export type LiveDot = { k: string; x: number; y: number; c: string; r?: number; tip?: string };
+export type LiveDot = { k: string; x: number; y: number; c: string; r?: number; tip?: string; shape?: "chair" };
 
 /** A tiny store for the moving dots of the live view. The live view sets new dots every frame;
  *  only <LiveDotsLayer> listens, so the rest of the floor plan (walls, furniture, labels) stays put. */
@@ -54,7 +54,9 @@ function LiveDotsLayer({ source }: { source: LiveDotsSource }) {
   const dots = useSyncExternalStore(source.subscribe, source.get);
   return (
     <g className="live-people" pointerEvents="none">
-      {dots.map((d) => <circle key={d.k} cx={d.x} cy={d.y} r={d.r ?? 0.2} fill={d.c} className="person" />)}
+      {dots.map((d) => d.shape === "chair"
+        ? <rect key={d.k} x={d.x - 0.22} y={d.y - 0.22} width={0.44} height={0.44} rx={0.06} fill={d.c} className="carried-chair" />
+        : <circle key={d.k} cx={d.x} cy={d.y} r={d.r ?? 0.2} fill={d.c} className="person" />)}
     </g>
   );
 }

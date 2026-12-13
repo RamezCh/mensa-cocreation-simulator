@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
 import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
-import Floorplan, { LiveDotsSource } from "./Floorplan";
+import Floorplan, { LiveDotsSource, type LiveDot } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
 import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
 import { Icon } from "../icons";
@@ -24,6 +24,10 @@ const SPEEDS = [
 ];
 type Heat = "none" | "traffic" | "noise" | "both";
 const TRAFFIC_WINDOW_MIN = 15;
+/** Simulated minutes a carried chair takes on screen, and a modular chair to turn. */
+const CARRY_MIN = 1.5;
+const TURN_MIN = 0.8;
+
 const JUMPS = [
   { m: 30, label: "08:30 breakfast" },
   { m: 180, label: "11:00 hot food opens" },
@@ -275,7 +279,12 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           const cluster = joinedAt(gi, m);
           const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
           const spots = cluster
-            ? cluster.flatMap((i) => (items[i] ? chairSpots(items[i], Math.max(1, seatsNow(items[i], m, ex?.[i] ?? 0))) : []))
+            ? cluster.flatMap((i) => {
+              const ci = items[i];
+              if (!ci) return [];
+              const nI = Math.max(1, seatsNow(ci, m, ex?.[i] ?? 0));
+              return seatingStyle(ci) === "none" ? sitOnSpots(ci, nI) : chairSpots(ci, nI);   // a seat itself: sit on it
+            })
             : seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
           const here = bits.length ? bits.length : size;
           for (let k = 0; k < here; k++) {
@@ -382,7 +391,69 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     if (nav) separate(placed, nav);
     return placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
   }, [minuteState, tau, nav]);
-  useLayoutEffect(() => { dotSource.set(dots); }, [dots, dotSource]);
+  // Chairs being carried: from a nearby table or the storage room to a group's table, and back when it leaves.
+  // Each carry walks the real route and takes CARRY_MIN simulated minutes on screen.
+  const carryPaths = useMemo(() => {
+    const out: { m: number; c: number; path: Pt[]; L: number }[] = [];
+    if (!pb?.chair_carries?.length) return out;
+    let store: Pt | null = pb.storage_xy ?? null;
+    if (store && nav) store = cellCenter(nav, nearestFree(nav, cellOf(nav, store[0], store[1])));   // just outside its door
+    const at = (i: number): Pt | null => (i >= 0 ? (layout.items[i] ? [layout.items[i].x_m, layout.items[i].y_m] : null) : store);
+    for (const [m, from, to, c] of pb.chair_carries) {
+      const a = at(from), b = at(to);
+      if (!a || !b) continue;
+      const path = finder ? finder.path(a, b) : [a, b];
+      out.push({ m, c, path, L: pathLength(path) });
+    }
+    return out;
+  }, [pb, layout, nav, finder]);
+  const carryDots = useMemo(() => {
+    const out: LiveDot[] = [];
+    for (let n = 0; n < carryPaths.length; n++) {
+      const cp = carryPaths[n];
+      if (cp.m > t) break;
+      const p = (t - cp.m) / CARRY_MIN;
+      if (p >= 1) continue;
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;       // ease in and out
+      const [x, y] = pointAlong(cp.path, e * cp.L);
+      for (let k = 0; k < cp.c; k++) out.push({ k: `carry_${n}_${k}`, x: x + 0.3 * k, y: y + 0.12 * k, c: "#e8843c", shape: "chair" });
+    }
+    return out;
+  }, [carryPaths, t]);
+  useLayoutEffect(() => { dotSource.set(carryDots.length ? [...dots, ...carryDots] : dots); }, [dots, carryDots, dotSource]);
+  // Modular chairs a group takes together turn so their open corner faces the middle of the group, and turn back
+  // when the group leaves (the high back is the L on two sides; the seat opens towards the other two).
+  const turnPlans = useMemo(() => {
+    const out: { t0: number; t1: number; i: number; from: number; to: number }[] = [];
+    const its0 = layout.items;
+    for (const [t0, t1, , ...its] of pb?.table_joins ?? []) {
+      const ms = its.filter((i) => its0[i]?.decor === "modular_chair");
+      if (ms.length < 2) continue;
+      const cx = its.reduce((a, i) => a + (its0[i]?.x_m ?? 0), 0) / its.length;
+      const cy = its.reduce((a, i) => a + (its0[i]?.y_m ?? 0), 0) / its.length;
+      for (const i of ms) {
+        const it = its0[i];
+        const want = (Math.atan2(cy - it.y_m, cx - it.x_m) * 180) / Math.PI - 45;   // open corner (local 45°) to the middle
+        const d = ((((want - it.rotation_deg) % 360) + 540) % 360) - 180;              // the short way round
+        out.push({ t0, t1, i, from: it.rotation_deg, to: it.rotation_deg + d });
+      }
+    }
+    return out;
+  }, [pb, layout]);
+  const tq = Math.round(t * 40) / 40;
+  const shownLayout = useMemo(() => {
+    let turned: Map<number, number> | null = null;
+    const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+    for (const r of turnPlans) {
+      if (tq < r.t0 || tq > r.t1 + TURN_MIN) continue;
+      const pin = Math.min(1, (tq - r.t0) / TURN_MIN), pout = tq > r.t1 ? Math.min(1, (tq - r.t1) / TURN_MIN) : 0;
+      const f = ease(pin) * (1 - ease(pout));
+      if (f > 0.001) (turned ??= new Map()).set(r.i, r.from + (r.to - r.from) * f);
+    }
+    if (!turned) return liveLayout;
+    const tm = turned;
+    return { ...liveLayout, items: liveLayout.items.map((it, i) => (tm.has(i) ? { ...it, rotation_deg: tm.get(i)! } : it)) };
+  }, [liveLayout, turnPlans, tq]);
   const heatLayers = useMemo(() => [noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l), [noiseLayer, trafficLayer]);
   const noSelect = useCallback(() => {}, []);
 
@@ -453,7 +524,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
               {heatMode === "both" && <RampLegend title="People walking (purple on top)" low="few" high="many" colors={[0.1, 0.4, 0.7, 1].map((v) => { const c = trafficOverlayRgba(v); return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; })} />}
             </div>
           )}
-          <Floorplan layout={liveLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
+          <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
             heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
         </div>
@@ -507,7 +578,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           <p className="muted small"><i className="joined-swatch" /> {joinedBoxes.length} groups sitting at tables pushed together right now (dashed blue outline).</p>
         )}
         {chairExtra.some((v) => v > 0) && (
-          <p className="muted small"><i className="chair-swatch" /> {chairExtra.filter((v) => v > 0).reduce((a, b) => a + b, 0)} chairs pulled up to other tables right now (orange).</p>
+          <p className="muted small"><i className="chair-swatch" /> {chairExtra.filter((v) => v > 0).reduce((a, b) => a + b, 0)} chairs pulled up to other tables right now (orange). You see them carried over from a nearby table or the storage room, and back when the group leaves; modular chairs turn to face each other when a group takes them together.</p>
         )}
 
         <h3>The visitor journey</h3>

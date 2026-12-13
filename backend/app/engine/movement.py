@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 from typing import Dict
 
+import numpy as np
+
 from .agents import pres
 from .constants import FINAL_STATES, STAIR_COUNTERFLOW_FACTOR, STAIR_COUNTERFLOW_SLOWDOWN
 
@@ -15,13 +17,43 @@ class MovementMixin:
     """
 
     def walk(self, a, b, people: int, per: int):
+        """Add a walk from a to b to the traffic map. The cells a walk crosses only depend on a and b, so they are
+        worked out once per day and reused; the sums come out exactly as walking the samples one by one."""
+        if a[0] == b[0] and a[1] == b[1]:
+            return
+        key = (a[0], a[1], b[0], b[1])
+        tr = self._walk_cache.get(key)
+        if tr is None:
+            tr = self._trace(a, b)
+            self._walk_cache[key] = tr
+        idx, A, K = tr
+        if len(idx):
+            np.add.at(self.traffic[per].reshape(-1), idx, people * A / K)
+
+    def _trace(self, a, b):
+        """Grid cells of the samples along a walk, with each sample's length share (L / cell) and count (k + 1)."""
+        segs = []
         if self.router is not None and math.hypot(b[0] - a[0], b[1] - a[1]) > 0.6:
             pts = self.router.route(a, b)
             if len(pts) > 2:
-                for q in range(1, len(pts)):
-                    self.walk_seg(pts[q - 1], pts[q], people, per)
-                return
-        self.walk_seg(a, b, people, per)
+                segs = [(pts[q - 1], pts[q]) for q in range(1, len(pts))]
+        if not segs:
+            segs = [(a, b)]
+        idx, A, K = [], [], []
+        for p, q in segs:
+            L = math.hypot(q[0] - p[0], q[1] - p[1])
+            if L < 1e-6:
+                continue
+            k = int(math.ceil(L / (self.rcell * 0.5)))
+            for s_ in range(k + 1):
+                f_ = s_ / k
+                i_ = int((p[0] + (q[0] - p[0]) * f_ - self.rx0) / self.rcell)
+                j_ = int((p[1] + (q[1] - p[1]) * f_ - self.ry0) / self.rcell)
+                if 0 <= i_ < self.rnx and 0 <= j_ < self.rny:
+                    idx.append(j_ * self.rnx + i_)
+                    A.append(L / self.rcell)
+                    K.append(k + 1)
+        return np.array(idx, dtype=np.intp), np.array(A, dtype=float), np.array(K, dtype=float)
 
     def walk_seg(self, a, b, people: int, per: int):
         L = math.hypot(b[0] - a[0], b[1] - a[1])

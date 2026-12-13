@@ -17,6 +17,7 @@ warnings.filterwarnings("ignore", message="Mean of empty slice")
 
 from .acoustics import effective_gamma
 from . import menu as menu_lib
+from . import parallel
 from .engine import NOMATCH_REASONS, PERIODS, build_menu_ctx, prepare, run_seed, traffic_grid_spec
 from .schemas import ACTIVE_STATES, ALL_STATES, FLOW_STATES, Layout, Menu, Persona, SimulationParams
 from .validation import validate_layout
@@ -249,8 +250,18 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     T = params.end_minute
     demand = params.demand_scale if params.demand_scale is not None else layout.demand_scale
 
+    # the same request again (same layout, visitors and settings) gives the same answer: return it straight away
+    ckey = _result_key(layout, personas, params, staff, menu)
+    hit = _RESULTS.get(ckey)
+    if hit is not None:
+        return {**hit, "run_id": datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6],
+                "created_at": datetime.now(timezone.utc).isoformat(), "runtime_s": round(time.time() - t0, 3),
+                "from_cache": True}
+
     validation = validate_layout(layout)
-    prep = prepare(layout, gamma, T)
+    layout_json = layout.model_dump_json()
+    pkey = parallel.prep_key(layout_json, gamma, T)
+    prep = parallel.get_prep(pkey, layout_json, gamma, T)
     day = None
     if menu is not None and menu.days:
         day = menu.days[min(params.menu_day, len(menu.days) - 1)]
@@ -261,10 +272,13 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     results = []
     tel_rows = []
     playback = None
-    for k, seed in enumerate(seeds):
-        want_tel = params.telemetry == "all" or (params.telemetry == "first_seed" and k == 0)
-        r = run_seed(prep, personas, seed, record_telemetry=want_tel, demand_scale=demand,
-                     record_playback=params.playback and k == 0, staff=staff, menu_ctx=ctx)
+
+    def kw_for(k):
+        return dict(record_telemetry=params.telemetry == "all" or (params.telemetry == "first_seed" and k == 0),
+                    demand_scale=demand, record_playback=params.playback and k == 0, staff=staff, menu_ctx=ctx)
+
+    days = parallel.run_days(pkey, layout_json, gamma, T, personas, seeds, kw_for)
+    for k, (seed, r) in enumerate(zip(seeds, days)):
         if r.get("playback"):
             playback = {**r["playback"], "seed": seed, "states": ALL_STATES}
         r["playback"] = None
@@ -405,7 +419,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
             pk["left_nothing_suitable_pct"] = round(100.0 * float(pnf[i]) / pk["visitors"], 2) if pk["visitors"] else 0.0
             pk["mean_spend_eur"] = None if math.isnan(pspend[i]) else round(float(pspend[i]), 2)
 
-    return {
+    out = {
         "run_id": run_id,
         "servers": servers,
         "food": food,
@@ -429,6 +443,29 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "playback": playback,
         "dashboard": _dashboard(prep, results, kpis, T),
     }
+    while len(_RESULTS) >= _MAX_RESULTS:    # a repeat points to the same telemetry file, which stays on disk
+        _RESULTS.pop(next(iter(_RESULTS)))
+    _RESULTS[ckey] = out
+    return out
+
+
+# Finished results by request: the simulation is deterministic (fixed seeds), so the same layout, visitors and
+# settings always give the same answer. Kept in memory for the last few requests.
+_RESULTS: Dict[str, Dict] = {}
+_MAX_RESULTS = 12
+
+
+def _result_key(layout, personas, params, staff, menu) -> str:
+    import hashlib
+    import json as _json
+    h = hashlib.sha1()
+    h.update(layout.model_dump_json().encode())
+    for p in personas:
+        h.update(p.model_dump_json().encode())
+    h.update(params.model_dump_json().encode())
+    h.update(_json.dumps(staff, sort_keys=True, default=str).encode())
+    h.update((menu.model_dump_json() if menu is not None else "").encode())
+    return h.hexdigest()
 
 
 def _food_results(ctx: dict, results: List[Dict], personas: List[Persona], servers: Dict, prep) -> Dict:

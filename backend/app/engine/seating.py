@@ -86,6 +86,8 @@ class SeatingMixin:
                 self.chair_move(t, k, +c)
             else:                       # a chair fetched from the storage room goes back there
                 self.storage_left += c
+            if self.pb is not None:     # for the replay: the chair is carried back (-1 = to the storage room)
+                self.pb["chair_carries"].append([t, int(g.item), int(k), int(c)])
         g.borrowed = []
         g.last_item = g.item
         g.item = -1
@@ -124,6 +126,8 @@ class SeatingMixin:
                         self.storage_left -= c
                         self.storage_used += c
                     self.chair_move(t, j, +c)
+                    if self.pb is not None:   # for the replay: carried from table k (-1 = the storage room) to j
+                        self.pb["chair_carries"].append([t, int(k), int(j), int(c)])
                 g.borrowed = plan
                 self.chairs_moved += need
                 self.borrow_groups += 1

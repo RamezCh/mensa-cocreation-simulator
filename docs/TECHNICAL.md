@@ -817,3 +817,17 @@ The app stores no personal data: personas are aggregated types. The survey asks 
 
 **What would you do next with more time?**
 Calibrate with door counts, till data and a few sound measurements; add walking time to the engine; one-at-a-time sensitivity sweeps; table joining for large groups; sold-out dishes; parallel replications; compare more than two layouts side by side.
+
+
+## Speed
+
+- **Parallel days:** the simulated days (seeds) of a run are independent, so they run in a pool of worker processes
+  (`backend/app/parallel.py`), one per CPU core minus one, at most 8. The pool starts with the server and stays alive.
+  `SIM_WORKERS=0` runs everything in the web process; `SIM_WORKERS=4` sets the number of workers.
+- **Warm layouts:** each process prepares a layout once (navigation grid, sound field) and keeps the last six, so a
+  second run of the same layout skips that step.
+- **Route and walk memory:** finished routes and the traffic-map cells of each walk are kept by exact start and end
+  point; seats, machines and doors don't move, so most walks repeat.
+- **Result memory:** the simulation is deterministic (fixed seeds); the same layout, visitors and settings return the
+  stored result of the last twelve requests straight away (marked `from_cache`).
+- All of this gives exactly the same numbers as running the days one after another (checked against stored hashes).

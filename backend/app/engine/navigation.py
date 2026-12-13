@@ -67,6 +67,9 @@ class NavRouter:
                                        shape=(nx * ny, nx * ny))
         self.trees: Dict[int, np.ndarray] = {}
         self.paths: Dict[tuple, list] = {}
+        # finished routes by exact start and end point: seats, machines and doors don't move, so the same walk
+        # comes up again and again (within a day and across simulated days); the answer is always the same
+        self.routes: Dict[tuple, tuple] = {}
 
     CACHE = 1500
 
@@ -131,6 +134,17 @@ class NavRouter:
         return out
 
     def route(self, a, b) -> list:
+        key = (a[0], a[1], b[0], b[1])
+        hit = self.routes.get(key)
+        if hit is not None:
+            return list(hit)
+        out = self._route(a, b)
+        if len(self.routes) > 50000:
+            self.routes.clear()
+        self.routes[key] = tuple(out)
+        return out
+
+    def _route(self, a, b) -> list:
         if not self.ok:
             return [a, b]
         a_free, b_free = self.walkable(a), self.walkable(b)

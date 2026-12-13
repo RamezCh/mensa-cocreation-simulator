@@ -359,6 +359,10 @@ export interface Playback {
   nav?: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] };
   chair_moves?: [number, number, number][];
   table_joins?: number[][];
+  /** [minute, from item (-1 = storage room), to item (-1 = storage room), chairs]: chairs carried to or back */
+  chair_carries?: number[][];
+  /** where chairs from the storage room come out (its door) */
+  storage_xy?: [number, number] | null;
   stairs?: { fid: string; top: [number, number]; away: [number, number] }[];
   stair_wait?: [number, number][][];
   staff?: Record<string, { name: string; time_factor: number; color?: string }>;

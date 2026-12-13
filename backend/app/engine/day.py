@@ -181,6 +181,8 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
         rg = traffic_grid_spec(self.prep.layout)
         self.rx0, self.ry0, self.rcell, self.rnx, self.rny = rg["x0"], rg["y0"], rg["cell"], rg["nx"], rg["ny"]
         self.traffic = np.zeros((P, self.rny, self.rnx))
+        # cells crossed by each walk, shared by all days run on this prepared layout (the grid never changes)
+        self._walk_cache = self.prep.__dict__.setdefault("_walk_cache", {})
         self.last_xy: Dict[int, tuple] = {}
         self.pb = None
         if record_playback:
@@ -188,7 +190,10 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
             self.pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), -1] for g in self.groups],
                   "frames": [], "item_db": [],
                   "entrances": self.entrances, "exits": self.exits,
-                  "chair_moves": [], "table_joins": [],
+                  "chair_moves": [], "table_joins": [], "chair_carries": [],
+                  # where chairs fetched from storage come from: the first staff-only door (the storage room's)
+                  "storage_xy": next(([round(f.x, 2), round(f.y, 2)] for f in self.prep.layout.room.features
+                                      if f.type == "entry_door" and getattr(f, "staff_only", False)), None),
                   "stairs": [{"fid": st["fid"], "top": [round(st["top"][0], 2), round(st["top"][1], 2)],
                               "away": [round(st["away"][0], 3), round(st["away"][1], 3)]} for st in (self.prep.stairs or [])],
                   "stair_wait": [],

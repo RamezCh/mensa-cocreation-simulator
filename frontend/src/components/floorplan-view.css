@@ -100,3 +100,6 @@ polyline.room-wall { stroke-linecap: round; }
 /* wall tool: the line being drawn shows the real wall thickness; a ring marks a snap onto a wall or corner */
 .floorplan .draft-line.draft-wall { stroke: var(--ink, #3a2a20); stroke-linecap: square; opacity: 0.75; }
 .floorplan .snap-ring { fill: none; stroke: var(--select, #8a4a6b); stroke-width: 0.04; }
+
+/* live view: a chair being carried to a table (or back) */
+.live-people .carried-chair { stroke: #6e3553; stroke-width: 0.04; }

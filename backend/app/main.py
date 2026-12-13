@@ -34,6 +34,22 @@ for d in (SAVED_DIR, RUNS_DIR, PERSONA_SETS_DIR, MENUS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="TU Berlin Mensa Co-Creation Simulator", version="1.0.0")
+
+
+@app.on_event("startup")
+def _start_workers():
+    # start the simulation worker processes in the background, so the first run doesn't wait for them
+    import threading
+    from . import parallel
+    threading.Thread(target=parallel.warm_up, daemon=True).start()
+
+
+@app.on_event("shutdown")
+def _stop_workers():
+    from . import parallel
+    parallel.shutdown()
+
+
 # Only pages served from this computer may call the API: the app itself (Vite on any port) or the built frontend.
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?",
                    allow_methods=["*"], allow_headers=["*"])
