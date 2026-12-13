@@ -779,12 +779,14 @@ function AdvancedApp() {
                   {resultOverlay !== "balking" && resultOverlay !== "queues" && (
                     <div className="seg">
                       {periods.map((pp) => (
-                        <button key={pp} className={period === pp ? "on" : ""} onClick={() => setPeriod(pp)}>{PERIOD_LABEL[pp]}</button>
+                        <button key={pp} className={period === pp ? "on" : ""} onClick={() => setPeriod(pp)} title={PERIOD_LABEL[pp]}>
+                          {PERIOD_LABEL[pp].split(" ")[0]}
+                        </button>
                       ))}
                     </div>
                   )}
                 </div>
-                <div className="plan-wrap">
+                <div className="plan-wrap results-plan">
                   {legend && <div className="map-legend-float">{legend}</div>}
                   {resultLayout ? (
                     <Floorplan layout={resultLayout} selection={resultSel} onSelect={setResultSel} editable={false}

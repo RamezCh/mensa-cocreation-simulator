@@ -56,8 +56,10 @@ const frac = (x: number) => x - Math.floor(x);
 export default function LiveView({ result, layout, personas, onMinute }: Props) {
   const pb = result.playback;
   const T = pb?.frames.length ?? 0;
-  const [t, setT] = useState(30);
-  const [playing, setPlaying] = useState(false);
+  // a new run starts at opening time and plays straight away
+  const [t, setT] = useState(0);
+  const [playing, setPlaying] = useState(!!pb);
+  useEffect(() => { setT(0); setPlaying(!!result.playback); }, [result.run_id]);
   const [speed, setSpeed] = useState(5);
   const machinesOnly = useMemo(() => !servesFood(layout.room.features), [layout]);
   const [heatMode, setHeatMode] = useState<Heat>("traffic");
@@ -122,8 +124,8 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       if (acc >= 0.04) {
         const next = tRef.current + acc * speed;
         acc = 0;
-        if (next >= T - 1) {
-          setT(T - 1);
+        if (next >= T) {          // the day ends at closing time exactly (20:00 for the TU hub)
+          setT(T);
           setPlaying(false);
           return;
         }
@@ -468,8 +470,9 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   const roomDb = result.timeseries.room_db_mean[m0];
   const clock = minToClock(m0);
   const secs = Math.floor((t - m0) * 60);
-  const clockFull = speed < 1 ? `${clock}:${String(secs).padStart(2, "0")}` : clock;
-  const jump = (m: number) => { setT(Math.max(0, Math.min(T - 1, m))); };
+  const atClose = t >= T;
+  const clockFull = atClose ? `${minToClock(T)} closed` : speed < 1 ? `${clock}:${String(secs).padStart(2, "0")}` : clock;
+  const jump = (m: number) => { setT(Math.max(0, Math.min(T, m))); };
   const hotFood = m0 >= 180;
   const steps = JOURNEY.filter((j) => (machinesOnly ? MACHINE_STEPS : MENSA_STEPS).includes(j.key));
 
@@ -477,11 +480,11 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     <div className="live">
       <div className="live-main">
         <div className="live-controls">
-          <button className="primary play" onClick={() => { if (t >= T - 1) setT(0); setPlaying(!playing); }} aria-label={playing ? "Pause" : "Play"}>
+          <button className="primary play" onClick={() => { if (t >= T) setT(0); setPlaying(!playing); }} aria-label={playing ? "Pause" : "Play"}>
             {playing ? <><Icon name="pause" size={14} /> Pause</> : <><Icon name="play" size={14} /> Play</>}
           </button>
           <div className="clock" aria-live="off">{clockFull}</div>
-          <input className="timeline" type="range" min={0} max={T - 1} step={1} value={m0}
+          <input className="timeline" type="range" min={0} max={T} step={1} value={t >= T ? T : m0}
             onChange={(e) => { setPlaying(false); setT(parseInt(e.target.value)); }} aria-label="Time of day" />
           <div className="seg" role="group" aria-label="Playback speed">
             {SPEEDS.map((s) => (
@@ -497,7 +500,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
             <button onClick={() => jump(m0 + 10)} title="10 minutes forward">+10 min</button>
           </div>
           <label className="inline small">Go to
-            <input type="time" step={60} min="08:00" max={minToClock(T - 1)} value={clock}
+            <input type="time" step={60} min="08:00" max={minToClock(T)} value={atClose ? minToClock(T) : clock}
               onChange={(e) => { if (e.target.value) { setPlaying(false); jump(clockToMin(e.target.value)); } }} />
           </label>
           <span className="muted small">Quick:</span>

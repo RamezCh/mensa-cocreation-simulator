@@ -596,3 +596,19 @@ main.results > .results-head .kpis { grid-template-columns: repeat(auto-fit, min
 a, button.link { color: var(--link); }
 input, select, textarea { background: var(--panel); }
 .appbar { background: var(--panel); }
+
+
+/* Results: a compact header, and the plan fills the rest of the screen so it is in view without scrolling;
+   the time series and food results follow below it. */
+main.results > .results-head { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+main.results > .results-head h2 { margin: 0; font-size: 17px; }
+main.results .kpi { padding: 5px 9px; gap: 0; }
+main.results .kpi-label { font-size: 11.5px; }
+main.results .kpi-val { font-size: 19px; }
+main.results .kpi-foot { font-size: 11px; }
+main.results section.center { padding: 8px 12px; gap: 8px; }
+main.results section.center > .toolbar { flex-wrap: wrap; gap: 6px 10px; }
+main.results .results-plan { flex: 0 0 auto; height: max(380px, calc(100% - 52px)); display: flex; flex-direction: column; }
+main.results .results-plan > .map-legend-float { flex: 0 0 auto; }
+main.results .results-plan > .fp-wrap { flex: 1 1 auto; min-height: 0; }
+main.results .results-plan svg.floorplan { height: 100%; max-height: none; min-height: 0; aspect-ratio: auto !important; }
