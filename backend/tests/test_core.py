@@ -233,7 +233,8 @@ def test_tu_presets_empty_hackathon_mensa():
                ("tu_quiet_active", "quiet_active"), ("tu_live_music", "live_music"), ("tu_collab_work", "collab_work"),
                ("tu_games", "games"), ("tu_talks", "talks"))
     for lid, preset in presets:
-        raw = json.loads((DATA / "layouts" / f"{lid}.json").read_text())
+        p = DATA / "layouts" / f"{lid}.json"
+        raw = json.loads((p if p.exists() else FIXTURES / f"{lid}.json").read_text())
         assert raw["preset_group"] == "tu" and raw["preset"] == preset
         assert raw["room"]["vertices_m"] == json.loads((DATA / "layouts" / "tu_mensa.json").read_text())["room"]["vertices_m"]
         r = c.post("/api/simulate", json={"layout": raw, "params": {"n_seeds": 2}, "save_run": False})
@@ -245,7 +246,7 @@ def test_tu_presets_empty_hackathon_mensa():
             assert d[key]["status"] in ("good", "ok", "poor")
         assert d["stairs"] is not None and len(d["hourly"]) == 7 and d["advice"]
     assert seats["empty"] == 0 and seats["hackathon"] > 0 and seats["mensa"] > seats["hackathon"]
-    hk = json.loads((DATA / "layouts" / "tu_hackathon.json").read_text())
+    hk = json.loads((FIXTURES / "tu_hackathon.json").read_text())   # test fixture (no longer offered in the app)
     assert any(z["kind"] == "loud" for z in hk["zone_presets"]) and any(z["kind"] == "calm" for z in hk["zone_presets"])
 
 

@@ -205,6 +205,8 @@ export interface ServerMetrics {
 }
 
 export interface SimResult {
+  /** true when the same request was answered from memory */
+  from_cache?: boolean;
   run_id: string;
   layout_id: string;
   layout_name: string;
@@ -379,7 +381,7 @@ export interface HeatLayer {
   color: (v: number) => [number, number, number] | [number, number, number, number];
   opacity?: number;
 }
-export type Period = "morning" | "lunch" | "extended";
+export type Period = "morning" | "lunch" | "extended" | "day";
 
 export interface StaffProfile {
   staff_id: string;

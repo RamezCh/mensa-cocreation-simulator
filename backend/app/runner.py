@@ -327,6 +327,8 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     groups = mean_of("item_groups")
     chairs_in = mean_of("item_chairs_in")
     active_periods = [k for k, (_, lo, hi) in enumerate(PERIODS) if lo < T]
+    dur = {k: float(min(PERIODS[k][2], T) - PERIODS[k][1]) for k in active_periods}
+    dur_tot = sum(dur.values())
     item_metrics = {}
     for i, iid in enumerate(prep.item_ids):
         m = {"seated_groups": round(float(groups[i]), 2),
@@ -340,6 +342,10 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
             lo_, hi_ = PERIODS[k][1], min(PERIODS[k][2], T)
             m[f"util_{name}"] = None if math.isnan(util[i, k]) else round(float(util[i, k]), 1)
             m[f"mean_db_{name}"] = round(float(db_mean[i, k]), 1)
+        # the whole opening day: the periods together, each weighted by how long it lasts
+        tot_cap = sum(float(cap_min[i, k]) for k in active_periods)
+        m["util_day"] = round(100.0 * sum(float(seat_min[i, k]) for k in active_periods) / tot_cap, 1) if tot_cap > 0 else None
+        m["mean_db_day"] = round(sum(float(db_mean[i, k]) * dur[k] for k in active_periods) / dur_tot, 1)
         item_metrics[iid] = m
 
     srcE = mean_of("src_E_mean")
@@ -347,6 +353,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     grid = {"x0": g["x0"], "y0": g["y0"], "cell": g["cell"], "nx": g["nx"], "ny": g["ny"], "layers": {}}
     for k in active_periods:
         grid["layers"][PERIODS[k][0]] = prep.field.grid_db(srcE[:, k])
+    grid["layers"]["day"] = prep.field.grid_db(sum(srcE[:, k] * dur[k] for k in active_periods) / dur_tot)
     trf = mean_of("traffic")
     rg = traffic_grid_spec(layout)
     inside = rg["inside"]
@@ -356,6 +363,8 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         hours = max(1e-9, (min(PERIODS[k][2], T) - PERIODS[k][1]) / 60.0)
         lay = np.where(inside, trf[k] / hours / rg["cell"], np.nan)
         grid["traffic"][PERIODS[k][0]] = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in lay]
+    lay = np.where(inside, sum(trf[k] for k in active_periods) / (dur_tot / 60.0) / rg["cell"], np.nan)
+    grid["traffic"]["day"] = [[None if np.isnan(v) else round(float(v), 1) for v in row] for row in lay]
 
     def pmean(key):
         return mean_of(key)

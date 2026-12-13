@@ -698,7 +698,7 @@ def tu_layout(preset, modular=False):
         title, num, text, tags = SCENARIOS[preset]
         name, label = f"TU Co-Creation Hub – {title}", title
         desc = f" Architect's scenario {num}: {text} ({tags})."
-        if preset in ("collab_work", "games"):
+        if preset in ("collab_work", "games", "live_music"):
             desc += (" The single seats for quiet work and calls (study nooks, informal and lounge chairs) are modular "
                      "high-back chairs: 60 x 60 cm, 2 m high L-shaped back, seat height 40 cm.")
         extra["preset_text"] = text
@@ -721,7 +721,24 @@ def tu_layout(preset, modular=False):
             extra["persona_demand"] = {"P_HUB_SOLO": 1.4, "P_HUB_EVENING": 1.5, "P_HUB_TEAM": 0.2}
         elif preset == "live_music":
             _stage(b, p["stage"], "Performance stage (6 × 5 modules)")
-            _chairs(b, AUDIENCE_CHAIR, p["chairs"])
+            # chairs near the stage stay low so people behind can see; the two groups of four far from it (5 m or
+            # more, by the entrance and in the south-west corner) are for talking: modular chairs shield the music
+            sx, sy = p["stage"][0], p["stage"][1]
+            far = [c for c in p["chairs"] if _m.hypot(c[0] - sx, c[1] - sy) >= 5.0]
+            _chairs(b, AUDIENCE_CHAIR, [c for c in p["chairs"] if c not in far])
+            # square to the walls: a 60 cm module turned 42 degrees reaches into the curved corner (it turns to face
+            # its group when people sit down anyway)
+            pts = [[x, y] for x, y, _ in far]
+            for _ in range(5):        # push modules that sit closer than their 60 cm width apart (2 cm gap)
+                for i in range(len(pts)):
+                    for j in range(i + 1, len(pts)):
+                        dx, dy = pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]
+                        if abs(dx) < 0.62 and abs(dy) < 0.62:
+                            k = 0 if abs(dx) >= abs(dy) else 1
+                            gap = (0.62 - abs(dx if k == 0 else dy)) / 2 * (1 if (dx if k == 0 else dy) >= 0 else -1)
+                            pts[i][k] -= gap
+                            pts[j][k] += gap
+            _modular_chairs(b, [(round(x, 2), round(y, 2), 0) for x, y in pts])
             feats = [_area(f"Z{k + 1}", "Social circle", x, y, r) for k, (x, y, r) in enumerate(p["circles"])]
             zones = [_zone("Z_LOUD_MUSIC", "loud", "Music and social area", 0.3, 0.05, 10.0, 4.6, on=True)]
         elif preset == "collab_work":
@@ -926,16 +943,17 @@ def main():
     (DATA / "furniture_presets.json").write_text(json.dumps(PRESETS, indent=2))
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
     (DATA / "personas_tu_hub.json").write_text(json.dumps(TU_HUB_PERSONAS, indent=2))
-    tu = [tu_layout(p) for p in ("empty", "hackathon", "mensa", *SCENARIOS)]
-    tu.append(tu_layout("mensa", modular=True))
-    tu.append(tu_layout("quiet_active", modular=True))  # comparison: architect's scenario 1 with modular chairs        # comparison: everyday co-working, window row with modular chairs
+    # samples offered in the app: the empty room, everyday co-working, the architect's five scenarios and the
+    # comparison of scenario 1 with modular chairs (the hackathon and co-working-modular samples were dropped)
+    tu = [tu_layout(p) for p in ("empty", "mensa", *SCENARIOS)]
+    tu.append(tu_layout("quiet_active", modular=True))
     for lay in (bht_mensa(), *tu):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")
     # the two concept halls are not offered in the app any more; the engine tests still use them
     fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
     fixtures.mkdir(exist_ok=True)
-    for lay in (baseline(), zoned_hub()):
+    for lay in (baseline(), zoned_hub(), tu_layout("hackathon"), tu_layout("mensa", modular=True)):
         (fixtures / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
 
 

@@ -106,6 +106,15 @@ function AdvancedApp() {
   const [liveMinute, setLiveMinute] = useState(0);
   const [params, setParams] = useState<SimParams>({ n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null, end_minute: 390, telemetry: "first_seed", demand_scale: null, playback: true });
   const [running, setRunning] = useState(false);
+  // seconds since Simulate was pressed, shown on the button while the run is going
+  const [runSecs, setRunSecs] = useState(0);
+  useEffect(() => {
+    if (!running) return;
+    const t0 = performance.now();
+    setRunSecs(0);
+    const id = window.setInterval(() => setRunSecs(Math.floor((performance.now() - t0) / 1000)), 500);
+    return () => window.clearInterval(id);
+  }, [running]);
   const [result, setResult] = useState<SimResult | null>(null);
   const [resultLayout, setResultLayout] = useState<Layout | null>(null);
   const [resultSel, setResultSel] = useState<Selection>(null);
@@ -398,14 +407,19 @@ function AdvancedApp() {
     }))) return;
     setRunning(true);
     const simulated = clone(layout);
+    const t0 = performance.now();
     try {
       const r = await api.simulate(simulated, { ...params, menu_day: menuDay }, menu);
+      const total = (performance.now() - t0) / 1000;
       setResult(r);
       setResultLayout(simulated);
       setResultSel(null);
       setTab(r.playback ? "live" : "results");
       refreshRuns();
-      notify(`Simulated ${r.n_seeds} seeds in ${r.runtime_s}s`);
+      // total wait vs time spent simulating on the server: a big gap means the wait is outside the simulation
+      notify(r.from_cache
+        ? `Same settings as an earlier run: result reused (${total.toFixed(1)} s)`
+        : `Simulated ${r.n_seeds} days in ${total.toFixed(1)} s (simulation ${r.runtime_s} s, the rest is sending and saving)`);
     } catch (e: any) {
       notify(`Simulation failed: ${e.message}`, "error");
     } finally {
@@ -442,8 +456,8 @@ function AdvancedApp() {
 
   const dirty = layout ? JSON.stringify(layout) !== savedJson : false;
   useUnsavedWarning(dirty);
-  const periods: Period[] = result && result.params.end_minute > 390 ? ["morning", "lunch", "extended"] : ["morning", "lunch"];
-  const PERIOD_LABEL: Record<Period, string> = { morning: "Morning 08:00–11:00", lunch: "Lunch 11:00–14:30", extended: `Afternoon 14:30–${minToClock(result?.params.end_minute ?? 600)}` };
+  const periods: Period[] = [...(result && result.params.end_minute > 390 ? ["morning", "lunch", "extended"] as Period[] : ["morning", "lunch"] as Period[]), "day"];
+  const PERIOD_LABEL: Record<Period, string> = { morning: "Morning 08:00–11:00", lunch: "Lunch 11:00–14:30", extended: `Afternoon 14:30–${minToClock(result?.params.end_minute ?? 600)}`, day: `Whole day 08:00–${minToClock(result?.params.end_minute ?? 600)}` };
   const selectedItemMetrics = result && resultSel?.kind === "item" ? result.items[resultSel.id] : undefined;
 
   const legend = useMemo(() => {
@@ -629,7 +643,7 @@ function AdvancedApp() {
                   <Icon name={vBadge === "ok" ? "check" : vBadge === "pending" ? "clock" : "alert"} size={14} />{vText}
                 </button>
                 <button className="btn primary" onClick={runSim} disabled={running || !layout.items.length}>
-                  <Icon name="play" size={14} />{running ? "Simulating…" : "Simulate"}
+                  <Icon name="play" size={14} />{running ? `Simulating… ${runSecs} s` : "Simulate"}
                 </button>
               </div>
             </div>
@@ -743,7 +757,7 @@ function AdvancedApp() {
                 </label>
               </details>
               <button className="btn primary wide big" onClick={runSim} disabled={running || !layout.items.length}>
-                <Icon name="play" size={14} />{running ? "Simulating…" : "Run simulation"}
+                <Icon name="play" size={14} />{running ? `Simulating… ${runSecs} s` : "Run simulation"}
               </button>
             </div>
             )}
@@ -780,7 +794,7 @@ function AdvancedApp() {
                     <div className="seg">
                       {periods.map((pp) => (
                         <button key={pp} className={period === pp ? "on" : ""} onClick={() => setPeriod(pp)} title={PERIOD_LABEL[pp]}>
-                          {PERIOD_LABEL[pp].split(" ")[0]}
+                          {pp === "day" ? "Whole day" : PERIOD_LABEL[pp].split(" ")[0]}
                         </button>
                       ))}
                     </div>
