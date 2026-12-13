@@ -352,9 +352,9 @@ def tu_room():
         {"id": "CT0", "type": "curtain", "label": "Curtain along the counter (lounge side)", "acoustic_loss_db": CURTAIN_LOSS_DB,
          "outline": {"kind": "polygon", "open": True, "points": TU_COUNTER_CURTAIN, "radii": []}, "vertices_m": TU_COUNTER_CURTAIN},
         {"id": "M1", "type": "station", "station_kind": "vending", "label": "Snack machine",
-         "x": 3.75, "y": 6.0, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
+         "x": 3.75, "y": 5.95, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
         {"id": "M2", "type": "station", "station_kind": "vending", "label": "Snack and drinks machine",
-         "x": 4.75, "y": 6.0, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
+         "x": 4.75, "y": 5.95, "rotation_deg": 0, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 90, "queue_capacity": 4},
         {"id": "M3", "type": "station", "station_kind": "water", "label": "Water fountain (free)",
          "x": 4.4, "y": 7.68, "rotation_deg": 0, "width_m": 0.8, "depth_m": 0.4, "queue_dir_deg": 270, "queue_capacity": 3},
         # A second machine corner in the hall, against the outside of the lounge's east wall, facing the main entrance:
@@ -369,7 +369,7 @@ def tu_room():
         {"id": "M7", "type": "station", "station_kind": "vending", "label": "Snack machine (entrance)",
          "x": 9.82, "y": 7.45, "rotation_deg": 90, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 0, "queue_capacity": 4},  # the line still leaves over 1 m free in front of the main door
         {"id": "M4", "type": "station", "station_kind": "coffee", "label": "Coffee machine",
-         "x": 8.4, "y": 7.6, "rotation_deg": 0, "width_m": 0.65, "depth_m": 0.6, "queue_dir_deg": 270,
+         "x": 8.4, "y": 8.37, "rotation_deg": 0, "width_m": 0.65, "depth_m": 0.6,   # back against the storage wall "queue_dir_deg": 270,
          "service_s_per_person": 40, "queue_capacity": 5},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.17, "y": 0.42, "radius_m": 0.31, "width_m": 0.625},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": TU_R, "y1": 0.0, "x2": round(TU_W - TU_R, 2), "y2": 0.0},
@@ -465,11 +465,59 @@ def _chairs(b, preset, rows):
         b.add(preset, x, y, rot=r)
 
 
-def _modular_chairs(b, rows, power=True):
-    """Seats the architect draws as single chairs for quiet work or calls, set as modular high-back chairs instead."""
+def _modular_chairs(b, rows, power=True, face_group=True):
+    """Seats the architect draws as single chairs, set as modular high-back chairs instead. Chairs drawn as a group
+    turn their open corner (the seat; the back is the L on the other two sides) towards the middle of the group."""
+    rot_of = {}
+    if face_group:
+        for g in _groups([tuple(r) for r in rows]):
+            if len(g) < 2:
+                continue
+            gx, gy = sum(c[0] for c in g) / len(g), sum(c[1] for c in g) / len(g)
+            for c in g:
+                rot_of[c] = round((_m.degrees(_m.atan2(gy - c[1], gx - c[0])) - 45) / 5) * 5 % 360
     for x, y, r in rows:
+        r = rot_of.get((x, y, r), r)
         mc = b.add("modular_high_back_chair", x, y, rot=r, **({} if power else {"has_power": False}))
         mc["decor"] = "modular_chair"
+
+
+def _arrangement(b, cx, cy, parts, kind, gid, power=True):
+    """A ready-made arrangement of modular chairs (as the library places it): the pieces share a group_id."""
+    for dx, dy, rot in parts:
+        mc = b.add("modular_high_back_chair", round(cx + dx, 2), round(cy + dy, 2), rot=rot,
+                   **({"joinable": False} if kind == "cross" else {}),   # a cross is four separate seats
+                   **({} if power else {"has_power": False}))            # no outlet within cable reach
+        mc.update(decor="modular_chair", arrangement=kind, group_id=gid,
+                  label="Modular chair (sofa)" if kind == "sofa" else "Modular chair (cross)")
+
+
+def _sofa(b, cx, cy, facing, gid, power=True):
+    """Two modular chairs with their L sides together: one long back, closed ends, two seats side by side.
+    facing: where the seats look; the back is on the other side (put it against a wall)."""
+    parts = {"south": [(-0.3, 0, 0), (0.3, 0, 90)],      # back to the north
+             "north": [(-0.3, 0, 270), (0.3, 0, 180)],   # back to the south
+             "east": [(0, -0.3, 0), (0, 0.3, 270)],      # back to the west
+             "west": [(0, -0.3, 90), (0, 0.3, 180)]}[facing]   # back to the east
+    _arrangement(b, cx, cy, parts, "sofa", gid, power)
+
+
+def _cross(b, cx, cy, gid):
+    """Four modular chairs with all backs in the middle and the seats facing out: four separate seats."""
+    _arrangement(b, cx, cy, [(-0.3, -0.3, 180), (0.3, -0.3, 270), (0.3, 0.3, 0), (-0.3, 0.3, 90)], "cross", gid)
+
+
+def _groups(pts, r=1.6):
+    """Chairs within r metres of each other, as groups (the architect draws them in small clusters)."""
+    out = []
+    for c in pts:
+        for g in out:
+            if any(_m.hypot(c[0] - o[0], c[1] - o[1]) < r for o in g):
+                g.append(c)
+                break
+        else:
+            out.append([c])
+    return out
 
 
 def _curtains(rows, start=1):
@@ -707,7 +755,15 @@ def tu_layout(preset, modular=False):
         if preset == "quiet_active":
             _stage(b, p["stage"], "Small stage (7 modules)")
             _chairs(b, EVENT_CHAIR, p["event_chairs"])
-            if modular:
+            if modular == "arrangements":
+                # the two groups of informal chairs become sofas with their backs to a wall: by the entrance against
+                # the north glass, in the south-east corner against the east wall. (A cross needs open floor on all
+                # four sides; this setup has no spot with even 60 cm in front of every seat.)
+                _sofa(b, 11.39, 4.0, "south", "qa_sofa_n", power=False)
+                _sofa(b, 12.23, 10.15, "west", "qa_sofa_se", power=False)
+                for x, y, r in p["nook_desks"]:
+                    _modular_nook(b, x, y, r)
+            elif modular:
                 _modular_chairs(b, p["informal_chairs"], power=False)   # no outlet within cable reach of this corner
                 for x, y, r in p["nook_desks"]:
                     _modular_nook(b, x, y, r)
@@ -726,6 +782,16 @@ def tu_layout(preset, modular=False):
             sx, sy = p["stage"][0], p["stage"][1]
             far = [c for c in p["chairs"] if _m.hypot(c[0] - sx, c[1] - sy) >= 5.0]
             _chairs(b, AUDIENCE_CHAIR, [c for c in p["chairs"] if c not in far])
+            if modular == "arrangements":
+                # each group of four far from the stage: two sofas facing each other, the first with its back to a
+                # wall, 1.1 m of floor between the seats. South-west: back to the south wall (the lounge entrance
+                # stays free); by the entrance: back to the east glass (clear of the coffee machine queues).
+                # positions fitted to the walls (back within 5 cm of the wall or the curved glass)
+                _sofa(b, 1.3, 7.51, "north", "lm_sofa_sw_a")
+                _sofa(b, 1.3, 5.81, "south", "lm_sofa_sw_b")
+                _sofa(b, 11.71, 4.3, "west", "lm_sofa_e_a")
+                _sofa(b, 10.01, 4.3, "east", "lm_sofa_e_b")
+                far = []
             # square to the walls: a 60 cm module turned 42 degrees reaches into the curved corner (it turns to face
             # its group when people sit down anyway)
             pts = [[x, y] for x, y, _ in far]
@@ -738,7 +804,8 @@ def tu_layout(preset, modular=False):
                             gap = (0.62 - abs(dx if k == 0 else dy)) / 2 * (1 if (dx if k == 0 else dy) >= 0 else -1)
                             pts[i][k] -= gap
                             pts[j][k] += gap
-            _modular_chairs(b, [(round(x, 2), round(y, 2), 0) for x, y in pts])
+            # square to the walls: turned to face their group they would reach into the curved corner
+            _modular_chairs(b, [(round(x, 2), round(y, 2), 0) for x, y in pts], face_group=False)
             feats = [_area(f"Z{k + 1}", "Social circle", x, y, r) for k, (x, y, r) in enumerate(p["circles"])]
             zones = [_zone("Z_LOUD_MUSIC", "loud", "Music and social area", 0.3, 0.05, 10.0, 4.6, on=True)]
         elif preset == "collab_work":
@@ -770,7 +837,14 @@ def tu_layout(preset, modular=False):
         lounge = None
     if lounge:
         _tu_lounge(b, lounge)
-    if modular and preset == "mensa":
+    if modular == "arrangements":
+        name, label = (name + " (modular sofas)", label + " · modular sofas") if preset == "live_music" else \
+            (name + " (modular sofas)", label + " · modular sofas")
+        desc += (" Comparison version: the two groups of four chairs far from the stage are two modular sofas facing "
+                 "each other (each sofa is two modular chairs with their L sides together)." if preset == "live_music" else
+                 " Comparison version: like the modular-chair version, but the two groups of informal chairs are two "
+                 "modular sofas (two chairs with their L sides together) with their backs to the wall.")
+    elif modular and preset == "mensa":
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical, except that the calm window row (12 small tables, 24 seats) is set "
                  "with 24 modular high-back chairs (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm, power "
@@ -786,7 +860,8 @@ def tu_layout(preset, modular=False):
                  "nook is replaced by one modular high-back chair (60 × 60 cm, 2 m high back on two sides, seat "
                  "height 40 cm, power socket) with a small side table. Same seats, same curtains, same visitors.")
     lay = {
-        "layout_id": ("tu_mensa" if preset == "mensa" else f"tu_{preset}") + ("_modular" if modular else ""),
+        "layout_id": ("tu_mensa" if preset == "mensa" else f"tu_{preset}")
+                     + ({"arrangements": "_arrangements"}.get(modular, "_modular") if modular else ""),
         "name": name,
         "description": TU_BASE_DESC + desc,
         "preset_group": "tu",
@@ -947,6 +1022,9 @@ def main():
     # comparison of scenario 1 with modular chairs (the hackathon and co-working-modular samples were dropped)
     tu = [tu_layout(p) for p in ("empty", "mensa", *SCENARIOS)]
     tu.append(tu_layout("quiet_active", modular=True))
+    # comparisons with the ready-made modular arrangements (sofa: two chairs; cross: four single seats)
+    tu.append(tu_layout("quiet_active", modular="arrangements"))
+    tu.append(tu_layout("live_music", modular="arrangements"))
     for lay in (bht_mensa(), *tu):
         (DATA / "layouts" / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
         print("wrote", lay["layout_id"], len(lay["items"]), "items")

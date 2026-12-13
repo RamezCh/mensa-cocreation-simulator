@@ -103,6 +103,8 @@ export interface Item {
   color?: string;
   /** Drawing style for special furniture: stage platforms (module grid) and table tennis tables. */
   decor?: "stage" | "table_tennis" | "table_soccer" | "modular_chair";
+  /** modular chairs set as a ready-made arrangement: "sofa" (pair) or "cross" (four single seats); they keep their angle */
+  arrangement?: "sofa" | "cross";
   modules?: [number, number];
 }
 

@@ -33,7 +33,7 @@ export const GROUPS: { id: GroupId; label: string }[] = [
 ];
 
 export interface PlaceCtx { layout: Layout; x: number; y: number }
-export type Placed = { item: Item } | { feature: Feature };
+export type Placed = { item: Item } | { feature: Feature } | { items: Item[] };
 
 export interface LibEntry {
   id: string;
@@ -234,6 +234,8 @@ export function buildLibrary(presets: FurniturePreset[], custom: FurniturePreset
   ];
 
   for (const p of presets) out.push(presetEntry(p, isAcoustic(p) ? "acoustics" : "furniture"));
+  const mod = presets.find((p) => p.preset_id === "modular_high_back_chair");
+  if (mod) out.push(...modularArrangements(mod));
   out.push({
     ...presetEntry(PLANT_WALL, "environment"), id: "plant_wall", meta: "2 × 0.45 m · 1.6 m tall, −4 dB",
     glyph: { kind: "rect", w: 2, d: 0.45, tone: "#cfdcc6" },
@@ -244,3 +246,41 @@ export function buildLibrary(presets: FurniturePreset[], custom: FurniturePreset
 }
 
 export const LIB_MIME = "application/x-mensa-library";
+
+
+/**
+ * Ready-made arrangements of the modular high-back chair (the back is drawn on the chair's top and left side):
+ * - sofa: two chairs side by side with their backs forming one long back and closed ends; two people sit together
+ * - cross: four chairs with all backs meeting in the middle, each seat facing outwards; four separate seats
+ */
+function modularArrangements(p: FurniturePreset): LibEntry[] {
+  const place = (c: PlaceCtx, parts: [number, number, number][], arrangement: "sofa" | "cross"): Placed => {
+    const items: Item[] = [];
+    let L = c.layout;
+    const group_id = `${arrangement}_${Date.now().toString(36)}`;   // the pieces move and turn together
+    for (const [dx, dy, rot] of parts) {
+      const one = itemFrom({ ...c, layout: L, x: c.x + dx, y: c.y + dy }, p, {
+        rotation_deg: rot, x_m: round(snap10(c.x) + dx, 2), y_m: round(snap10(c.y) + dy, 2),
+      }) as { item: Item };
+      const it = { ...one.item, arrangement, group_id, label: arrangement === "sofa" ? "Modular chair (sofa)" : "Modular chair (cross)" } as Item;
+      if (arrangement === "cross") it.properties = { ...it.properties, joinable: false };   // four separate seats
+      items.push(it);
+      L = { ...L, items: [...L.items, it] };
+    }
+    return { items };
+  };
+  return [
+    {
+      id: "modular_sofa", group: "furniture", label: "Modular sofa (2 chairs)",
+      meta: "1.2 × 0.6 m · 2 seats together · backs joined into one", keywords: "modular high back chair sofa bench pair",
+      glyph: { kind: "rect", w: 1.2, d: 0.6, seats: 2, tall: true },
+      make: (c) => place(c, [[-0.3, 0, 0], [0.3, 0, 90]], "sofa"),
+    },
+    {
+      id: "modular_cross", group: "furniture", label: "Modular cross (4 single seats)",
+      meta: "1.2 × 1.2 m · 4 separate seats facing out · backs in the middle", keywords: "modular high back chair cross single private",
+      glyph: { kind: "rect", w: 1.2, d: 1.2, seats: 4, tall: true },
+      make: (c) => place(c, [[-0.3, -0.3, 180], [0.3, -0.3, 270], [0.3, 0.3, 0], [-0.3, 0.3, 90]], "cross"),
+    },
+  ];
+}

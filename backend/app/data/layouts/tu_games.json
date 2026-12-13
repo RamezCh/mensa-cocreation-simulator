@@ -497,7 +497,7 @@
         "station_kind": "vending",
         "label": "Snack machine",
         "x": 3.75,
-        "y": 6.0,
+        "y": 5.95,
         "rotation_deg": 0,
         "width_m": 0.9,
         "depth_m": 0.8,
@@ -510,7 +510,7 @@
         "station_kind": "vending",
         "label": "Snack and drinks machine",
         "x": 4.75,
-        "y": 6.0,
+        "y": 5.95,
         "rotation_deg": 0,
         "width_m": 0.9,
         "depth_m": 0.8,
@@ -577,11 +577,10 @@
         "station_kind": "coffee",
         "label": "Coffee machine",
         "x": 8.4,
-        "y": 7.6,
+        "y": 8.37,
         "rotation_deg": 0,
         "width_m": 0.65,
         "depth_m": 0.6,
-        "queue_dir_deg": 270,
         "service_s_per_person": 40,
         "queue_capacity": 5
       },
@@ -1409,7 +1408,7 @@
       "label": "Modular high-back chair",
       "x_m": 7.29,
       "y_m": 0.47,
-      "rotation_deg": -19.8,
+      "rotation_deg": 30,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1489,7 +1488,7 @@
       "label": "Modular high-back chair",
       "x_m": 6.47,
       "y_m": 1.0,
-      "rotation_deg": 16.7,
+      "rotation_deg": 355,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1529,7 +1528,7 @@
       "label": "Modular high-back chair",
       "x_m": 7.95,
       "y_m": 1.1,
-      "rotation_deg": -33.4,
+      "rotation_deg": 55,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1569,7 +1568,7 @@
       "label": "Modular high-back chair",
       "x_m": 7.19,
       "y_m": 1.83,
-      "rotation_deg": -19.8,
+      "rotation_deg": 345,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1609,7 +1608,7 @@
       "label": "Modular high-back chair",
       "x_m": 8.86,
       "y_m": 2.16,
-      "rotation_deg": -29.7,
+      "rotation_deg": 135,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1649,7 +1648,7 @@
       "label": "Modular high-back chair",
       "x_m": 6.37,
       "y_m": 2.36,
-      "rotation_deg": 16.7,
+      "rotation_deg": 305,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1689,7 +1688,7 @@
       "label": "Modular high-back chair",
       "x_m": 8.08,
       "y_m": 2.67,
-      "rotation_deg": -19.8,
+      "rotation_deg": 190,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1729,7 +1728,7 @@
       "label": "Modular high-back chair",
       "x_m": 7.26,
       "y_m": 3.2,
-      "rotation_deg": 16.7,
+      "rotation_deg": 250,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1769,7 +1768,7 @@
       "label": "Modular high-back chair",
       "x_m": 9.44,
       "y_m": 3.15,
-      "rotation_deg": -15.7,
+      "rotation_deg": 165,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
@@ -1809,7 +1808,7 @@
       "label": "Modular high-back chair",
       "x_m": 8.67,
       "y_m": 3.72,
-      "rotation_deg": -38.7,
+      "rotation_deg": 195,
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,

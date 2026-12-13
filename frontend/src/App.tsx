@@ -16,7 +16,7 @@ import Scorecard from "./components/Scorecard";
 import StaffEditor from "./components/StaffEditor";
 import TimeSeriesChart from "./components/TimeSeriesChart";
 import { useUnsavedWarning } from "./hooks";
-import type { FurniturePreset, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
+import type { FurniturePreset, Item, StaffProfile, Layout, Menu, MenuSummary, OverlayMode, Period, Persona, RoomTemplate, RunSummary, Selection, SimResult, Validation } from "./types";
 import { clone, download, greens, purples, KPI_DEFS, noiseCss, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
 import { servesFood as foodCounters } from "./util";
 import { DialogProvider, useDialog } from "./components/Dialog";
@@ -209,8 +209,9 @@ function AdvancedApp() {
     if (prev) setHistory((h) => (h[h.length - 1] === prev ? h : [...h.slice(-79), prev]));
     setFuture([]);
   };
-  const update = useCallback((l: Layout) => {
+  const update = useCallback((l0: Layout) => {
     pushHistory();
+    const l = layoutRef.current ? moveGroups(layoutRef.current, l0) : l0;
     layoutRef.current = l;
     setLayout(l);
   }, []);
@@ -240,7 +241,10 @@ function AdvancedApp() {
       py = c?.y ?? (Math.min(...ys) + Math.max(...ys)) / 2;
     }
     const placed = entry.make({ layout, x: px, y: py });
-    if ("item" in placed) {
+    if ("items" in placed) {           // an arrangement of several pieces (modular sofa or cross)
+      update({ ...layout, items: [...layout.items, ...placed.items] });
+      setSelection({ kind: "item", id: placed.items[0].id });
+    } else if ("item" in placed) {
       update({ ...layout, items: [...layout.items, placed.item] });
       setSelection({ kind: "item", id: placed.item.id });
     } else {
@@ -935,6 +939,40 @@ function AdvancedApp() {
       {toast && <div className={`toast ${toast.kind}`}>{toast.text}</div>}
     </div>
   );
+}
+
+/**
+ * Pieces of one arrangement (a modular sofa or cross share a group_id) move together: when one of them moves, the
+ * others move by the same amount; when one is turned, the whole arrangement turns around its middle.
+ */
+function moveGroups(prev: Layout, next: Layout): Layout {
+  const before = new Map(prev.items.map((it) => [it.id, it]));
+  const gid = (it: Item) => (it as Item & { group_id?: string }).group_id;
+  for (const it of next.items) {
+    const g = gid(it), was = before.get(it.id);
+    if (!g || !was || gid(was) !== g) continue;
+    const dx = it.x_m - was.x_m, dy = it.y_m - was.y_m, dr = it.rotation_deg - was.rotation_deg;
+    if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9 && Math.abs(dr) < 1e-9) continue;
+    const mates = next.items.filter((o) => o.id !== it.id && gid(o) === g && before.has(o.id));
+    if (!mates.length || mates.some((o) => { const b = before.get(o.id)!; return o.x_m !== b.x_m || o.y_m !== b.y_m || o.rotation_deg !== b.rotation_deg; })) continue;
+    // centre of the arrangement before the change, shifted with the moved piece
+    const all = [was, ...mates.map((o) => before.get(o.id)!)];
+    const cx = all.reduce((a, o) => a + o.x_m, 0) / all.length + dx, cy = all.reduce((a, o) => a + o.y_m, 0) / all.length + dy;
+    const rad = (dr * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+    const moved = new Map<string, Item>();
+    for (const o of mates) {
+      const b = before.get(o.id)!;
+      let x = b.x_m + dx, y = b.y_m + dy;
+      if (dr) { const rx = x - cx, ry = y - cy; x = cx + rx * c - ry * s; y = cy + rx * s + ry * c; }
+      moved.set(o.id, { ...o, x_m: Math.round(x * 1000) / 1000, y_m: Math.round(y * 1000) / 1000, rotation_deg: (b.rotation_deg + dr + 360) % 360 });
+    }
+    if (dr) {   // the turned piece itself also swings around the middle
+      const rx = was.x_m + dx - cx, ry = was.y_m + dy - cy;
+      moved.set(it.id, { ...it, x_m: Math.round((cx + rx * c - ry * s) * 1000) / 1000, y_m: Math.round((cy + rx * s + ry * c) * 1000) / 1000 });
+    }
+    return { ...next, items: next.items.map((o) => moved.get(o.id) ?? o) };
+  }
+  return next;
 }
 
 export default function App() {

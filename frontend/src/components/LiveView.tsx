@@ -429,7 +429,8 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const out: { t0: number; t1: number; i: number; from: number; to: number }[] = [];
     const its0 = layout.items;
     for (const [t0, t1, , ...its] of pb?.table_joins ?? []) {
-      const ms = its.filter((i) => its0[i]?.decor === "modular_chair");
+      // chairs set as a sofa or a cross keep their angle: their shape is the point
+      const ms = its.filter((i) => its0[i]?.decor === "modular_chair" && !its0[i]?.arrangement);
       if (ms.length < 2) continue;
       const cx = its.reduce((a, i) => a + (its0[i]?.x_m ?? 0), 0) / its.length;
       const cy = its.reduce((a, i) => a + (its0[i]?.y_m ?? 0), 0) / its.length;
