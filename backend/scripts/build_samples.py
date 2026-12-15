@@ -123,6 +123,12 @@ def l_shape_room():
     }
 
 
+def _bht_acoustics():
+    cal = DATA / "calibration_bht_mensa.json"
+    c = json.loads(cal.read_text()) if cal.exists() else {}
+    return {"ambient_db": c.get("ambient_db", 45.0), "absorption_gamma": c.get("absorption_gamma", 1.5)}
+
+
 def bht_room():
     f = [
         {"id": "ST_IN", "type": "stairs", "role": "entrance", "label": "Stairs up (entrance)",
@@ -180,8 +186,10 @@ def bht_room():
     return {
         "shape": "rectangle",
         "vertices_m": [[0, 0], [36, 0], [36, 25.4], [0, 25.4]],
-        "ceiling_height_m": 3.6, "ambient_db": 45.0, "absorption_gamma": 1.5, "ceiling_baffles": False,
-        "features": f,
+        "ceiling_height_m": 3.6, "ceiling_baffles": False, "features": f,
+        # background level and how quickly sound fades: from a sound measurement once there is one
+        # (scripts/calibrate_bht_noise.py), else the defaults
+        **_bht_acoustics(),
     }
 
 

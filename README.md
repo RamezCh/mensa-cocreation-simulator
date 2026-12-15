@@ -119,6 +119,7 @@ Everything is explained in detail, including what is random and what is not, in 
 |---|---|---|
 | [User guide](docs/USER_GUIDE.md) | everyone, no programming needed | what the app does, drawing a layout, running and replaying a day, reading the results, personas, menus |
 | [Installation guide](docs/INSTALL.md) | anyone setting it up | prerequisites per OS, start options, developer setup, troubleshooting, updating screenshots |
+| [Noise measurement](docs/NOISE_MEASUREMENT.md) | whoever measures in the Mensa | measuring the hall with a phone at lunch and calibrating the noise model with it |
 | [Technical documentation](docs/TECHNICAL.md) | developers, data scientists, reviewers | architecture, every mechanic and formula, what is random, walkable floor and seating rules, validation status, performance, API, limitations, reviewer Q&A |
 
 ## Project structure
