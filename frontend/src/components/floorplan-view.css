@@ -96,6 +96,7 @@ polyline.room-wall { stroke-linecap: round; }
 /* modular high-back chair: dark L-shaped back (2 m), lighter seat */
 .mc-back { fill: #7a2e1f; }
 .mc-seat { fill: #e48a6c; }
+.mc-top { fill: #d9a08a; }
 
 /* wall tool: the line being drawn shows the real wall thickness; a ring marks a snap onto a wall or corner */
 .floorplan .draft-line.draft-wall { stroke: var(--ink, #3a2a20); stroke-linecap: square; opacity: 0.75; }

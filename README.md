@@ -35,12 +35,26 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | | |
 |---|---|
 | **Architect mode** | Sketch the space like in a design tool: drag doors, stairs, counters, furniture, acoustic elements and planting in from an organised library; draw rectangles, ellipses or free polygons as calm, loud, floor or solid areas (or as the room outline itself), then add, move or remove points and round any corner. Live checks for collisions, a 1.2 m fire-escape aisle and power outlets. |
-| **Realistic visitors** | 10 editable personas with arrival times (lecture breaks), group sizes, activities, noise tolerance, patience, walking speed, card balance, diet, budget and taste. |
+| **Realistic visitors** | Visitor types (personas) built from two student surveys (BHT Mensa, TU hub), plus 10 editable seed personas, with arrival times (lecture breaks), group sizes, activities, noise tolerance, patience, walking speed, card balance, diet, budget and taste. |
 | **The real journey** | Card top-up → tray → food counter → extras → cashier → cutlery → seat → eat / study / talk → tray return → exit. Croissants before 11:00, hot food after. |
 | **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
 | **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups whose tolerance is exceeded for too long leave. |
 | **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles, traffic and noise heatmaps. |
 | **Results** | Waits, balking, seat use, noise, early exits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Compare layouts side by side. |
+
+## The space and the furniture
+
+The TU Co-Creation Hub setups come from the architect's drawings: one empty room and five scenarios built on top of it (quiet and active, live music, group and focused work, games and recreation, talks and presentations).
+
+![The five layout variations of the hub](<docs/architect_visuals/Sustain-HUB-Layout-Variations.gif>)
+
+The **modular high-back chair** (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm) can stand alone, in pairs across a small table, back to back as a cross of four, side by side as a sofa, or laid down as a table:
+
+| Pairs across a side table | Cross of four single seats |
+|---|---|
+| ![Modular chairs in pairs](docs/architect_visuals/web/modular_chairs_pairs.jpg) | ![Modular chairs as a cross](docs/architect_visuals/web/modular_chairs_cross.jpg) |
+
+The original drawings, the room plan and the 3D model are in [`docs/architect_visuals/`](docs/architect_visuals/).
 
 ## Screenshots
 
@@ -113,14 +127,28 @@ Everything is explained in detail, including what is random and what is not, in 
 backend/
   app/            FastAPI app and the simulation (engine, acoustics, menus, validation, runner)
   app/data/       seed personas, cashier profiles, furniture presets, 4 sample layouts, 2 menu weeks
-  scripts/        build_samples.py (regenerate samples), take_screenshots.py (README images)
+  scripts/        build_samples.py (regenerate samples), build_bht_personas.py (BHT Mensa visitors from the survey),
+                  take_screenshots.py (README images)
   tests/          automated tests (pytest)
 frontend/
   src/            React app: editor, live view, results, menu and persona editors, path finding
+data/             the two anonymous surveys (BHT Mensa, TU hub) the visitor types are built from
+analysis/         survey clustering helper (PCA + k-means), separate from the simulation; output/ holds the pictures
 docs/             user guide, installation guide, technical documentation, screenshots
 start.ps1 · start.sh   one-command setup and start
 LICENSE         PolyForm Noncommercial 1.0.0 (credit required, no commercial use)
 ```
+
+## Survey analysis
+
+`analysis/survey_clusters.py` is a small helper, separate from the simulation, that looks for groups of similar respondents: in each survey on its own (all questions) and in both surveys together (only the questions both ask: group size, time per activity, arrival time, seat search, where people like to sit). Answers become numbers, PCA draws them in two dimensions and k-means finds the groups (the number of groups with the best silhouette score). The report explains each picture: variance per component, the loadings that make up PC1 and PC2, the elbow curve with silhouette scores, and what sets each group apart.
+
+```bash
+pip install -r analysis/requirements.txt
+python analysis/survey_clusters.py      # pictures and report.md in analysis/output/
+```
+
+With about 20 answers per survey, the groups are a way to look at the answers, not proof.
 
 ## Development
 
@@ -146,7 +174,7 @@ npm run dev
 
 ## Status and limitations
 
-- The model is **verified** by automated tests but **not yet calibrated** against counts from the real Mensas. Persona numbers, service times and noise levels are informed estimates. Use it to **compare options under the same assumptions**; absolute numbers will improve with survey, door-count and till data. A survey to collect that data is prepared.
+- The model is **verified** by automated tests but **not yet calibrated** against counts from the real Mensas. Persona numbers, service times and noise levels are informed estimates. Use it to **compare options under the same assumptions**; absolute numbers will improve with door-count and till data. The visitor types now come from two student surveys (22 BHT Mensa and 20 TU hub answers); visitor numbers and noise tolerance are still assumptions.
 - Walking time between counters doesn't delay anyone in the simulation (it is shown in the replay only), and queues don't physically block aisles.
 - Layout details marked as estimated (exact counter positions, number of lifts, service times) can be corrected in the editor.
 

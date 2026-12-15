@@ -9,3 +9,6 @@ frontend/dist/
 backend/storage-backup-*/
 out/
 videos/
+
+# moved-aside files waiting to be deleted by hand
+_to_delete/

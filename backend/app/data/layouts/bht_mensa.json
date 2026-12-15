@@ -1,6 +1,7 @@
 {
   "layout_id": "bht_mensa",
   "name": "BHT Mensa (Mensa level, from floor plan)",
+  "persona_set": "bht_mensa",
   "description": "Hall, columns and staircases traced from the BHT floor plan (36 x 25.4 m). No doors: in by the entrance stairs (you arrive facing the food counters, 3 tray stacks beside the landing), out by the exit stairs right after the long tray return line with Restmuell (one straight line in the gap). Lifts on the top wall. Two card top-up machines (notes only) after the cashiers, one above and one below the cutlery spots, with room for three people in between. Croissants & coffee under the entrance stairs. Three cashier lanes between the staircases with a tray cart at each start, six food counters on the east wall (Menu 1 twice, Menu 2 twice, Special and Pasta in the middle), yoghurt / cake / creme / water refill before the bottom lane, two cutlery & napkin spots after the cashiers, a tall white table for ~20 people in the centre. Seating: wooden tables with chairs or benches, 6-seat squares, round tables, Chesterfield sofas, a wall banquette. Counter and furniture positions are estimates.",
   "demand_scale": 3.6,
   "room": {

@@ -137,7 +137,7 @@ def load_personas() -> List[dict]:
 
 
 # Built-in persona sets a layout can ask for ("persona_set"); a saved set of the same name replaces it.
-BUILTIN_SETS = {"tu_hub": DATA_DIR / "personas_tu_hub.json"}
+BUILTIN_SETS = {"tu_hub": DATA_DIR / "personas_tu_hub.json", "bht_mensa": DATA_DIR / "personas_bht_mensa.json"}
 
 
 def load_persona_set(name: str) -> Optional[List[dict]]:

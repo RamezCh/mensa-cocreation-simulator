@@ -1,0 +1,391 @@
+[
+  {
+    "persona_id": "P_BHT_WORK",
+    "name": "Student – lunch, then study or group work",
+    "category": "Student",
+    "color": "#4C78A8",
+    "daily_group_count_mean": 45.1,
+    "arrival_windows": [
+      {
+        "start_min": 120,
+        "end_min": 180,
+        "weight": 0.009
+      },
+      {
+        "start_min": 180,
+        "end_min": 225,
+        "weight": 0.308
+      },
+      {
+        "start_min": 225,
+        "end_min": 270,
+        "weight": 0.473
+      },
+      {
+        "start_min": 270,
+        "end_min": 330,
+        "weight": 0.125
+      },
+      {
+        "start_min": 330,
+        "end_min": 390,
+        "weight": 0.085
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.168,
+      "3": 0.416,
+      "4": 0.416
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 24,
+        "dwell_std_min": 8,
+        "probability": 1.0
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 23,
+        "dwell_std_min": 8,
+        "probability": 0.83,
+        "purchase": "none"
+      },
+      {
+        "task": "solo_study",
+        "dwell_mean_min": 46,
+        "dwell_std_min": 15,
+        "probability": 0.22,
+        "purchase": "none"
+      },
+      {
+        "task": "group_work",
+        "dwell_mean_min": 32,
+        "dwell_std_min": 11,
+        "probability": 0.94,
+        "purchase": "none"
+      },
+      {
+        "task": "call",
+        "dwell_mean_min": 30,
+        "dwell_std_min": 10,
+        "probability": 0.02,
+        "purchase": "none"
+      }
+    ],
+    "noise_limit_db": 72.7,
+    "needs_power": true,
+    "needs_writable_surface": true,
+    "balk_patience_min": 4,
+    "queue_patience_min": 4.3,
+    "stress_patience_min": 15,
+    "stress_recovery_per_min": 0.5,
+    "station_probs": {
+      "soup": 0.03,
+      "salad": 0.23,
+      "coffee": 0.01,
+      "yoghurt": 0.4,
+      "cake": 0.38,
+      "dessert": 0.0,
+      "fruit": 0.05,
+      "water": 0.1
+    },
+    "soup_prob": 0.03,
+    "own_food_prob": 0.31,
+    "has_cash_prob": 0.63,
+    "forget_topup_prob": 0.16,
+    "balance_mean_eur": 8.0,
+    "price_group": "student",
+    "diet_mix": {
+      "halal_kosher": 0.504,
+      "anything": 0.448,
+      "vegan": 0.03,
+      "no_pork": 0.019
+    },
+    "max_spend_eur": 5.4,
+    "price_sensitivity": 0.31,
+    "taste": {
+      "junk": 0.4,
+      "pasta": 0.3,
+      "sweet": 0.39,
+      "asian": 0.3,
+      "hearty": 0.39,
+      "healthy": 0.13,
+      "meat": 0.4
+    },
+    "no_match_leave_prob": 0.37,
+    "seat_preferences": {
+      "quiet_back": 0.578,
+      "by_the_wall": 0.239,
+      "anywhere": 0.179,
+      "near_exit": 0.004
+    },
+    "survey_answers": 10
+  },
+  {
+    "persona_id": "P_BHT_BACHELOR",
+    "name": "Bachelor student – lunch with friends",
+    "category": "Bachelor student",
+    "color": "#F58518",
+    "daily_group_count_mean": 29.8,
+    "arrival_windows": [
+      {
+        "start_min": 120,
+        "end_min": 180,
+        "weight": 0.022
+      },
+      {
+        "start_min": 180,
+        "end_min": 225,
+        "weight": 0.161
+      },
+      {
+        "start_min": 225,
+        "end_min": 270,
+        "weight": 0.425
+      },
+      {
+        "start_min": 270,
+        "end_min": 330,
+        "weight": 0.251
+      },
+      {
+        "start_min": 330,
+        "end_min": 390,
+        "weight": 0.142
+      }
+    ],
+    "group_size_probs": {
+      "1": 0.087,
+      "2": 0.348,
+      "3": 0.152,
+      "4": 0.152,
+      "5": 0.157,
+      "6": 0.104
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 21,
+        "dwell_std_min": 7,
+        "probability": 1.0
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 25,
+        "dwell_std_min": 8,
+        "probability": 0.82,
+        "purchase": "snack"
+      }
+    ],
+    "noise_limit_db": 74.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "balk_patience_min": 3,
+    "queue_patience_min": 4.4,
+    "stress_patience_min": 10,
+    "stress_recovery_per_min": 0.0,
+    "station_probs": {
+      "soup": 0.3,
+      "salad": 0.12,
+      "coffee": 0.21,
+      "yoghurt": 0.3,
+      "cake": 0.35,
+      "dessert": 0.0,
+      "fruit": 0.05,
+      "water": 0.17
+    },
+    "soup_prob": 0.3,
+    "own_food_prob": 0.26,
+    "has_cash_prob": 0.9,
+    "forget_topup_prob": 0.22,
+    "balance_mean_eur": 8.0,
+    "price_group": "student",
+    "diet_mix": {
+      "halal_kosher": 0.913,
+      "vegan": 0.087
+    },
+    "max_spend_eur": 5.1,
+    "price_sensitivity": 0.25,
+    "taste": {
+      "junk": 0.4,
+      "pasta": 0.3,
+      "sweet": 0.32,
+      "asian": 0.3,
+      "hearty": 0.2,
+      "healthy": 0.41,
+      "meat": 0.4
+    },
+    "no_match_leave_prob": 0.18,
+    "seat_preferences": {
+      "by_the_wall": 0.526,
+      "quiet_back": 0.3,
+      "anywhere": 0.087,
+      "near_exit": 0.087
+    },
+    "survey_answers": 7
+  },
+  {
+    "persona_id": "P_BHT_MASTER",
+    "name": "Master student – lunch",
+    "category": "Master student",
+    "color": "#54A24B",
+    "daily_group_count_mean": 13.0,
+    "arrival_windows": [
+      {
+        "start_min": 120,
+        "end_min": 180,
+        "weight": 0.2
+      },
+      {
+        "start_min": 180,
+        "end_min": 225,
+        "weight": 0.6
+      },
+      {
+        "start_min": 225,
+        "end_min": 270,
+        "weight": 0.2
+      }
+    ],
+    "group_size_probs": {
+      "2": 0.2,
+      "3": 0.4,
+      "4": 0.4
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 27,
+        "dwell_std_min": 9,
+        "probability": 1.0
+      },
+      {
+        "task": "socialize",
+        "dwell_mean_min": 15,
+        "dwell_std_min": 5,
+        "probability": 0.2,
+        "purchase": "none"
+      }
+    ],
+    "noise_limit_db": 73.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "balk_patience_min": 3,
+    "queue_patience_min": 6.8,
+    "stress_patience_min": 10,
+    "stress_recovery_per_min": 0.0,
+    "station_probs": {
+      "soup": 0.2,
+      "salad": 0.0,
+      "coffee": 0.0,
+      "yoghurt": 0.4,
+      "cake": 0.2,
+      "dessert": 0.0,
+      "fruit": 0.05,
+      "water": 0.1
+    },
+    "soup_prob": 0.2,
+    "own_food_prob": 0.6,
+    "has_cash_prob": 0.2,
+    "forget_topup_prob": 0.12,
+    "balance_mean_eur": 8.0,
+    "price_group": "student",
+    "diet_mix": {
+      "halal_kosher": 0.8,
+      "anything": 0.2
+    },
+    "max_spend_eur": 4.4,
+    "price_sensitivity": 0.3,
+    "taste": {
+      "junk": 0.4,
+      "pasta": 0.3,
+      "sweet": 0.3,
+      "asian": 0.3,
+      "hearty": 0.22,
+      "healthy": 0.1,
+      "meat": 0.4
+    },
+    "no_match_leave_prob": 0.8,
+    "seat_preferences": {
+      "anywhere": 0.6,
+      "quiet_back": 0.3,
+      "by_the_wall": 0.1
+    },
+    "survey_answers": 3
+  },
+  {
+    "persona_id": "P_BHT_STAFF",
+    "name": "Staff / faculty – lunch break",
+    "category": "Staff",
+    "color": "#B279A2",
+    "daily_group_count_mean": 27.8,
+    "arrival_windows": [
+      {
+        "start_min": 180,
+        "end_min": 225,
+        "weight": 0.5
+      },
+      {
+        "start_min": 330,
+        "end_min": 390,
+        "weight": 0.5
+      }
+    ],
+    "group_size_probs": {
+      "1": 1.0
+    },
+    "activity_sequence": [
+      {
+        "task": "eat",
+        "dwell_mean_min": 22,
+        "dwell_std_min": 8,
+        "probability": 1.0
+      }
+    ],
+    "noise_limit_db": 75.0,
+    "needs_power": false,
+    "needs_writable_surface": false,
+    "balk_patience_min": 2,
+    "queue_patience_min": 7.0,
+    "stress_patience_min": 10,
+    "stress_recovery_per_min": 0.0,
+    "station_probs": {
+      "soup": 1.0,
+      "salad": 0.5,
+      "coffee": 0.0,
+      "yoghurt": 0.0,
+      "cake": 0.0,
+      "dessert": 0.0,
+      "fruit": 0.05,
+      "water": 0.1
+    },
+    "soup_prob": 1.0,
+    "own_food_prob": 0.0,
+    "has_cash_prob": 1.0,
+    "forget_topup_prob": 0.1,
+    "balance_mean_eur": 15.0,
+    "price_group": "staff",
+    "diet_mix": {
+      "anything": 1.0
+    },
+    "max_spend_eur": 5.0,
+    "price_sensitivity": 0.6,
+    "taste": {
+      "junk": 0.4,
+      "pasta": 0.3,
+      "sweet": 0.0,
+      "asian": 0.3,
+      "hearty": 0.1,
+      "healthy": 0.7,
+      "meat": 0.4
+    },
+    "no_match_leave_prob": 1.0,
+    "seat_preferences": {
+      "by_the_wall": 0.5,
+      "near_food": 0.25,
+      "anywhere": 0.25
+    },
+    "survey_answers": 2
+  }
+]

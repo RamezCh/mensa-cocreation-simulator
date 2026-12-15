@@ -270,7 +270,18 @@ Per replication and persona the engine generates visitor **groups**:
 
 An **activity plan** is a sequence of steps such as *eat 25 min → (40 %) chat 15 min*, each with a task (`eat`, `solo_study`, `co_create`, `call`, `socialize`) and optionally what to buy before it (`meal`, `snack`, `none`). Other persona fields set behaviour: noise limit and stress patience, needs power / a writable surface, queue patience, seat-search patience, plate size and counter speed, walking speed, card balance and cash habits, diet mix, budget, taste and price sensitivity.
 
-The seed values are **plausible estimates, not measured data**. The tables in §21 list them; the survey in the project is designed to replace them.
+The seed values are **plausible estimates, not measured data**. The tables in §21 list them.
+
+**Survey-based persona sets.** A layout can bring its own visitors (`persona_set`); personas sent with the request still win. Two built-in sets are made from the student surveys in `data/`:
+
+| Set | Used by | Built by | From |
+|---|---|---|---|
+| `tu_hub` | all TU Co-Creation Hub layouts | `scripts/build_samples.py` | `data/hackathon_survey.csv` (20 answers): 5 types (solo studier, project team, break between classes, lounge time, evening meetup) |
+| `bht_mensa` | BHT Mensa layout | `scripts/build_bht_personas.py` | `data/bht_mensa_survey.csv` (22 answers): 4 types (students who stay to study or work in a group, Bachelor lunch, Master lunch, staff) |
+
+For `bht_mensa`, each answer goes to one type (anyone who studies or does group work there → the first type, the rest by role). The split between types follows the number of answers per type; inside a type, answers are weighted by visit frequency (days per week / 5). From the answers: arrival windows (10:00–11:00 … after 13:30), group sizes, minutes per activity and how many do each, diet mix, what they buy (soup, salad, hot drink, yoghurt, cake, own food), the most they would pay, what they do when nothing suits them, card top-up habits and cash, queue and seat-search patience, seat preferences. **Assumptions:** the total number of visitors (kept equal to the old seed personas so results stay comparable), card balance, and the noise limit: the survey asks for noise sensitivity on a 1–5 scale, mapped to 79 … 71 dB (`NOISE_DB` in the script). The survey's visitor mix stays longer and works in groups more than the old seed personas, so the hall gets louder at lunch and more people leave because of noise than the 6 of 22 who name noise as a reason; calibrate `NOISE_DB` against a sound-level measurement before reading absolute noise numbers.
+
+`analysis/survey_clusters.py` (outside the app) clusters the answers of both surveys for exploration; see the README.
 
 ## 8. The visitor journey and the state machine
 
@@ -618,7 +629,7 @@ Optionally (first replication by default) one row per group per minute (searchin
 - Prices and dishes are real (studierendenWERK menus).
 - Plausibility checks of outputs: the BHT cashiers emerge as the bottleneck at the 12:15 lecture break, the dish-return area and the cutlery spots are the busiest floor, morning studiers are the group most often driven out by noise. These match what students describe.
 
-**Calibration (are the numbers right?)** – **not yet.** Not measured: arrival counts, group sizes, dwell times, service times, emission levels, noise tolerance, diet mix, budgets. The prepared survey covers the behavioural parameters; it should be complemented by:
+**Calibration (are the numbers right?)** – **partly.** From the two student surveys (§7): arrival times, group sizes, time per activity, diet mix, budgets, patience and seat preferences. Still not measured: arrival counts, service times, emission levels and noise tolerance in dB. Next steps:
 1. a door or turnstile count per 15 minutes (arrival curve),
 2. the Mensa's till data (meals per dish and per hour; service rate per cashier),
 3. a few sound-level measurements at lunch (to calibrate emission and γ).
@@ -714,7 +725,7 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
-| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`, `tu_quiet_active`, `tu_live_music`, `tu_collab_work`, `tu_games`, `tu_talks`) | Room 070 (the hub) on its raised platform, measured from the architect's plans (1 grid cell = 0.625 m; chairs 0.45 m and the 1.525 × 2.74 m table tennis table confirm the scale): glass façade with rounded corners (outline with corner radii, editable in Architect mode), the column at the north glass, the counter, the east vestibule, the area behind the counter, the store room with its two doors, the glass vestibule with inner and outer double doors, interior walls, and the spiral stairs outside the south-west door. Mensa: one counter, one cashier, 24 joinable 2-seat tables = 48 seats. The five architect's scenarios are generated from `backend/scripts/tu_hub_plans.py`, which holds the furniture, stages and curtains measured from the drawings. |
+| **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`, `tu_quiet_active`, `tu_live_music`, `tu_collab_work`, `tu_games`, `tu_talks`) | Room 070 (the hub) on its raised platform, measured from the architect's plans (1 grid cell = 0.625 m; chairs 0.45 m and the 1.525 × 2.74 m table tennis table confirm the scale): glass façade with rounded corners (outline with corner radii, editable in Architect mode), the column at the north glass, the counter, the east vestibule, the area behind the counter, the store room with its two doors, the glass vestibule with inner and outer double doors, interior walls, and the spiral stairs outside the south-west door. Mensa: one counter, one cashier, 24 joinable 2-seat tables = 48 seats. The five architect's scenarios are generated from `backend/scripts/tu_hub_plans.py`, which holds the furniture, stages and curtains measured from the drawings. Sources in `docs/architect_visuals/`: `Mensa_Architect_Room_plan.pdf` (room plan), `3D Model Mensa_01.pdf`, one drawing per scenario, `Sustain-HUB-Layout-Variations.gif` and two renders of the modular chair (`web/` holds small copies for the docs). |
 | **Baseline grid**, **Zoned hub** | Concept halls from the start of the project. No longer offered in the app (only TU and BHT layouts are); kept in `backend/tests/fixtures/` because the engine tests use them |
 
 ### 21.2 What is traced and what is estimated

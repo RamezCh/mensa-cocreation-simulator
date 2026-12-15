@@ -47,6 +47,19 @@ PRESETS = [
      # joinable: a group turns and pulls neighbouring modular chairs together (pairs, a cross of four, a circle)
      "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True, joinable=True),
      "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "socialize", "eat"])]},
+    # The same module laid down: the small L side rests on the floor and the big L side (the 2 m back) becomes the
+    # desk top, 2.0 x 0.6 m at 0.6 m high. The standing panel closes one long side; the other is open for the legs, so
+    # chairs go on that side only. Pieces join into bigger tables (closed sides back to back, or end to end).
+    # Set out for one person or for two side by side. Lying down it no longer
+    # shields sound; the socket in the armrest still works.
+    {"preset_id": "modular_chair_table_single", "label": "Modular chair as table (1 person)", "decor": "modular_table",
+     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 2.0, "depth": 0.6, "height": 0.6},
+     "properties": props(has_power=True, circular_repo_item=True, daisy_chain=True),
+     "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "eat"])]},
+    {"preset_id": "modular_chair_table_double", "label": "Modular chair as table (2 people)", "decor": "modular_table",
+     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 2.0, "depth": 0.6, "height": 0.6},
+     "properties": props(has_power=True, circular_repo_item=True, daisy_chain=True),
+     "modes": [mode("all_day", 0, 600, 2, ["solo_study", "group_work", "socialize", "eat"])]},
     {"preset_id": "modular_lounge_sofa", "label": "Modular Lounge Sofa",
      "dimensions_m": {"width": 2.0, "depth": 0.9, "height": 0.8},
      "properties": props(circular_repo_item=True),
@@ -214,6 +227,7 @@ def bht_mensa():
     return {
         "layout_id": "bht_mensa",
         "name": "BHT Mensa (Mensa level, from floor plan)",
+        "persona_set": "bht_mensa",   # visitors from the BHT Mensa survey (scripts/build_bht_personas.py)
         "description": "Hall, columns and staircases traced from the BHT floor plan (36 x 25.4 m). No doors: in by the "
                        "entrance stairs (you arrive facing the food counters, 3 tray stacks beside the landing), out by "
                        "the exit stairs right after the long tray return line with Restmuell (one straight line in the gap). "
@@ -1018,9 +1032,10 @@ def main():
     (DATA / "furniture_presets.json").write_text(json.dumps(PRESETS, indent=2))
     (DATA / "room_templates.json").write_text(json.dumps(TEMPLATES, indent=2))
     (DATA / "personas_tu_hub.json").write_text(json.dumps(TU_HUB_PERSONAS, indent=2))
-    # samples offered in the app: the empty room, everyday co-working, the architect's five scenarios and the
-    # comparison of scenario 1 with modular chairs (the hackathon and co-working-modular samples were dropped)
+    # samples offered in the app: the empty room, everyday co-working and its modular-chair comparison, the
+    # architect's five scenarios and the comparison of scenario 1 with modular chairs (the hackathon sample was dropped)
     tu = [tu_layout(p) for p in ("empty", "mensa", *SCENARIOS)]
+    tu.insert(2, tu_layout("mensa", modular=True))
     tu.append(tu_layout("quiet_active", modular=True))
     # comparisons with the ready-made modular arrangements (sofa: two chairs; cross: four single seats)
     tu.append(tu_layout("quiet_active", modular="arrangements"))
@@ -1031,7 +1046,7 @@ def main():
     # the two concept halls are not offered in the app any more; the engine tests still use them
     fixtures = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
     fixtures.mkdir(exist_ok=True)
-    for lay in (baseline(), zoned_hub(), tu_layout("hackathon"), tu_layout("mensa", modular=True)):
+    for lay in (baseline(), zoned_hub(), tu_layout("hackathon")):
         (fixtures / f"{lay['layout_id']}.json").write_text(json.dumps(lay, indent=2))
 
 

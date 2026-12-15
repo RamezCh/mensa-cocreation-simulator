@@ -1135,6 +1135,18 @@ function Floorplan(p: Props) {
         </g>
       );
     }
+    if (it.decor === "modular_table") {
+      // a modular chair laid down, seen from above: the big L side is the desk top; the small L side stands on the
+      // floor along one long edge (dark strip, the closed side); the other long side is open for the legs (chairs there)
+      const long = w >= d, L = long ? w : d, S = long ? d : w, t = S * 0.16;
+      const g = (
+        <g pointerEvents="none">
+          <rect x={-L / 2} y={-S / 2} width={L} height={S} rx={0.03} className="mc-back" />
+          <rect x={-L / 2 + 0.04} y={-S / 2 + 0.04} width={L - 0.08} height={S - t - 0.04} rx={0.03} className="mc-top" />
+        </g>
+      );
+      return long ? g : <g transform="rotate(90)">{g}</g>;
+    }
     if (it.decor === "table_soccer") {
       // pitch with a halfway line and the player rods across it (rods run along the short side)
       const long = w >= d, L = long ? w : d, S = long ? d : w;

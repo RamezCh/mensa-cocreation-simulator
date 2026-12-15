@@ -95,6 +95,7 @@ function itemFrom(c: PlaceCtx, p: FurniturePreset, extra: Partial<Item> = {}): P
       ...(p.shape ? { shape: p.shape } : {}),
       ...((p as FurniturePreset & { decor?: Item["decor"]; color?: string }).decor ? { decor: (p as any).decor } : {}),
       ...((p as FurniturePreset & { color?: string }).color ? { color: (p as any).color } : {}),
+      ...((p as any).chairs_one_side ? { chairs_one_side: true } : {}),   // e.g. a modular chair laid down as a table
       dimensions_m: { ...p.dimensions_m }, properties: { ...p.properties }, modes: clone(p.modes), ...extra,
     },
   };
@@ -236,6 +237,8 @@ export function buildLibrary(presets: FurniturePreset[], custom: FurniturePreset
   for (const p of presets) out.push(presetEntry(p, isAcoustic(p) ? "acoustics" : "furniture"));
   const mod = presets.find((p) => p.preset_id === "modular_high_back_chair");
   if (mod) out.push(...modularArrangements(mod));
+  const tbl = presets.find((p) => p.preset_id === "modular_chair_table_double");
+  if (tbl) out.push(...modularTables(tbl));
   out.push({
     ...presetEntry(PLANT_WALL, "environment"), id: "plant_wall", meta: "2 × 0.45 m · 1.6 m tall, −4 dB",
     glyph: { kind: "rect", w: 2, d: 0.45, tone: "#cfdcc6" },
@@ -253,6 +256,50 @@ export const LIB_MIME = "application/x-mensa-library";
  * - sofa: two chairs side by side with their backs forming one long back and closed ends; two people sit together
  * - cross: four chairs with all backs meeting in the middle, each seat facing outwards; four separate seats
  */
+/**
+ * Modular chairs laid down as tables, joined into bigger tables. Each piece is 2.0 x 0.6 m with a closed long side
+ * (the panel standing on the floor, drawn dark, at the bottom when not turned) and an open long side for the legs,
+ * where the chairs go.
+ * - back to back: the closed sides meet in the middle, both open sides face out: people sit on both long sides
+ * - in a row: pieces end to end, all open sides on the same side: put the closed side against a wall
+ */
+function modularTables(p: FurniturePreset): LibEntry[] {
+  const place = (c: PlaceCtx, parts: [number, number, number][], label: string): Placed => {
+    const items: Item[] = [];
+    let L = c.layout;
+    const group_id = `table_${Date.now().toString(36)}`;   // the pieces move and turn together
+    for (const [dx, dy, rot] of parts) {
+      const one = itemFrom({ ...c, layout: L, x: c.x + dx, y: c.y + dy }, p, {
+        rotation_deg: rot, x_m: round(snap10(c.x) + dx, 2), y_m: round(snap10(c.y) + dy, 2),
+      }) as { item: Item };
+      const it = { ...one.item, arrangement: "table", group_id, label } as Item;
+      items.push(it);
+      L = { ...L, items: [...L.items, it] };
+    }
+    return { items };
+  };
+  return [
+    {
+      id: "modular_table_back", group: "furniture", label: "Modular table, back to back (2 chairs)",
+      meta: "2.0 × 1.2 m · 4 people facing each other · closed sides in the middle", keywords: "modular chair table laid down desk bigger combine",
+      glyph: { kind: "rect", w: 2, d: 1.2, seats: 4 },
+      make: (c) => place(c, [[0, -0.3, 0], [0, 0.3, 180]], "Modular chair as table (joined)"),
+    },
+    {
+      id: "modular_table_row", group: "furniture", label: "Modular table, in a row (2 chairs)",
+      meta: "4.0 × 0.6 m · 4 people on the open side · closed side to the wall", keywords: "modular chair table laid down desk long bench wall",
+      glyph: { kind: "rect", w: 4, d: 0.6, seats: 4 },
+      make: (c) => place(c, [[-1, 0, 0], [1, 0, 0]], "Modular chair as table (joined)"),
+    },
+    {
+      id: "modular_table_big", group: "furniture", label: "Modular big table (4 chairs)",
+      meta: "4.0 × 1.2 m · 8 people · two rows back to back", keywords: "modular chair table laid down big meeting team",
+      glyph: { kind: "rect", w: 4, d: 1.2, seats: 8 },
+      make: (c) => place(c, [[-1, -0.3, 0], [1, -0.3, 0], [-1, 0.3, 180], [1, 0.3, 180]], "Modular chair as table (joined)"),
+    },
+  ];
+}
+
 function modularArrangements(p: FurniturePreset): LibEntry[] {
   const place = (c: PlaceCtx, parts: [number, number, number][], arrangement: "sofa" | "cross"): Placed => {
     const items: Item[] = [];
