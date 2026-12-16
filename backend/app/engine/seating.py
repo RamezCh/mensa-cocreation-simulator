@@ -9,7 +9,7 @@ from ..schemas import TASKS, TASK_TO_STATE
 from .agents import Group, pres
 from .constants import (
     BREAKFAST_DWELL_FACTOR, JOIN_MAX_TABLES, MAX_EXPECTED_EXCESS_DB, MAX_EXTRA_CHAIRS, MIN_DWELL,
-    SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
+    MODULE_STAND_PENALTY, SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
 )
 
 
@@ -32,8 +32,8 @@ class SeatingMixin:
             u += self.W["pod"] * self.prep.is_pod
         u -= self.W["noise"] * np.maximum(0.0, self.field_prev - p.noise_limit_db)
         u -= self.W["share"] * (self.occ > 0)
-        if task is not None and self.prep.has_surface is not None:
-            u += SURFACE_BONUS.get(TASKS[task], 0.0) * self.prep.has_surface
+        if task is not None and SURFACE_BONUS.get(TASKS[task], 0.0):
+            u += SURFACE_BONUS[TASKS[task]] * self.surface_score()
         if task is not None and self.zone_on:
             tname = TASKS[task]
             if tname == "solo_study":
@@ -75,6 +75,10 @@ class SeatingMixin:
         return bits
 
     def leave_seat(self, g: Group, t: int):
+        self._leave_seat(g, t)
+        self.release_modules(g, t)          # after the seats are free: what the group changed goes back
+
+    def _leave_seat(self, g: Group, t: int):
         if g.joined:
             for k, nk in g.joined:
                 self.occ[k] -= nk
@@ -147,36 +151,57 @@ class SeatingMixin:
         return -1
 
     def try_join(self, g: Group, t: int, task: int, cap_t: np.ndarray):
+        """Push tables or pull modular chairs together; modular chairs lying as tables are only stood up for
+        the group when the chairs and tables that are there are not enough."""
+        j = self._try_join(g, t, task, cap_t, allow_stand=False)
+        if j < 0 and self.mod_on and self.standable(task).any():
+            j = self._try_join(g, t, task, cap_t, allow_stand=True)
+        return j
+
+    def _try_join(self, g: Group, t: int, task: int, cap_t: np.ndarray, allow_stand: bool):
         if not self.prep.join_adj:
             return -1
-        okt = (self.prep.allowed[task, :, t] & ~self.blocked & (self.occ == 0) & (cap_t > 0)
+        adj = self.prep.join_adj
+        if self.mod_on:
+            # modular chairs close together can be combined too, also ones lying as tables (stood up for the group)
+            adj = [list(a) + [q for q in self.module_neighbours(k) if q not in a] for k, a in enumerate(adj)]
+        stand = self.standable(task) if allow_stand else np.zeros(self.n, dtype=bool)
+        cap_v = cap_t.copy()
+        cap_v[stand] = 1
+        okt = ((self.allowed_now(task, t) | stand) & ~self.blocked & (self.occ == 0) & (cap_v > 0)
                & (self.field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
-        cand = okt & np.array([bool(a) for a in self.prep.join_adj])
+        cand = okt & np.array([bool(a) for a in adj])
         if not cand.any():
             return -1
         u = self.utility(g, t, task)
+        u[stand] -= MODULE_STAND_PENALTY
         u[~cand] = -np.inf
         for j in np.argsort(-u):
             if not np.isfinite(u[j]):
                 break
-            cluster, got, frontier = [int(j)], int(cap_t[j]), list(self.prep.join_adj[j])
+            cluster, got, frontier = [int(j)], int(cap_v[j]), list(adj[j])
             while got < g.size and frontier and len(cluster) < JOIN_MAX_TABLES:
                 frontier = [k for k in frontier if okt[k] and k not in cluster]
                 if not frontier:
                     break
-                k = max(frontier, key=lambda q: u[q] if np.isfinite(u[q]) else -1e9)
+                k = max(frontier, key=lambda q: (u[q] if np.isfinite(u[q]) else -1e9) - (MODULE_STAND_PENALTY if stand[q] else 0.0))
                 cluster.append(int(k))
-                got += int(cap_t[k])
-                frontier += [q for q in self.prep.join_adj[k] if q not in cluster]
+                got += int(cap_v[k])
+                frontier += [q for q in adj[k] if q not in cluster]
             if got < g.size:
                 continue
+            if stand[cluster].any():
+                mid = (float(np.mean([self.item_xy[k][0] for k in cluster])), float(np.mean([self.item_xy[k][1] for k in cluster])))
+                for k in cluster:
+                    if stand[k]:
+                        self.stand_up(k, t, toward=mid, g=g)
             left, parts = g.size, []
             for k in cluster:
-                nk = min(left, int(cap_t[k]))
+                nk = min(left, int(cap_v[k]))
                 self.occ[k] += nk
                 left -= nk
                 self.blocked[k] = True
-                self.seat_mask[k] = (1 << int(cap_t[k])) - 1
+                self.seat_mask[k] = (1 << int(cap_v[k])) - 1
                 parts.append((k, nk))
             g.joined = parts
             g.seats = (1 << g.size) - 1

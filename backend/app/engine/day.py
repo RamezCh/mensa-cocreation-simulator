@@ -13,18 +13,19 @@ from .agents import Group, Server, generate_groups, pres
 from .constants import (
     BORROW_MIN_GROUP, BORROW_PROB, CALM_SPEECH_DROP_DB, DEFAULT_STAFF, LOMBARD_CAP_DB,
     LOMBARD_SLOPE, LOMBARD_THRESHOLD_DB, MAX_EXPECTED_EXCESS_DB, NOISE_GRID_EVERY_MIN,
-    NOMATCH_REASONS, PERIODS, SEAT_PREFS, STATE_IDX, TRAY_PURCHASES, UTILITY_WEIGHTS, ZONE_CALM,
+    MODULE_STAND_PENALTY, NOMATCH_REASONS, PERIODS, SEAT_PREFS, STATE_IDX, TRAY_PURCHASES, UTILITY_WEIGHTS, ZONE_CALM,
 )
-from .layout_prep import PreparedLayout, period_of
+from .layout_prep import PreparedLayout, module_specs, period_of
 from .navigation import access_points, nav_grid, traffic_grid_spec
 from .movement import MovementMixin
 from .payment import PaymentMixin
 from .queues import QueueMixin
 from .recording import RecordingMixin
 from .seating import SeatingMixin
+from .modules import ModulesMixin
 
 
-class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, MovementMixin):
+class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, ModulesMixin, MovementMixin):
     """One simulated day for one seed. Build it, then call run()."""
 
     def __init__(self, prep: PreparedLayout, personas: List[Persona], seed: int, record_telemetry: bool = False,
@@ -221,6 +222,21 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
         self.bx0, self.by0 = room_xy.min(axis=0) + 0.2
         self.bx1, self.by1 = room_xy.max(axis=0) - 0.2
         self.router = self.prep.router
+        # modular chairs that change form, and the time-of-day furniture plan
+        self.mod_laid = self.mod_stood = 0
+        self.staff_moved = 0
+        self.plan = self.prep.plan or []
+        self.plan_k = 0
+        self.init_modules()
+        if self.pb is not None:
+            self.pb["module_forms"] = []
+            if self.mod_on or self.plan:
+                self.pb["module_specs"] = module_specs(self.prep.layout, self.T)
+            if self.plan:
+                base = {it.id: it.model_dump() for it in self.prep.layout.items}
+                self.pb["slots"] = [{"start": s0, "label": lab, "nav": p.nav,
+                                     "items": {str(i): it.model_dump() for i, it in enumerate(L.items)}}
+                                    for s0, lab, p, L in self.plan]
         self.stairs = self.prep.stairs or []
         self.stair_of_ent, self.stair_of_ext = {}, {}
         for k, st in enumerate(self.stairs):
@@ -330,6 +346,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
             "p_spend": np.where(self.p_buyers > 0, self.p_spend / np.maximum(self.p_buyers, 1), np.nan),
             "revenue": self.revenue,
             "split_groups": self.split_groups,
+            "modules_laid": self.mod_laid,
+            "modules_stood": self.mod_stood,
+            "staff_moved": self.staff_moved,
             "parties": self.parties_n,
             "regroup_min": self.regroup_sum / self.regroup_n if self.regroup_n else float("nan"),
             "telemetry": dict(self.tel) if self.tel is not None else None,
@@ -338,6 +357,8 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
     def minute(self, t: int):
         """One simulated minute: arrivals, queues and service, seat search, seated people, noise and recording."""
         per = period_of(t)
+        if self.plan_k + 1 < len(self.plan) and t >= self.plan[self.plan_k + 1][0]:
+            self._next_plan_slot(t)
         todays = self.stair_minute(t, list(self.arrivals.get(t, ()))) if self.stairs else self.arrivals.get(t, ())
         self._arrivals(t, todays)
         self._service(t)
@@ -353,6 +374,42 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
             self.stair_exits(t)
         if self.pb is not None:
             self.record_frame(t, field_db, E_src)
+
+    def _next_plan_slot(self, t: int):
+        """Staff rearrange the furniture for the next slot of the day's plan. Pieces they move were kept free for
+        the last SLOT_CLEAR_MIN minutes; anyone still sitting on one, or on a modular chair people changed, moves on
+        to find another seat. Modules go back to the form the plan gives them."""
+        self.plan_k += 1
+        _, _, nxt, _ = self.plan[self.plan_k]
+        moved = set(nxt.slot_changed or [])
+        if self.mod_on:
+            M = self.prep.modules
+            moved |= {int(k) for k in M.idx if self.form[k] != M.form0[k]}
+            moved |= set(self.mod_user)
+            for k in M.idx:
+                self.extra[k] -= self._delta(k, int(self.form[k]))
+        self.rearranging = True
+        for g in list(self.seated):
+            its = [k for k, _ in g.joined] if g.joined else [g.item]
+            if any(k in moved for k in its):
+                self.seated.remove(g)
+                self.leave_seat(g, t)
+                g.state = "SEARCHING"
+                g.search_start = t
+                self.searching.append(g)
+                self.staff_moved += pres(g)
+        for g in self.in_flow:
+            if g.holding_seat and g.item in moved:
+                g.holding_seat = False
+                self.leave_seat(g, t)
+        self.prep = nxt
+        self.fld = nxt.field
+        self.item_xy = nxt.field.item_pos
+        self.router = nxt.router
+        self._walk_cache = nxt.__dict__.setdefault("_walk_cache", {})
+        self.zone_on = nxt.zone_kind is not None and bool(nxt.zone_kind.any())
+        self.rearranging = False
+        self.init_modules()
 
     def _arrivals(self, t: int, todays: list):
         """People who arrive this minute start buying food or look for a seat."""
@@ -454,21 +511,29 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
                     continue
                 task = g.steps[g.step][0]
                 cap_t = np.maximum(0, self.prep.cap[:, t] + self.extra)
-                ok = (self.prep.allowed[task, :, t] & ~self.blocked
-                      & (cap_t - self.occ >= g.size)
-                      & (self.field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB))
+                quiet = self.field_prev - g.persona.noise_limit_db <= MAX_EXPECTED_EXCESS_DB
+                ok = (self.allowed_now(task, t) & ~self.blocked & (cap_t - self.occ >= g.size) & quiet)
+                # someone alone may stand up a modular chair that lies as a table nobody uses, if no seat is free
+                stand = np.zeros(self.n, dtype=bool)
+                if self.mod_on and g.size == 1 and not ok.any():
+                    stand = self.standable(task) & quiet
                 j = -1
-                if ok.any():
+                direct = bool(ok.any() or stand.any())
+                if direct:
                     u = self.utility(g, t, task)
-                    u[~ok] = -np.inf
+                    u[stand & ~ok] -= MODULE_STAND_PENALTY
+                    u[~(ok | stand)] = -np.inf
                     j = self.pick_seat(u)
+                    if stand[j] and not ok[j]:
+                        self.stand_up(j, t, g=g)
+                        cap_t = np.maximum(0, self.prep.cap[:, t] + self.extra)
                 else:
                     if g.size >= 2:
                         j = self.try_join(g, t, task, cap_t)
                     if j < 0 and g.size >= BORROW_MIN_GROUP and self.rng.random() < BORROW_PROB:
                         j = self.try_borrow(g, t, task, cap_t)
                 if j >= 0:
-                    u_j = self.utility(g, t, task)[j] if not ok.any() else u[j]
+                    u_j = self.utility(g, t, task)[j] if not direct else u[j]
                     g.item, g.utility = j, float(u_j)
                     g.state = TASK_TO_STATE[TASKS[task]]
                     g.remaining = g.steps[g.step][1]
@@ -481,6 +546,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
                     if g.state == "EATING":
                         self.eat_starts[t] += pres(g)
                     self.seated.append(g)
+                    self.after_seated(g, t, task)
                 elif t - g.search_start >= g.persona.balk_patience_min:
                     if not g.seated_ever:
                         self.record_balk(g, t, task, queue=False)
@@ -589,7 +655,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
                 self.depart(g, t, "COMPLETED")
                 continue
             task, dwell, kind = g.steps[g.step]
-            stay = t + 1 < self.T and bool(self.prep.allowed[task, j, t + 1])
+            stay = t + 1 < self.T and bool(self.allowed_now(task, t + 1)[j])
             if self.flow_on and kind != "none":
                 if stay:
                     g.holding_seat = True

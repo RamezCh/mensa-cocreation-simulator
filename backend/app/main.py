@@ -415,6 +415,25 @@ def delete_run(run_id: str):
     return {"deleted": run_id}
 
 
+class RunIds(BaseModel):
+    run_ids: List[str]
+
+
+@app.post("/api/runs/delete")
+def delete_runs(body: RunIds):
+    """Delete several runs at once (selected in the run list). Runs that no longer exist are reported, not an error."""
+    deleted, missing = [], []
+    for run_id in dict.fromkeys(body.run_ids):
+        _safe_id(run_id)
+        d = RUNS_DIR / run_id
+        if d.exists():
+            shutil.rmtree(d)
+            deleted.append(run_id)
+        else:
+            missing.append(run_id)
+    return {"deleted": deleted, "missing": missing}
+
+
 @app.get("/api/runs/{run_id}/telemetry")
 def get_telemetry(run_id: str):
     _safe_id(run_id)

@@ -847,3 +847,108 @@ def test_seat_choice_is_not_always_the_single_best():
     b = run_seed(prep, hub, 5)
     assert np.array_equal(a["item_groups"], b["item_groups"])               # still reproducible per seed
     assert (a["item_groups"] > 0).sum() >= 0.8 * (prep.cap.max(axis=1) > 0).sum()
+
+
+def test_select_and_delete_several_runs(tmp_path, monkeypatch):
+    import app.main as M
+    monkeypatch.setattr(M, "RUNS_DIR", tmp_path)
+    for r in ("r1", "r2", "r3"):
+        (tmp_path / r).mkdir()
+        (tmp_path / r / "result.json").write_text("{}")
+    c = TestClient(app)
+    out = c.post("/api/runs/delete", json={"run_ids": ["r1", "r3", "gone", "r1"]}).json()
+    assert out == {"deleted": ["r1", "r3"], "missing": ["gone"]}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["r2"]
+    assert c.post("/api/runs/delete", json={"run_ids": ["../r2"]}).status_code == 400
+
+
+def _items_at(lay_items, pb, m):
+    """Python twin of frontend/src/furniturePlan.ts itemsAt: the furniture as it stands at minute m."""
+    slots = pb.get("slots") or []
+    k = max([i for i, s in enumerate(slots) if s["start"] <= m], default=-1)
+    items = [dict(slots[k]["items"][str(i)]) if k >= 0 else dict(it) for i, it in enumerate(lay_items)]
+    start = slots[k]["start"] if k >= 0 else 0
+    for t, i, form, x, y, r in pb.get("module_forms", []):
+        if start <= t <= m:
+            items[i].update(pb["module_specs"]["table" if form else "chair"])
+            items[i].update(x_m=x, y_m=y, rotation_deg=r)
+    return items
+
+
+def test_modular_chairs_change_form_only_where_they_fit():
+    hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+    laid = stood = 0
+    for lid in ("tu_games", "tu_quiet_active_desks"):
+        lay = load(lid)
+        prep = prepare(lay, 1.5, 720)
+        base = [it.model_dump() for it in lay.items]
+        for s in (1, 2):
+            r = run_seed(prep, hub, s, demand_scale=lay.demand_scale, record_playback=True)
+            pb = r["playback"]
+            laid += r["modules_laid"]
+            stood += r["modules_stood"]
+            assert len(pb["module_forms"]) == r["modules_laid"] + r["modules_stood"]
+            for t, i, form, *_ in pb["module_forms"]:
+                if form != 1:
+                    continue
+                now = Layout(**{**lay.model_dump(), "items": _items_at(base, pb, t)})
+                bad = [x for x in validate_layout(now)["issues"] if x["severity"] == "error" and lay.items[i].id in x["item_ids"]]
+                assert not bad, bad                                   # a laid-down chair never overlaps anything
+                # ... and someone sits at its open side: a module chair is right in front of it
+                from app.engine.layout_prep import in_front_of
+                x, y, rot = [e for e in pb["module_forms"] if e[0] == t and e[1] == i][-1][3:]
+                assert any(in_front_of(lay.items[c].x_m, lay.items[c].y_m, x, y, rot) for c in prep.modules.idx if c != i)
+            # whoever changes a modular chair puts it back when leaving: no piece stays changed for hours unused
+            state = {}
+            for t, i, form, *_ in pb["module_forms"]:
+                state[i] = (t, form)
+            for i, (t, form) in state.items():
+                assert form == prep.modules.form0[i] or t > 600, (lay.items[i].id, t, form)
+            assert (r["p_balked"] + r["p_seated"] <= r["p_arrived"] + 1e-9).all()
+    assert laid > 0 and stood > 0
+
+
+def test_a_desk_table_becomes_a_chair_for_a_group_of_three():
+    from app.engine import DaySimulation, TASK_IDX
+    lay = load("tu_quiet_active_desks")
+    prep = prepare(lay, 1.5, 720)
+    hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+    sim = DaySimulation(prep, hub, 1)
+    ids = [it.id for it in lay.items]
+    desk = [ids.index(k) for k in ("item_26", "item_27", "item_28")]   # table + its two chairs
+    others = [j for j in range(sim.n) if j not in desk]
+    sim.blocked[others] = True                                           # only the north-east desk is free
+    g = sim.groups[0]
+    g.size, g.joined = 3, []
+    task = TASK_IDX["socialize"]
+    cap = np.maximum(0, prep.cap[:, 100] + sim.extra)
+    j = sim.try_join(g, 100, task, cap)
+    assert j >= 0 and sorted(k for k, _ in g.joined) == sorted(desk)
+    assert sim.form[desk[0]] == 0 and sim.mod_stood == 1               # the table was stood up as the third chair
+
+
+def test_furniture_plan_by_time_of_day_moves_and_stores_furniture():
+    lay = load("tu_day_plan")
+    prep = prepare(lay, 1.5, 720)
+    assert [s for s, *_ in prep.plan] == [0, 210, 420]
+    seats = [int(p.cap[:, m].sum()) for m, p in ((60, prep.plan[0][2]), (300, prep.plan[1][2]), (500, prep.plan[2][2]))]
+    assert seats[0] < seats[2] and seats[1] < seats[2]                  # event chairs are stored until 15:00
+    morning = prep.plan[0][3]
+    stored = [it for it in morning.items if getattr(it, "stored", False)]
+    assert len(stored) == 12 and all(not any(m.seat_capacity for m in it.modes) for it in stored)
+    floor = morning.model_dump()
+    floor["items"] = [it for it in floor["items"] if not it.get("stored")]
+    assert validate_layout(Layout(**floor))["ok"]
+    # the storage room keeps an aisle between its two doors, in every slot
+    for _, _, p, _ in prep.plan:
+        r = p.router.route((10.4, 9.83), (6.52, 8.85))
+        assert sum(np.hypot(r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1]) for k in range(1, len(r))) < 5.5
+    # furniture about to be moved takes no new guests in the last minutes before the change
+    ch = prep.plan[2][2].slot_changed
+    assert ch and not prep.plan[1][2].cap[ch, 419].any()
+    hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+    a = run_seed(prep, hub, 2, record_playback=True)
+    b = run_seed(prep, hub, 2)
+    assert np.array_equal(a["state_people"], b["state_people"])
+    assert [s["start"] for s in a["playback"]["slots"]] == [0, 210, 420]
+    assert (a["p_balked"] + a["p_seated"] <= a["p_arrived"] + 1e-9).all()

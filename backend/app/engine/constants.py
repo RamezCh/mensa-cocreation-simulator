@@ -36,6 +36,20 @@ SURFACE_BONUS = {"group_work": 1.0, "solo_study": 0.6}
 SURFACE_REACH_M = 0.5        # gap between a seat and a surface that still counts as within reach
 SURFACE_LOW_M = 0.5          # coffee tables lower than this count half
 TABLE_WORDS = ("table", "desk", "tisch")
+# Modular high-back chairs change form during the day, in every layout: a group that needs more seats stands up a
+# module that lies as a table, a group that studies or works without a surface lays a free neighbouring chair down as
+# a table (only where its 2.0 x 0.6 m top fits). A module is a modular chair, or a laid-down one without seats of its
+# own (tables with ordinary chairs around them are not modules).
+MODULE_CHAIR_W = 0.6                 # chair: 0.6 x 0.6 m, 2.0 m high back
+MODULE_TABLE_W, MODULE_TABLE_D = 2.0, 0.6
+MODULE_CHAIR_TASKS = ("solo_study", "call", "socialize", "eat")
+MODULE_REACH_M = 1.5                 # modules this close (centre to centre) can be combined by one group
+MODULE_CLEAR_M = 0.45                # a laid-down module keeps this much floor free to other furniture and features
+MODULE_WALL_GAP_M = 0.05             # ... but may stand right against a wall
+MODULE_DOOR_CLEAR_M = 1.0            # and keeps doors free
+MODULE_STAND_PENALTY = 0.3           # utility cost of standing a table up as one's chair (people prefer a ready chair)
+MODULE_POTENTIAL = 0.8               # a chair next to a free chair that could be laid down counts as almost a surface
+SLOT_CLEAR_MIN = 15                  # before a planned rearrangement, furniture that staff will move takes no new guests
 STAIR_COUNTERFLOW_FACTOR = 0.45
 STAIR_CLIMB_MIN_PER_M = 0.11
 STAIR_COUNTERFLOW_SLOWDOWN = 1.7
