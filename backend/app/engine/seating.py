@@ -9,7 +9,7 @@ from ..schemas import TASKS, TASK_TO_STATE
 from .agents import Group, pres
 from .constants import (
     BREAKFAST_DWELL_FACTOR, JOIN_MAX_TABLES, MAX_EXPECTED_EXCESS_DB, MAX_EXTRA_CHAIRS, MIN_DWELL,
-    ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
+    SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
 )
 
 
@@ -32,6 +32,8 @@ class SeatingMixin:
             u += self.W["pod"] * self.prep.is_pod
         u -= self.W["noise"] * np.maximum(0.0, self.field_prev - p.noise_limit_db)
         u -= self.W["share"] * (self.occ > 0)
+        if task is not None and self.prep.has_surface is not None:
+            u += SURFACE_BONUS.get(TASKS[task], 0.0) * self.prep.has_surface
         if task is not None and self.zone_on:
             tname = TASKS[task]
             if tname == "solo_study":
@@ -45,6 +47,15 @@ class SeatingMixin:
             u += self.W["pref"] * self.prep.pref_scores[g.pref]
         u += self.W["jitter"] * self.rng.random(self.n)
         return u
+
+    def pick_seat(self, u: np.ndarray) -> int:
+        """Not always the single best seat: one of the SEAT_TOP_K best, a clearly worse one only rarely."""
+        fin = np.flatnonzero(np.isfinite(u))
+        if len(fin) <= 1:
+            return int(np.argmax(u))
+        top = fin[np.argsort(-u[fin])[:SEAT_TOP_K]]
+        w = np.exp((u[top] - u[top[0]]) / SEAT_CHOICE_TEMP)
+        return int(top[self.rng.choice(len(top), p=w / w.sum())])
 
     def chair_move(self, t: int, item: int, delta: int):
         self.extra[item] += delta

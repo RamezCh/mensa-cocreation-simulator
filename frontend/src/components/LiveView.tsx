@@ -3,7 +3,7 @@ import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
 import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource, type LiveDot } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
-import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, separate, type Pt } from "../movement";
+import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, type Pt } from "../movement";
 import { Icon } from "../icons";
 
 interface Props {
@@ -368,7 +368,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       }
       const v = (g[4] ?? 130) / 100;
       const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
-      const path = moved && finder ? finder.path(start, end) : [start, end];
+      const path = moved && finder && nav ? varyPath(nav, finder.path(start, end), routeVariant(gi)) : [start, end];
       const L = moved ? pathLength(path) : 0;
       const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
       const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;

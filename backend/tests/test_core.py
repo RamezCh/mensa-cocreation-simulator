@@ -803,3 +803,47 @@ def test_modular_chairs_combine_and_storage_lends_chairs():
     hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
     used = sum(run_seed(prepare(lay, 1.5, 720), hub, s)["storage_chairs"] for s in range(4))
     assert used > 0                                        # some groups fetch stacking chairs from storage
+
+
+def test_study_seats_want_a_surface_within_reach():
+    lay = load("tu_quiet_active_desks")
+    prep = prepare(lay, 1.5, 60)
+    surf = {it.id: prep.has_surface[k] for k, it in enumerate(lay.items)}
+    by_label = lambda lab: [surf[it.id] for it in lay.items if it.label == lab]
+    assert all(v == 1.0 for v in by_label("Modular high-back chair") if v) and sum(by_label("Modular high-back chair")) == 7
+    assert all(it.arrangement != "desk" or surf[it.id] == 1.0 for it in lay.items if getattr(it, "arrangement", None))
+    assert not any(by_label("Event chair"))               # rows of event chairs have nothing to write on
+    assert by_label("Lounge sofa") == [0.5]               # only a low coffee table
+
+
+def test_varied_routes_stay_walkable_and_short():
+    from app.engine.navigation import access_points, route_variant
+    lay = load("tu_mensa_modular")
+    prep = prepare(lay, 1.5, 30)
+    R = prep.router
+    ent, _ = access_points(lay)
+    seats = [(it.x_m, it.y_m) for it in lay.items if any(m.seat_capacity for m in it.modes)]
+    length = lambda p: sum(np.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]) for k in range(1, len(p)))
+    varied = 0
+    for b in seats:
+        base = R.route(tuple(ent[0]), b)
+        assert R.vary(base, 0) == base and R.vary(base, 1) == base          # 2 of 6 walk the shortest line
+        for v in range(2, 6):
+            r = R.vary(base, v)
+            assert r[0] == tuple(map(float, base[0])) or r == base
+            assert length(r) <= length(base) * 1.25 + 1e-9                 # small detours, not wandering
+            orig = [tuple(map(float, p)) for p in base]
+            assert all(R.walkable(q) for q in r[1:-1] if q not in orig)        # new turning points on the floor
+            varied += r != base
+    assert varied > len(seats)                                              # many routes do vary
+    assert {route_variant(g) for g in range(60)} == set(range(6))
+
+
+def test_seat_choice_is_not_always_the_single_best():
+    lay = load("tu_mensa_modular")
+    prep = prepare(lay, 1.5, 720)
+    hub = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+    a = run_seed(prep, hub, 5)
+    b = run_seed(prep, hub, 5)
+    assert np.array_equal(a["item_groups"], b["item_groups"])               # still reproducible per seed
+    assert (a["item_groups"] > 0).sum() >= 0.8 * (prep.cap.max(axis=1) > 0).sum()

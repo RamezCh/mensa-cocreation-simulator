@@ -268,6 +268,82 @@ export class PathFinder {
   }
 }
 
+// People don't all walk the exact shortest line: each group gets one of ROUTE_VARIANTS ways of walking, from its id.
+// 2 of 6 take the shortest line, 2 keep a lane a little to the left or right, 2 make a small detour halfway.
+// Same rules and numbers as NavRouter.vary and route_variant in backend/app/engine/navigation.py and constants.py,
+// so the live view walks the routes the heat map counts.
+const ROUTE_VARIANTS = 6, ROUTE_LANE_M = 0.3, ROUTE_DETOUR_FRAC = 0.12, ROUTE_DETOUR_MAX_M = 1.0, ROUTE_MIN_LEN_M = 2.5;
+
+export function routeVariant(gid: number): number {
+  return ((Math.imul(gid, 2654435761) >>> 0) >>> 7) % ROUTE_VARIANTS;
+}
+
+function along(p: Pt[], d: number): [Pt, number] {
+  for (let k = 1; k < p.length; k++) {
+    const seg = Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]);
+    if (d <= seg || k === p.length - 1) {
+      const f = seg > 1e-9 ? Math.min(1, d / seg) : 1;
+      return [[p[k - 1][0] + (p[k][0] - p[k - 1][0]) * f, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * f], k];
+    }
+    d -= seg;
+  }
+  return [p[p.length - 1], p.length - 1];
+}
+
+function dir(a: Pt, b: Pt): Pt {
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  return n > 1e-9 ? [dx / n, dy / n] : [0, 0];
+}
+
+function onClear(g: NavGrid, q: Pt): boolean {
+  const i = Math.floor((q[0] - g.x0) / g.cell), j = Math.floor((q[1] - g.y0) / g.cell);
+  return i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.clear[j * g.nx + i] === 1;
+}
+
+/** A leg is walkable; the last half metre at the route's own start or end (a door, a seat) is not checked. */
+function legOk(g: NavGrid, a: Pt, b: Pt, aEnd: boolean, bEnd: boolean): boolean {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (L < 1e-9) return true;
+  const cut = Math.min(0.5, 0.45 * L);
+  const fa = aEnd ? cut / L : 0, fb = bEnd ? 1 - cut / L : 1;
+  return lineOfSight(g, [a[0] + (b[0] - a[0]) * fa, a[1] + (b[1] - a[1]) * fa], [a[0] + (b[0] - a[0]) * fb, a[1] + (b[1] - a[1]) * fb], g.walk);
+}
+
+/** The way of walking v of the route p: each turning point moves sideways as far as it can (all, half or none)
+ *  while it stands on clear floor and the leg to it stays walkable; else the shortest route is kept. */
+export function varyPath(g: NavGrid, p: Pt[], v: number): Pt[] {
+  if (v < 2 || p.length < 2) return p;
+  const L = pathLength(p);
+  if (L < ROUTE_MIN_LEN_M) return p;
+  const side = v % 2 === 0 ? -1 : 1;
+  let anchors: [Pt, Pt][], off: number, head: Pt[], tail: Pt[];
+  if (v < 4) {
+    const e = Math.min(1, 0.25 * L);
+    const [p0, k0] = along(p, e), [p1, k1] = along(p, L - e);
+    anchors = [[p0, dir(p[k0 - 1], p[k0])]];
+    for (let k = k0; k < k1; k++) anchors.push([p[k], dir(p[k - 1], p[k + 1])]);
+    anchors.push([p1, dir(p[k1 - 1], p[k1])]);
+    off = side * ROUTE_LANE_M;
+    head = p.slice(0, k0); tail = p.slice(k1);
+  } else {
+    const [q, k] = along(p, 0.5 * L);
+    anchors = [[q, dir(p[k - 1], p[k])]];
+    off = side * Math.min(ROUTE_DETOUR_FRAC * L, ROUTE_DETOUR_MAX_M);
+    head = p.slice(0, k); tail = p.slice(k);
+  }
+  const out: Pt[] = [...head];
+  for (const [q, d] of anchors) {
+    let done = false;
+    for (const f of [1, 0.5, 0]) {
+      const r: Pt = [q[0] - d[1] * off * f, q[1] + d[0] * off * f];
+      if ((f === 0 || onClear(g, r)) && legOk(g, out[out.length - 1], r, out.length === 1, false)) { out.push(r); done = true; break; }
+    }
+    if (!done) return p;
+  }
+  if (!legOk(g, out[out.length - 1], tail[0], out.length === 1, tail.length === 1)) return p;
+  return [...out, ...tail];
+}
+
 export function pathLength(p: Pt[]): number {
   let L = 0;
   for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);

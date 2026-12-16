@@ -12,7 +12,8 @@ from ..schemas import Layout, TASKS
 from .constants import (
     MACHINE_KINDS,
     BORROW_RADIUS_M, CALM_BLOCKED_TASKS, KIND_OF, LOUNGE_WORDS, PERIODS, QUEUE_ROW_PEOPLE,
-    SEAT_PREFS, SERVER_DEFAULTS, STAIR_CLIMB_MIN_PER_M, STATION_HOURS, STATION_SERVICE_S, TASK_IDX,
+    SEAT_PREFS, SERVER_DEFAULTS, STAIR_CLIMB_MIN_PER_M, STATION_HOURS, STATION_SERVICE_S, SURFACE_LOW_M,
+    SURFACE_REACH_M, TABLE_WORDS, TASK_IDX,
     ZONE_CALM, ZONE_LOUD,
 )
 from .furniture import join_neighbours, seating_style
@@ -50,6 +51,7 @@ class PreparedLayout:
     join_adj: list = None
     zone_kind: np.ndarray = None
     stairs: list = None
+    has_surface: np.ndarray = None
 
 
 def _seg_dist(px, py, ax, ay, bx, by):
@@ -130,7 +132,36 @@ def prepare(layout: Layout, gamma: float, end_minute: int) -> PreparedLayout:
     return PreparedLayout(layout, T, n, cap, allowed, has_power, has_write, is_pod, fld, static_E,
                           [it.id for it in items], servers, _flow_enabled(servers),
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
-                          NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout))
+                          NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout),
+                          has_surface=surface_within_reach(items, style))
+
+
+def surface_within_reach(items, style) -> np.ndarray:
+    """How good a surface each seat has: 1 at a table (the item is the table people sit at) or with a table, desk
+    or modular chair laid down as a table within reach, 0.5 if the only one is a low coffee table, 0 otherwise."""
+    n = len(items)
+    out = np.zeros(n)
+    seats = [i for i, it in enumerate(items) if any(m.seat_capacity > 0 for m in it.modes)]
+    tops = []
+    for k, it in enumerate(items):
+        if any(m.seat_capacity > 0 for m in it.modes) or it.dimensions_m.height >= 1.4:
+            continue
+        lab = (it.label or "").lower()
+        if getattr(it, "decor", None) == "modular_table" or any(w in lab for w in TABLE_WORDS):
+            d = it.dimensions_m
+            poly = G.rect_corners(it.x_m, it.y_m, d.width, d.depth, it.rotation_deg)
+            tops.append((poly, 1.0 if d.height >= SURFACE_LOW_M else 0.5))
+    for i in seats:
+        it = items[i]
+        if style[i] in ("chairs", "benches", "stools"):
+            out[i] = 1.0
+            continue
+        reach = 0.5 * max(it.dimensions_m.width, it.dimensions_m.depth) + SURFACE_REACH_M
+        for poly, q in tops:
+            inside = G.point_in_polygon(it.x_m, it.y_m, poly)
+            if q > out[i] and (inside or G.point_polygon_distance(it.x_m, it.y_m, poly) <= reach):
+                out[i] = q
+    return out
 
 
 def item_zones(layout: Layout) -> np.ndarray:

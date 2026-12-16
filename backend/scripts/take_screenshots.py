@@ -17,17 +17,22 @@ def run_simulation(page, layout_id: str, day_label: str = ""):
     page.select_option("select[aria-label='Open layout']", layout_id)
     page.wait_for_timeout(1500)
     if day_label:
-        day = page.locator("label.num:has-text('day') select")
+        page.get_by_role("tab", name="Simulation").click()
+        day = page.locator("label.num:has-text('Day') select")
         if day.count():
             day.select_option(label=day_label)
-    page.get_by_role("button", name="▶ Run simulation").click()
+    page.get_by_role("button", name="Simulate", exact=True).click()
     page.wait_for_selector("button:has-text('Simulating')", timeout=10000)
     page.wait_for_selector("button:has-text('Simulating')", state="detached", timeout=300000)
     page.wait_for_timeout(800)
 
 
+def nav(page, label: str):
+    page.locator("nav.tabs").get_by_role("button", name=label, exact=True).click()
+
+
 def go_live(page, clock: str):
-    page.locator("nav button", has_text="Live view").click()
+    nav(page, "Live")
     page.wait_for_timeout(1500)
     t = page.locator("input[type='time']").first
     t.fill(clock)
@@ -41,54 +46,39 @@ def shot(page, name: str, **kw):
     print("saved", path.relative_to(ROOT))
 
 
+LAYOUT = "tu_quiet_active_modular"   # TU hub, Quiet and active (modular chairs): event, study nooks and lounge
+PEAK = "12:30"                        # busiest time of the day in the hub
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport=VIEW)
 
-        run_simulation(page, "bht_mensa")
-        page.locator("nav button", has_text="1 · Design layout").click()
+        run_simulation(page, LAYOUT)
+        nav(page, "Architect")
         page.wait_for_timeout(1200)
         shot(page, "design.png")
 
-        go_live(page, "12:25")
-        page.get_by_role("button", name="None").click()
+        go_live(page, PEAK)
+        page.get_by_role("button", name="None", exact=True).click()
         page.wait_for_timeout(800)
         shot(page, "live_view.png")
         page.get_by_role("button", name="Traffic + noise").click()
         page.wait_for_timeout(1500)
         shot(page, "live_heatmap.png")
 
-        page.locator("nav button", has_text="3 · Results").click()
+        nav(page, "Results")
         page.wait_for_timeout(1500)
         walk = page.get_by_role("button", name="Where do people walk?")
         if walk.count():
             walk.first.click()
             page.wait_for_timeout(1200)
         shot(page, "results_traffic.png")
-        food = page.locator(".food-results")
-        if food.count():
-            food.first.scroll_into_view_if_needed()
-            page.wait_for_timeout(800)
-            shot(page, "food_results.png")
 
-        page.locator("nav button", has_text="Menu").click()
-        page.wait_for_timeout(1500)
-        tue = page.locator(".day-tabs button", has_text="Tuesday")
-        if tue.count():
-            tue.first.click()
-            page.wait_for_timeout(1500)
-        shot(page, "menu.png")
-
-        page.locator("nav button", has_text="Personas").click()
+        nav(page, "Personas")
         page.wait_for_timeout(1200)
         shot(page, "personas.png")
-
-        run_simulation(page, "tu_mensa")
-        go_live(page, "12:40")
-        page.get_by_role("button", name="None").click()
-        page.wait_for_timeout(800)
-        shot(page, "tu_live_view.png")
 
         browser.close()
 

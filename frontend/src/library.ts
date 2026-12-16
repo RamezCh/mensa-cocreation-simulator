@@ -239,6 +239,7 @@ export function buildLibrary(presets: FurniturePreset[], custom: FurniturePreset
   if (mod) out.push(...modularArrangements(mod));
   const tbl = presets.find((p) => p.preset_id === "modular_chair_table_double");
   if (tbl) out.push(...modularTables(tbl));
+  if (mod && tbl) out.push(modularDesk(mod, tbl));
   out.push({
     ...presetEntry(PLANT_WALL, "environment"), id: "plant_wall", meta: "2 × 0.45 m · 1.6 m tall, −4 dB",
     glyph: { kind: "rect", w: 2, d: 0.45, tone: "#cfdcc6" },
@@ -298,6 +299,42 @@ function modularTables(p: FurniturePreset): LibEntry[] {
       make: (c) => place(c, [[-1, -0.3, 0], [1, -0.3, 0], [-1, 0.3, 180], [1, 0.3, 180]], "Modular chair as table (joined)"),
     },
   ];
+}
+
+/**
+ * A desk made only of modular chairs: one chair laid down as a table (only a surface, no seats of its own) and two
+ * chairs on its open side, facing it. Uses 3 modules for 2 seats with a desk, instead of 3 seats without one.
+ * Note the low top: the table is 60 cm high, the chair seat 40 cm (a normal desk is about 72-75 cm with 45 cm seats).
+ */
+function modularDesk(chair: FurniturePreset, table: FurniturePreset): LibEntry {
+  return {
+    id: "modular_desk", group: "furniture", label: "Modular desk (1 table + 2 chairs)",
+    meta: "2.0 × 1.3 m · 3 modules · 2 seats at a desk", keywords: "modular chair table laid down desk study laptop pair",
+    glyph: { kind: "rect", w: 2, d: 1.3, seats: 2 },
+    make: (c) => {
+      const items: Item[] = [];
+      let L = c.layout;
+      const group_id = `desk_${Date.now().toString(36)}`;   // the pieces move and turn together
+      // [dx, dy, rotation, which]: the table's open side is its top edge, the chairs sit there facing it
+      const parts: [number, number, number, "t" | "c"][] = [[0, 0.33, 0, "t"], [-0.5, -0.32, 0, "c"], [0.5, -0.32, 90, "c"]];
+      for (const [dx, dy, rot, kind] of parts) {
+        const p = kind === "t" ? table : chair;
+        const one = itemFrom({ ...c, layout: L, x: c.x + dx, y: c.y + dy }, p, {
+          rotation_deg: rot, x_m: round(snap10(c.x) + dx, 2), y_m: round(snap10(c.y) + dy, 2),
+        }) as { item: Item };
+        const it = kind === "t"
+          ? { ...one.item, arrangement: "table", group_id, label: "Modular chair as table (desk)", seating: "none", modes: [] } as Item
+          : {
+              ...one.item, arrangement: "desk", group_id, label: "Modular chair (desk)",
+              // at a desk two people can also work together
+              modes: one.item.modes.map((m) => ({ ...m, allowed_tasks: m.allowed_tasks.includes("group_work") ? m.allowed_tasks : [...m.allowed_tasks, "group_work"] })),
+            } as Item;
+        items.push(it);
+        L = { ...L, items: [...L.items, it] };
+      }
+      return { items };
+    },
+  };
 }
 
 function modularArrangements(p: FurniturePreset): LibEntry[] {

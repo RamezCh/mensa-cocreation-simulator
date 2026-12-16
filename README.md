@@ -8,7 +8,7 @@ It ships with the **BHT Mensa** and the **TU Mensa Cafeteria (room 070)**, trace
 
 ![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20Vite-0f6fde) ![tests](https://img.shields.io/badge/tests-33%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
 
-![Live view of the BHT Mensa at the 12:25 lunch peak](docs/screenshots/live_view.png)
+![Live view of the TU Co-Creation Hub (Quiet and active, modular chairs) at 12:30](docs/screenshots/live_view.png)
 
 ---
 
@@ -56,16 +56,12 @@ The **modular high-back chair** (60 × 60 cm, 2 m high L-shaped back, seat heigh
 
 The original drawings, the room plan and the 3D model are in [`docs/architect_visuals/`](docs/architect_visuals/).
 
-## Screenshots
+## | ![Layout editor](docs/screenshots/design.png) | ![Traffic and noise heatmap](docs/screenshots/live_heatmap.png) |
+| **Architect:** the TU Co-Creation Hub, *Quiet and active (modular chairs)*: event seating, curtained study nooks and the lounge | **Live heatmap:** walking routes and noise at 12:30 |
+| ![Where people walk](docs/screenshots/results_traffic.png) | ![Personas](docs/screenshots/personas.png) |
+| **Results:** where people walk, averaged over the simulated days | **Personas:** the hub's visitor types, their arrival times, tasks and seat preferences |
 
-| | |
-|---|---|
-| ![Layout editor](docs/screenshots/design.png) | ![Traffic and noise heatmap](docs/screenshots/live_heatmap.png) |
-| **Design:** the BHT Mensa in the layout editor | **Live heatmap:** walking routes and noise at the lunch peak |
-| ![Where people walk](docs/screenshots/results_traffic.png) | ![What people ate](docs/screenshots/food_results.png) |
-| **Results:** where people walk, averaged over 20 simulated days | **Food results:** sales per dish and counter, outcomes per diet |
-| ![Menu tab](docs/screenshots/menu.png) | ![TU Mensa live view](docs/screenshots/tu_live_view.png) |
-| **Menu:** the real menu of the day placed on the counters | **TU Mensa Cafeteria**: Mensa / Hackathon / Empty setups and the architect's five hub scenarios, loud and calm areas, curtains, shared spiral stairs, plain-language dashboard |
+ plain-language dashboard |
 
 ## Quick start
 
@@ -134,22 +130,10 @@ backend/
 frontend/
   src/            React app: editor, live view, results, menu and persona editors, path finding
 data/             the two anonymous surveys (BHT Mensa, TU hub) the visitor types are built from
-analysis/         survey clustering helper (PCA + k-means), separate from the simulation; output/ holds the pictures
 docs/             user guide, installation guide, technical documentation, screenshots
 start.ps1 · start.sh   one-command setup and start
 LICENSE         PolyForm Noncommercial 1.0.0 (credit required, no commercial use)
 ```
-
-## Survey analysis
-
-`analysis/survey_clusters.py` is a small helper, separate from the simulation, that looks for groups of similar respondents: in each survey on its own (all questions) and in both surveys together (only the questions both ask: group size, time per activity, arrival time, seat search, where people like to sit). Answers become numbers, PCA draws them in two dimensions and k-means finds the groups (the number of groups with the best silhouette score). The report explains each picture: variance per component, the loadings that make up PC1 and PC2, the elbow curve with silhouette scores, and what sets each group apart.
-
-```bash
-pip install -r analysis/requirements.txt
-python analysis/survey_clusters.py      # pictures and report.md in analysis/output/
-```
-
-With about 20 answers per survey, the groups are a way to look at the answers, not proof.
 
 ## Development
 

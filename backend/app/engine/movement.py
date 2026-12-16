@@ -8,6 +8,7 @@ import numpy as np
 
 from .agents import pres
 from .constants import FINAL_STATES, STAIR_COUNTERFLOW_FACTOR, STAIR_COUNTERFLOW_SLOWDOWN
+from .navigation import route_variant
 
 
 class MovementMixin:
@@ -16,25 +17,26 @@ class MovementMixin:
     Mixed into DaySimulation; the shared state lives on self (set up in DaySimulation.__init__).
     """
 
-    def walk(self, a, b, people: int, per: int):
-        """Add a walk from a to b to the traffic map. The cells a walk crosses only depend on a and b, so they are
-        worked out once per day and reused; the sums come out exactly as walking the samples one by one."""
+    def walk(self, a, b, people: int, per: int, v: int = 0):
+        """Add a walk from a to b to the traffic map, the way of walking v (see route_variant). The cells a walk
+        crosses only depend on a, b and v, so they are worked out once and reused; the sums come out exactly as
+        walking the samples one by one."""
         if a[0] == b[0] and a[1] == b[1]:
             return
-        key = (a[0], a[1], b[0], b[1])
+        key = (a[0], a[1], b[0], b[1], v)
         tr = self._walk_cache.get(key)
         if tr is None:
-            tr = self._trace(a, b)
+            tr = self._trace(a, b, v)
             self._walk_cache[key] = tr
         idx, A, K = tr
         if len(idx):
             np.add.at(self.traffic[per].reshape(-1), idx, people * A / K)
 
-    def _trace(self, a, b):
+    def _trace(self, a, b, v: int = 0):
         """Grid cells of the samples along a walk, with each sample's length share (L / cell) and count (k + 1)."""
         segs = []
         if self.router is not None and math.hypot(b[0] - a[0], b[1] - a[1]) > 0.6:
-            pts = self.router.route(a, b)
+            pts = self.router.vary(self.router.route(a, b), v)
             if len(pts) > 2:
                 segs = [(pts[q - 1], pts[q]) for q in range(1, len(pts))]
         if not segs:
@@ -76,13 +78,13 @@ class MovementMixin:
         for gid, (pos, size, ent) in now.items():
             prev = self.last_xy.get(gid)
             start = prev[0] if prev else (self.ents[gid].came_from or self.entrances[ent])
-            self.walk(start, pos, size, per)
+            self.walk(start, pos, size, per, route_variant(gid))
         for gid, (pos, size, _) in self.last_xy.items():
             if gid not in now:
                 e = self.ents[gid]
                 if e.state == "MERGED":
                     continue
-                self.walk(pos, self.exits[e.ext], size, per)
+                self.walk(pos, self.exits[e.ext], size, per, route_variant(gid))
         self.last_xy.clear()
         self.last_xy.update(now)
 

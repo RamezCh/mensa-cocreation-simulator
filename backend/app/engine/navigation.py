@@ -8,7 +8,8 @@ from typing import Dict
 from .. import geometry as G
 from ..schemas import Layout
 from .constants import (
-    CHAIR_BLOCK_R, NAV_CELL_M, NAV_CLEARANCE_M, NAV_EDGE_COST, NAV_HARD_COST, NAV_SOFT_COST,
+    CHAIR_BLOCK_R, NAV_CELL_M, NAV_CLEARANCE_M, NAV_EDGE_COST, NAV_HARD_COST, NAV_SOFT_COST, ROUTE_DETOUR_FRAC,
+    ROUTE_DETOUR_MAX_M, ROUTE_LANE_M, ROUTE_MIN_LEN_M, ROUTE_VARIANTS,
     NAV_WALKABLE_FEATURES, TRAFFIC_CELL_M,
 )
 from .furniture import bench_polygons, chair_spots, seating_style
@@ -144,6 +145,63 @@ class NavRouter:
         self.routes[key] = tuple(out)
         return out
 
+    def vary(self, pts: list, v: int) -> list:
+        """One of ROUTE_VARIANTS ways of walking the route pts (see constants). Each turning point moves sideways
+        as far as it can (the full offset, half of it, or not at all) while it stands on clear floor and the leg to
+        it stays walkable, so a route squeezed past furniture keeps its line there. Same rules as varyPath in
+        frontend/src/movement.ts."""
+        if not self.ok or v < 2 or len(pts) < 2:
+            return pts
+        pts = [(float(p[0]), float(p[1])) for p in pts]
+        L = sum(math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]) for k in range(1, len(pts)))
+        if L < ROUTE_MIN_LEN_M:
+            return pts
+        side = -1.0 if v % 2 == 0 else 1.0
+        if v < 4:
+            # keep a lane beside the shortest line: the start and end stay, the rest shifts sideways
+            e = min(1.0, 0.25 * L)
+            p0, k0 = _along(pts, e)
+            p1, k1 = _along(pts, L - e)
+            anchors = [(p0, _dir(pts[k0 - 1], pts[k0]))]
+            anchors += [(pts[k], _dir(pts[k - 1], pts[k + 1])) for k in range(k0, k1)]
+            anchors += [(p1, _dir(pts[k1 - 1], pts[k1]))]
+            off = side * ROUTE_LANE_M
+            head, tail = pts[:k0], pts[k1:]      # near the start and the end the route keeps its line
+        else:
+            # a small detour to one side halfway
+            p, k = _along(pts, 0.5 * L)
+            anchors = [(p, _dir(pts[k - 1], pts[k]))]
+            off = side * min(ROUTE_DETOUR_FRAC * L, ROUTE_DETOUR_MAX_M)
+            head, tail = pts[:k], pts[k:]
+        out = list(head)
+        for p, d in anchors:
+            for f in (1.0, 0.5, 0.0):
+                q = (p[0] - d[1] * off * f, p[1] + d[0] * off * f)
+                if (f == 0.0 or self._on_clear(q)) and self._leg_ok(out[-1], q, len(out) == 1, False):
+                    out.append(q)
+                    break
+            else:
+                return pts
+        if not self._leg_ok(out[-1], tail[0], len(out) == 1, len(tail) == 1):
+            return pts
+        return out + tail
+
+    def _leg_ok(self, a, b, a_end: bool, b_end: bool) -> bool:
+        """A leg is walkable; the last half metre at the route's own start or end (a door, a seat inside its
+        table) is not checked, the shortest route has to get there too."""
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        if L < 1e-9:
+            return True
+        cut = min(0.5, 0.45 * L)
+        fa, fb = (cut / L if a_end else 0.0), (1.0 - cut / L if b_end else 1.0)
+        pa = (a[0] + (b[0] - a[0]) * fa, a[1] + (b[1] - a[1]) * fa)
+        pb = (a[0] + (b[0] - a[0]) * fb, a[1] + (b[1] - a[1]) * fb)
+        return self.line_of_sight(pa, pb, self.walk)
+
+    def _on_clear(self, p) -> bool:
+        i, j = math.floor((p[0] - self.x0) / self.cell), math.floor((p[1] - self.y0) / self.cell)
+        return 0 <= i < self.nx and 0 <= j < self.ny and bool(self.clear[j, i])
+
     def _route(self, a, b) -> list:
         if not self.ok:
             return [a, b]
@@ -198,6 +256,30 @@ class NavRouter:
         if root == s:
             cells.reverse()
         return self.smooth(cells)
+
+
+
+def route_variant(gid: int) -> int:
+    """The way of walking (0 .. ROUTE_VARIANTS-1) of group gid; the live view computes the same from the same id."""
+    return (((gid * 2654435761) & 0xFFFFFFFF) >> 7) % ROUTE_VARIANTS
+
+
+def _along(pts: list, d: float):
+    """The point d metres along the polyline pts, and the index of the segment's end point."""
+    for k in range(1, len(pts)):
+        seg = math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
+        if d <= seg or k == len(pts) - 1:
+            f = min(1.0, d / seg) if seg > 1e-9 else 1.0
+            return (pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f), k
+        d -= seg
+    return pts[-1], len(pts) - 1
+
+
+def _dir(a, b):
+    """Unit direction from a to b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy)
+    return (dx / n, dy / n) if n > 1e-9 else (0.0, 0.0)
 
 
 def traffic_grid_spec(layout: Layout) -> dict:

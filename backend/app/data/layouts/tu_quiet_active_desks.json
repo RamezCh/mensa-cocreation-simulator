@@ -1,0 +1,2948 @@
+{
+ "layout_id": "tu_quiet_active_desks",
+ "name": "TU Co-Creation Hub – Quiet and active (modular desks)",
+ "description": "Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about 10 dB off sound passing through. Architect's scenario 1: A small group event and quiet individual activities take place side by side. (Event Seating · Quiet Study · Informal Seating). Comparison version: like the modular-chair version (same 9 modules), but each group of three informal chairs becomes a desk made only of modular chairs: one chair laid down as a table (2.0 x 0.6 m, 60 cm high) and two chairs on its open side. 7 seats instead of 9 outside the event area, but the 6 informal seats become 4 seats at a desk, where studying and group work are more comfortable. Same visitors.",
+ "preset_group": "tu",
+ "preset": "quiet_active",
+ "preset_label": "Quiet and active · modular desks",
+ "zone_presets": [
+  {
+   "id": "Z_CALM_NOOKS",
+   "kind": "calm",
+   "label": "Quiet study nooks",
+   "x": 7.55,
+   "y": 2.55,
+   "width_m": 4.9,
+   "depth_m": 4.4,
+   "default_on": true
+  },
+  {
+   "id": "Z_LOUD_EVENT",
+   "kind": "loud",
+   "label": "Event area",
+   "x": 2.32,
+   "y": 2.42,
+   "width_m": 4.05,
+   "depth_m": 4.75,
+   "default_on": false
+  }
+ ],
+ "room": {
+  "shape": "custom_polygon",
+  "outline": {
+   "kind": "polygon",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     10.31,
+     0
+    ],
+    [
+     10.31,
+     3.575
+    ],
+    [
+     12.66,
+     3.575
+    ],
+    [
+     12.66,
+     11.46
+    ],
+    [
+     5.942,
+     11.46
+    ],
+    [
+     5.942,
+     7.942
+    ],
+    [
+     3.25,
+     7.942
+    ],
+    [
+     3.25,
+     8.875
+    ],
+    [
+     4.867,
+     8.875
+    ],
+    [
+     4.867,
+     14.675
+    ],
+    [
+     -1.917,
+     14.675
+    ],
+    [
+     -1.917,
+     8.875
+    ],
+    [
+     2.5,
+     8.875
+    ],
+    [
+     2.5,
+     7.942
+    ],
+    [
+     0,
+     7.942
+    ]
+   ],
+   "radii": [
+    1.1,
+    1.1,
+    0,
+    1.05,
+    1.05,
+    0.97,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1.1
+   ]
+  },
+  "vertices_m": [
+   [
+    0.0,
+    1.1
+   ],
+   [
+    0.037,
+    0.815
+   ],
+   [
+    0.147,
+    0.55
+   ],
+   [
+    0.322,
+    0.322
+   ],
+   [
+    0.55,
+    0.147
+   ],
+   [
+    0.815,
+    0.037
+   ],
+   [
+    1.1,
+    0.0
+   ],
+   [
+    9.21,
+    0.0
+   ],
+   [
+    9.455,
+    0.028
+   ],
+   [
+    9.687,
+    0.109
+   ],
+   [
+    9.896,
+    0.24
+   ],
+   [
+    10.07,
+    0.414
+   ],
+   [
+    10.201,
+    0.623
+   ],
+   [
+    10.282,
+    0.855
+   ],
+   [
+    10.31,
+    1.1
+   ],
+   [
+    10.31,
+    3.575
+   ],
+   [
+    11.61,
+    3.575
+   ],
+   [
+    11.882,
+    3.611
+   ],
+   [
+    12.135,
+    3.716
+   ],
+   [
+    12.352,
+    3.883
+   ],
+   [
+    12.519,
+    4.1
+   ],
+   [
+    12.624,
+    4.353
+   ],
+   [
+    12.66,
+    4.625
+   ],
+   [
+    12.66,
+    10.41
+   ],
+   [
+    12.624,
+    10.682
+   ],
+   [
+    12.519,
+    10.935
+   ],
+   [
+    12.352,
+    11.152
+   ],
+   [
+    12.135,
+    11.319
+   ],
+   [
+    11.882,
+    11.424
+   ],
+   [
+    11.61,
+    11.46
+   ],
+   [
+    6.912,
+    11.46
+   ],
+   [
+    6.661,
+    11.427
+   ],
+   [
+    6.427,
+    11.33
+   ],
+   [
+    6.226,
+    11.176
+   ],
+   [
+    6.072,
+    10.975
+   ],
+   [
+    5.975,
+    10.741
+   ],
+   [
+    5.942,
+    10.49
+   ],
+   [
+    5.942,
+    7.942
+   ],
+   [
+    3.25,
+    7.942
+   ],
+   [
+    3.25,
+    8.875
+   ],
+   [
+    4.867,
+    8.875
+   ],
+   [
+    4.867,
+    14.675
+   ],
+   [
+    -1.917,
+    14.675
+   ],
+   [
+    -1.917,
+    8.875
+   ],
+   [
+    2.5,
+    8.875
+   ],
+   [
+    2.5,
+    7.942
+   ],
+   [
+    1.1,
+    7.942
+   ],
+   [
+    0.855,
+    7.914
+   ],
+   [
+    0.623,
+    7.833
+   ],
+   [
+    0.414,
+    7.702
+   ],
+   [
+    0.24,
+    7.528
+   ],
+   [
+    0.109,
+    7.319
+   ],
+   [
+    0.028,
+    7.087
+   ],
+   [
+    0.0,
+    6.842
+   ]
+  ],
+  "open_edges": [
+   [
+    3.25,
+    7.942,
+    3.25,
+    8.875
+   ],
+   [
+    2.5,
+    8.875,
+    2.5,
+    7.942
+   ],
+   [
+    3.25,
+    8.875,
+    4.867,
+    8.875
+   ],
+   [
+    4.867,
+    8.875,
+    4.867,
+    14.675
+   ],
+   [
+    4.867,
+    14.675,
+    -1.917,
+    14.675
+   ],
+   [
+    -1.917,
+    14.675,
+    -1.917,
+    8.875
+   ],
+   [
+    -1.917,
+    8.875,
+    2.5,
+    8.875
+   ]
+  ],
+  "ceiling_height_m": 3.0,
+  "ambient_db": 45.0,
+  "absorption_gamma": 1.5,
+  "ceiling_baffles": false,
+  "features": [
+   {
+    "id": "D1",
+    "type": "entry_door",
+    "label": "Main entrance (outer vestibule doors, from the building)",
+    "x": 12.66,
+    "y": 6.675,
+    "width_m": 2.07,
+    "role": "both",
+    "rotation_deg": 90,
+    "swing": -1,
+    "hinge": "both"
+   },
+   {
+    "id": "D2",
+    "type": "entry_door",
+    "label": "Door to the spiral stairs",
+    "x": 2.875,
+    "y": 7.942,
+    "width_m": 0.75,
+    "role": "internal",
+    "rotation_deg": 0,
+    "swing": -1,
+    "hinge": "start"
+   },
+   {
+    "id": "D3",
+    "type": "entry_door",
+    "label": "Inner vestibule doors",
+    "x": 11.65,
+    "y": 6.675,
+    "width_m": 2.07,
+    "role": "internal",
+    "rotation_deg": 90,
+    "swing": -1,
+    "hinge": "both"
+   },
+   {
+    "id": "D4",
+    "type": "entry_door",
+    "staff_only": true,
+    "label": "Door from the lounge to the storage room (staff only)",
+    "x": 6.517,
+    "y": 8.742,
+    "width_m": 0.75,
+    "role": "internal",
+    "rotation_deg": 0,
+    "swing": -1,
+    "hinge": "start"
+   },
+   {
+    "id": "D5",
+    "type": "entry_door",
+    "staff_only": true,
+    "label": "Storage room door (east, staff only)",
+    "x": 10.5,
+    "y": 9.83,
+    "width_m": 0.88,
+    "role": "internal",
+    "rotation_deg": 90,
+    "swing": 1,
+    "hinge": "start"
+   },
+   {
+    "id": "ST1",
+    "type": "stairs",
+    "label": "Spiral stairs (to the street)",
+    "x": 2.23,
+    "y": 12.32,
+    "radius_m": 1.42,
+    "width_m": 2.84,
+    "depth_m": 2.84,
+    "role": "both",
+    "landing_x": 2.87,
+    "landing_y": 10.45,
+    "capacity_ppm": 18.0,
+    "rise_m": 3.0
+   },
+   {
+    "id": "CT0",
+    "type": "curtain",
+    "label": "Curtain along the counter (lounge side)",
+    "acoustic_loss_db": 10.0,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       2.62,
+       5.603
+      ],
+      [
+       9.27,
+       5.603
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      2.62,
+      5.603
+     ],
+     [
+      9.27,
+      5.603
+     ]
+    ]
+   },
+   {
+    "id": "M1",
+    "type": "station",
+    "station_kind": "vending",
+    "label": "Snack machine",
+    "x": 3.75,
+    "y": 5.95,
+    "rotation_deg": 0,
+    "width_m": 0.9,
+    "depth_m": 0.8,
+    "queue_dir_deg": 90,
+    "queue_capacity": 4
+   },
+   {
+    "id": "M2",
+    "type": "station",
+    "station_kind": "vending",
+    "label": "Snack and drinks machine",
+    "x": 4.75,
+    "y": 5.95,
+    "rotation_deg": 0,
+    "width_m": 0.9,
+    "depth_m": 0.8,
+    "queue_dir_deg": 90,
+    "queue_capacity": 4
+   },
+   {
+    "id": "M3",
+    "type": "station",
+    "station_kind": "water",
+    "label": "Water fountain (free)",
+    "x": 4.4,
+    "y": 7.68,
+    "rotation_deg": 0,
+    "width_m": 0.8,
+    "depth_m": 0.4,
+    "queue_dir_deg": 270,
+    "queue_capacity": 3
+   },
+   {
+    "id": "M5",
+    "type": "station",
+    "station_kind": "coffee",
+    "label": "Coffee machine (entrance)",
+    "x": 9.72,
+    "y": 5.9,
+    "rotation_deg": 90,
+    "width_m": 0.65,
+    "depth_m": 0.6,
+    "queue_dir_deg": 0,
+    "service_s_per_person": 40,
+    "queue_capacity": 5
+   },
+   {
+    "id": "M6",
+    "type": "station",
+    "station_kind": "coffee",
+    "label": "Coffee machine 2 (entrance)",
+    "x": 9.72,
+    "y": 6.65,
+    "rotation_deg": 90,
+    "width_m": 0.65,
+    "depth_m": 0.6,
+    "queue_dir_deg": 0,
+    "service_s_per_person": 40,
+    "queue_capacity": 5
+   },
+   {
+    "id": "M7",
+    "type": "station",
+    "station_kind": "vending",
+    "label": "Snack machine (entrance)",
+    "x": 9.82,
+    "y": 7.45,
+    "rotation_deg": 90,
+    "width_m": 0.9,
+    "depth_m": 0.8,
+    "queue_dir_deg": 0,
+    "queue_capacity": 4
+   },
+   {
+    "id": "M4",
+    "type": "station",
+    "station_kind": "coffee",
+    "label": "Coffee machine",
+    "x": 8.4,
+    "y": 8.37,
+    "rotation_deg": 0,
+    "width_m": 0.65,
+    "depth_m": 0.6,
+    "service_s_per_person": 40,
+    "queue_capacity": 5
+   },
+   {
+    "id": "C1",
+    "type": "column",
+    "label": "Concrete column",
+    "x": 5.17,
+    "y": 0.42,
+    "radius_m": 0.31,
+    "width_m": 0.625
+   },
+   {
+    "id": "W1",
+    "type": "window_wall",
+    "label": "Glass facade (north)",
+    "x1": 1.1,
+    "y1": 0.0,
+    "x2": 9.21,
+    "y2": 0.0
+   },
+   {
+    "id": "W2",
+    "type": "window_wall",
+    "label": "Glass facade (west)",
+    "x1": 0.0,
+    "y1": 1.1,
+    "x2": 0.0,
+    "y2": 6.84
+   },
+   {
+    "id": "W3",
+    "type": "window_wall",
+    "label": "Glass facade (east)",
+    "x1": 10.31,
+    "y1": 1.1,
+    "x2": 10.31,
+    "y2": 3.575
+   },
+   {
+    "id": "W4",
+    "type": "window_wall",
+    "label": "Glass facade (east wing)",
+    "x1": 12.66,
+    "y1": 7.92,
+    "x2": 12.66,
+    "y2": 10.41
+   },
+   {
+    "id": "ZO",
+    "type": "zone",
+    "label": "Outside (stairs from the street)",
+    "color": "#ebe8e2",
+    "label_at": [
+     1.45,
+     14.25
+    ],
+    "outline": {
+     "kind": "polygon",
+     "points": [
+      [
+       -1.917,
+       8.875
+      ],
+      [
+       4.867,
+       8.875
+      ],
+      [
+       4.867,
+       14.675
+      ],
+      [
+       -1.917,
+       14.675
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      -1.917,
+      8.875
+     ],
+     [
+      4.867,
+      8.875
+     ],
+     [
+      4.867,
+      14.675
+     ],
+     [
+      -1.917,
+      14.675
+     ]
+    ],
+    "x": 1.475,
+    "y": 11.775,
+    "width_m": 6.784,
+    "depth_m": 5.8
+   },
+   {
+    "id": "P1",
+    "type": "power_outlet",
+    "x": 0.0,
+    "y": 3.0
+   },
+   {
+    "id": "P2",
+    "type": "power_outlet",
+    "x": 10.31,
+    "y": 2.4
+   },
+   {
+    "id": "WL1",
+    "type": "wall",
+    "label": "Steel serving counter (low, stays in place)",
+    "width_m": 0.08,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       2.529,
+       5.483
+      ],
+      [
+       9.34,
+       5.483
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      2.529,
+      5.483
+     ],
+     [
+      9.34,
+      5.483
+     ]
+    ]
+   },
+   {
+    "id": "WL2",
+    "type": "wall",
+    "label": "Lounge partition (west)",
+    "width_m": 0.075,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       2.529,
+       5.483
+      ],
+      [
+       2.529,
+       6.958
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      2.529,
+      5.483
+     ],
+     [
+      2.529,
+      6.958
+     ]
+    ]
+   },
+   {
+    "id": "WL3",
+    "type": "wall",
+    "label": "Lounge partition (east)",
+    "width_m": 0.07,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       9.34,
+       5.483
+      ],
+      [
+       9.34,
+       7.942
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      9.34,
+      5.483
+     ],
+     [
+      9.34,
+      7.942
+     ]
+    ]
+   },
+   {
+    "id": "WL4",
+    "type": "wall",
+    "label": "Wall",
+    "width_m": 0.16,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       9.296,
+       7.942
+      ],
+      [
+       9.296,
+       8.742
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      9.296,
+      7.942
+     ],
+     [
+      9.296,
+      8.742
+     ]
+    ]
+   },
+   {
+    "id": "WL5",
+    "type": "wall",
+    "label": "Wall",
+    "width_m": 0.135,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       7.175,
+       7.942
+      ],
+      [
+       7.175,
+       8.742
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      7.175,
+      7.942
+     ],
+     [
+      7.175,
+      8.742
+     ]
+    ]
+   },
+   {
+    "id": "WL6",
+    "type": "wall",
+    "label": "Storage room wall (north)",
+    "width_m": 0.15,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       5.942,
+       8.742
+      ],
+      [
+       6.142,
+       8.742
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      5.942,
+      8.742
+     ],
+     [
+      6.142,
+      8.742
+     ]
+    ]
+   },
+   {
+    "id": "WL7",
+    "type": "wall",
+    "label": "Storage room wall (north)",
+    "width_m": 0.15,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       6.892,
+       8.742
+      ],
+      [
+       10.575,
+       8.742
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      6.892,
+      8.742
+     ],
+     [
+      10.575,
+      8.742
+     ]
+    ]
+   },
+   {
+    "id": "WL8",
+    "type": "wall",
+    "label": "Storage room wall (east)",
+    "width_m": 0.15,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       10.5,
+       8.742
+      ],
+      [
+       10.5,
+       9.39
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      10.5,
+      8.742
+     ],
+     [
+      10.5,
+      9.39
+     ]
+    ]
+   },
+   {
+    "id": "WL9",
+    "type": "wall",
+    "label": "Storage room wall (east)",
+    "width_m": 0.15,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       10.5,
+       10.27
+      ],
+      [
+       10.5,
+       11.46
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      10.5,
+      10.27
+     ],
+     [
+      10.5,
+      11.46
+     ]
+    ]
+   },
+   {
+    "id": "WL10",
+    "type": "wall",
+    "label": "Vestibule wall (north)",
+    "width_m": 0.19,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       11.58,
+       5.54
+      ],
+      [
+       12.66,
+       5.54
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      11.58,
+      5.54
+     ],
+     [
+      12.66,
+      5.54
+     ]
+    ]
+   },
+   {
+    "id": "WL11",
+    "type": "wall",
+    "label": "Vestibule wall (south)",
+    "width_m": 0.2,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       11.58,
+       7.81
+      ],
+      [
+       12.66,
+       7.81
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      11.58,
+      7.81
+     ],
+     [
+      12.66,
+      7.81
+     ]
+    ]
+   },
+   {
+    "id": "CT1",
+    "type": "curtain",
+    "label": "Curtain",
+    "acoustic_loss_db": 10.0,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       8.09,
+       2.15
+      ],
+      [
+       7.86,
+       1.84
+      ],
+      [
+       7.83,
+       1.45
+      ],
+      [
+       7.89,
+       1.09
+      ],
+      [
+       8.11,
+       0.79
+      ],
+      [
+       8.41,
+       0.56
+      ],
+      [
+       8.81,
+       0.47
+      ],
+      [
+       9.24,
+       0.56
+      ],
+      [
+       9.56,
+       0.77
+      ],
+      [
+       9.87,
+       1.42
+      ],
+      [
+       9.67,
+       2.11
+      ],
+      [
+       9.44,
+       2.35
+      ],
+      [
+       9.01,
+       2.51
+      ],
+      [
+       8.55,
+       2.51
+      ],
+      [
+       8.27,
+       2.32
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      8.09,
+      2.15
+     ],
+     [
+      7.86,
+      1.84
+     ],
+     [
+      7.83,
+      1.45
+     ],
+     [
+      7.89,
+      1.09
+     ],
+     [
+      8.11,
+      0.79
+     ],
+     [
+      8.41,
+      0.56
+     ],
+     [
+      8.81,
+      0.47
+     ],
+     [
+      9.24,
+      0.56
+     ],
+     [
+      9.56,
+      0.77
+     ],
+     [
+      9.87,
+      1.42
+     ],
+     [
+      9.67,
+      2.11
+     ],
+     [
+      9.44,
+      2.35
+     ],
+     [
+      9.01,
+      2.51
+     ],
+     [
+      8.55,
+      2.51
+     ],
+     [
+      8.27,
+      2.32
+     ]
+    ]
+   },
+   {
+    "id": "CT2",
+    "type": "curtain",
+    "label": "Curtain",
+    "acoustic_loss_db": 10.0,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       6.13,
+       2.59
+      ],
+      [
+       6.45,
+       2.65
+      ],
+      [
+       6.89,
+       2.46
+      ],
+      [
+       7.21,
+       2.14
+      ],
+      [
+       7.31,
+       1.87
+      ],
+      [
+       7.22,
+       1.11
+      ],
+      [
+       6.69,
+       0.67
+      ],
+      [
+       6.3,
+       0.6
+      ],
+      [
+       5.87,
+       0.68
+      ],
+      [
+       5.53,
+       0.93
+      ],
+      [
+       5.36,
+       1.27
+      ],
+      [
+       5.27,
+       1.61
+      ],
+      [
+       5.36,
+       1.97
+      ],
+      [
+       5.56,
+       2.33
+      ],
+      [
+       5.9,
+       2.5
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      6.13,
+      2.59
+     ],
+     [
+      6.45,
+      2.65
+     ],
+     [
+      6.89,
+      2.46
+     ],
+     [
+      7.21,
+      2.14
+     ],
+     [
+      7.31,
+      1.87
+     ],
+     [
+      7.22,
+      1.11
+     ],
+     [
+      6.69,
+      0.67
+     ],
+     [
+      6.3,
+      0.6
+     ],
+     [
+      5.87,
+      0.68
+     ],
+     [
+      5.53,
+      0.93
+     ],
+     [
+      5.36,
+      1.27
+     ],
+     [
+      5.27,
+      1.61
+     ],
+     [
+      5.36,
+      1.97
+     ],
+     [
+      5.56,
+      2.33
+     ],
+     [
+      5.9,
+      2.5
+     ]
+    ]
+   },
+   {
+    "id": "CT3",
+    "type": "curtain",
+    "label": "Curtain",
+    "acoustic_loss_db": 10.0,
+    "outline": {
+     "kind": "polygon",
+     "open": true,
+     "points": [
+      [
+       7.03,
+       4.44
+      ],
+      [
+       7.3,
+       4.64
+      ],
+      [
+       7.77,
+       4.64
+      ],
+      [
+       8.2,
+       4.48
+      ],
+      [
+       8.43,
+       4.24
+      ],
+      [
+       8.62,
+       3.55
+      ],
+      [
+       8.32,
+       2.91
+      ],
+      [
+       8.0,
+       2.69
+      ],
+      [
+       7.57,
+       2.61
+      ],
+      [
+       7.18,
+       2.69
+      ],
+      [
+       6.88,
+       2.92
+      ],
+      [
+       6.64,
+       3.22
+      ],
+      [
+       6.58,
+       3.58
+      ],
+      [
+       6.62,
+       3.99
+      ],
+      [
+       6.85,
+       4.27
+      ]
+     ],
+     "radii": []
+    },
+    "vertices_m": [
+     [
+      7.03,
+      4.44
+     ],
+     [
+      7.3,
+      4.64
+     ],
+     [
+      7.77,
+      4.64
+     ],
+     [
+      8.2,
+      4.48
+     ],
+     [
+      8.43,
+      4.24
+     ],
+     [
+      8.62,
+      3.55
+     ],
+     [
+      8.32,
+      2.91
+     ],
+     [
+      8.0,
+      2.69
+     ],
+     [
+      7.57,
+      2.61
+     ],
+     [
+      7.18,
+      2.69
+     ],
+     [
+      6.88,
+      2.92
+     ],
+     [
+      6.64,
+      3.22
+     ],
+     [
+      6.58,
+      3.58
+     ],
+     [
+      6.62,
+      3.99
+     ],
+     [
+      6.85,
+      4.27
+     ]
+    ]
+   },
+   {
+    "id": "Z_CALM_NOOKS",
+    "type": "zone",
+    "zone_kind": "calm",
+    "label": "Quiet study nooks",
+    "x": 7.55,
+    "y": 2.55,
+    "width_m": 4.9,
+    "depth_m": 4.4
+   }
+  ]
+ },
+ "items": [
+  {
+   "id": "item_01",
+   "label": "Small stage (7 modules)",
+   "x_m": 2.33,
+   "y_m": 0.32,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 3.115,
+    "depth": 0.445,
+    "height": 0.4
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [],
+   "color": "#ece8e1",
+   "decor": "stage",
+   "modules": [
+    7,
+    1
+   ]
+  },
+  {
+   "id": "item_02",
+   "label": "Event chair",
+   "x_m": 0.85,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_03",
+   "label": "Event chair",
+   "x_m": 1.44,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_04",
+   "label": "Event chair",
+   "x_m": 2.03,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_05",
+   "label": "Event chair",
+   "x_m": 2.62,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_06",
+   "label": "Event chair",
+   "x_m": 3.22,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_07",
+   "label": "Event chair",
+   "x_m": 3.8,
+   "y_m": 1.59,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_08",
+   "label": "Event chair",
+   "x_m": 0.85,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_09",
+   "label": "Event chair",
+   "x_m": 1.44,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_10",
+   "label": "Event chair",
+   "x_m": 2.03,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_11",
+   "label": "Event chair",
+   "x_m": 2.62,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_12",
+   "label": "Event chair",
+   "x_m": 3.22,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_13",
+   "label": "Event chair",
+   "x_m": 3.8,
+   "y_m": 2.53,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_14",
+   "label": "Event chair",
+   "x_m": 0.85,
+   "y_m": 3.46,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_15",
+   "label": "Event chair",
+   "x_m": 1.44,
+   "y_m": 3.46,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_16",
+   "label": "Event chair",
+   "x_m": 2.03,
+   "y_m": 3.47,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_17",
+   "label": "Event chair",
+   "x_m": 2.62,
+   "y_m": 3.46,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_18",
+   "label": "Event chair",
+   "x_m": 3.22,
+   "y_m": 3.46,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_19",
+   "label": "Event chair",
+   "x_m": 3.8,
+   "y_m": 3.46,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_20",
+   "label": "Event chair",
+   "x_m": 0.85,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_21",
+   "label": "Event chair",
+   "x_m": 1.44,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_22",
+   "label": "Event chair",
+   "x_m": 2.03,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_23",
+   "label": "Event chair",
+   "x_m": 2.62,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_24",
+   "label": "Event chair",
+   "x_m": 3.22,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_25",
+   "label": "Event chair",
+   "x_m": 3.8,
+   "y_m": 4.4,
+   "rotation_deg": 0.0,
+   "dimensions_m": {
+    "width": 0.45,
+    "depth": 0.45,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "eat"
+     ]
+    }
+   ],
+   "seating": "none",
+   "color": "#ffffff"
+  },
+  {
+   "id": "item_26",
+   "label": "Modular chair as table (desk)",
+   "x_m": 11.62,
+   "y_m": 5.05,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 2.0,
+    "depth": 0.6,
+    "height": 0.6
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": true,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": true,
+    "daisy_chain": true
+   },
+   "modes": [],
+   "seating": "none",
+   "chairs_one_side": true,
+   "decor": "modular_table",
+   "color": "#c65a3a",
+   "arrangement": "table",
+   "group_id": "desk_ne"
+  },
+  {
+   "id": "item_27",
+   "label": "Modular high-back chair",
+   "x_m": 11.12,
+   "y_m": 4.4,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat",
+      "group_work"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair",
+   "arrangement": "desk",
+   "group_id": "desk_ne"
+  },
+  {
+   "id": "item_28",
+   "label": "Modular high-back chair",
+   "x_m": 12.12,
+   "y_m": 4.4,
+   "rotation_deg": 90,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat",
+      "group_work"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair",
+   "arrangement": "desk",
+   "group_id": "desk_ne"
+  },
+  {
+   "id": "item_29",
+   "label": "Modular chair as table (desk)",
+   "x_m": 12.3,
+   "y_m": 9.2,
+   "rotation_deg": 270,
+   "dimensions_m": {
+    "width": 2.0,
+    "depth": 0.6,
+    "height": 0.6
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": true,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": true,
+    "daisy_chain": true
+   },
+   "modes": [],
+   "seating": "none",
+   "chairs_one_side": true,
+   "decor": "modular_table",
+   "color": "#c65a3a",
+   "arrangement": "table",
+   "group_id": "desk_se"
+  },
+  {
+   "id": "item_30",
+   "label": "Modular high-back chair",
+   "x_m": 11.65,
+   "y_m": 8.7,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat",
+      "group_work"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair",
+   "arrangement": "desk",
+   "group_id": "desk_se"
+  },
+  {
+   "id": "item_31",
+   "label": "Modular high-back chair",
+   "x_m": 11.65,
+   "y_m": 9.7,
+   "rotation_deg": 270,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat",
+      "group_work"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair",
+   "arrangement": "desk",
+   "group_id": "desk_se"
+  },
+  {
+   "id": "item_32",
+   "label": "Modular high-back chair",
+   "x_m": 7.98,
+   "y_m": 3.48,
+   "rotation_deg": 204.2,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": true,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair"
+  },
+  {
+   "id": "item_33",
+   "label": "Side table (modular chair)",
+   "x_m": 7.42,
+   "y_m": 3.23,
+   "rotation_deg": 204.2,
+   "dimensions_m": {
+    "width": 0.5,
+    "depth": 0.5,
+    "height": 0.72
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [],
+   "color": "#dcc29a"
+  },
+  {
+   "id": "item_34",
+   "label": "Modular high-back chair",
+   "x_m": 6.6,
+   "y_m": 1.33,
+   "rotation_deg": 180.0,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": true,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair"
+  },
+  {
+   "id": "item_35",
+   "label": "Side table (modular chair)",
+   "x_m": 5.99,
+   "y_m": 1.33,
+   "rotation_deg": 180.0,
+   "dimensions_m": {
+    "width": 0.5,
+    "depth": 0.5,
+    "height": 0.72
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [],
+   "color": "#dcc29a"
+  },
+  {
+   "id": "item_36",
+   "label": "Modular high-back chair",
+   "x_m": 9.22,
+   "y_m": 1.35,
+   "rotation_deg": 204.2,
+   "dimensions_m": {
+    "width": 0.6,
+    "depth": 0.6,
+    "height": 2.0
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": true,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 6.0,
+    "circular_repo_item": true,
+    "daisy_chain": true,
+    "joinable": true
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "solo_study",
+      "call",
+      "socialize",
+      "eat"
+     ]
+    }
+   ],
+   "color": "#c65a3a",
+   "decor": "modular_chair"
+  },
+  {
+   "id": "item_37",
+   "label": "Side table (modular chair)",
+   "x_m": 8.66,
+   "y_m": 1.1,
+   "rotation_deg": 204.2,
+   "dimensions_m": {
+    "width": 0.5,
+    "depth": 0.5,
+    "height": 0.72
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [],
+   "color": "#dcc29a"
+  },
+  {
+   "id": "item_38",
+   "label": "Lounge sofa",
+   "x_m": 7.9,
+   "y_m": 6.0,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 2.0,
+    "depth": 0.9,
+    "height": 0.8
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": true,
+    "daisy_chain": false
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 3,
+     "allowed_tasks": [
+      "socialize",
+      "eat",
+      "solo_study"
+     ]
+    }
+   ],
+   "color": "#b8866b"
+  },
+  {
+   "id": "item_39",
+   "label": "Lounge armchair",
+   "x_m": 6.35,
+   "y_m": 6.0,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 0.8,
+    "depth": 0.8,
+    "height": 0.85
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [
+    {
+     "name": "all_day",
+     "active_min": [
+      0,
+      720
+     ],
+     "seat_capacity": 1,
+     "allowed_tasks": [
+      "socialize",
+      "solo_study",
+      "call"
+     ]
+    }
+   ],
+   "color": "#b8866b"
+  },
+  {
+   "id": "item_40",
+   "label": "Coffee table",
+   "x_m": 7.9,
+   "y_m": 6.8,
+   "rotation_deg": 0,
+   "dimensions_m": {
+    "width": 1.0,
+    "depth": 0.5,
+    "height": 0.4
+   },
+   "properties": {
+    "is_moveable": true,
+    "has_power": false,
+    "has_writable_surface": false,
+    "is_call_pod": false,
+    "acoustic_loss_db": 0.0,
+    "circular_repo_item": false,
+    "daisy_chain": false
+   },
+   "modes": [],
+   "color": "#dcc29a"
+  }
+ ],
+ "demand_scale": 1.0,
+ "preset_text": "A small group event and quiet individual activities take place side by side.",
+ "preset_tags": "Event Seating · Quiet Study · Informal Seating",
+ "preset_source": "architect",
+ "persona_demand": {
+  "P_HUB_SOLO": 1.4,
+  "P_HUB_EVENING": 1.5,
+  "P_HUB_TEAM": 0.2
+ },
+ "persona_set": "tu_hub",
+ "storage_spare_chairs": 16,
+ "close_minute": 720
+}

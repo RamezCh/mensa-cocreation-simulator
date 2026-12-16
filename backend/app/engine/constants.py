@@ -29,6 +29,13 @@ ZONE_NONE, ZONE_CALM, ZONE_LOUD = 0, 1, 2
 CALM_BLOCKED_TASKS = ("call", "socialize", "group_work")
 CALM_SPEECH_DROP_DB = 4.0
 ZONE_BONUS = {"calm_study": 1.2, "loud_social": 0.8, "loud_study": -1.0}
+# Studying and group work want something to put a laptop or papers on: the seat is at a table, or a side table,
+# desk or modular chair laid down as a table stands within reach. Eating, talking and calls work without one
+# (the TU hub has no food service, snacks and coffee are eaten on the lap).
+SURFACE_BONUS = {"group_work": 1.0, "solo_study": 0.6}
+SURFACE_REACH_M = 0.5        # gap between a seat and a surface that still counts as within reach
+SURFACE_LOW_M = 0.5          # coffee tables lower than this count half
+TABLE_WORDS = ("table", "desk", "tisch")
 STAIR_COUNTERFLOW_FACTOR = 0.45
 STAIR_CLIMB_MIN_PER_M = 0.11
 STAIR_COUNTERFLOW_SLOWDOWN = 1.7
@@ -84,6 +91,20 @@ NAV_CELL_M = 0.2
 NAV_CLEARANCE_M = 0.12
 NAV_WALKABLE_FEATURES = {"cashier_lane", "power_outlet", "zone", "window_wall", "entry_door"}
 NAV_SOFT_COST = 2.5
+# People don't all walk the exact shortest line. Each group gets one of ROUTE_VARIANTS ways of walking a route,
+# picked from its id (so the heat map and the live view agree): 2 of 6 take the shortest line, 2 keep a little to the
+# left or right of it (a lane ROUTE_LANE_M wide), 2 make a small detour to one side halfway (ROUTE_DETOUR_FRAC of the
+# length, at most ROUTE_DETOUR_MAX_M). Only walks longer than ROUTE_MIN_LEN_M vary, and only if the varied route
+# stays on free floor; otherwise the shortest one is kept. Mirrored in frontend/src/movement.ts (varyPath).
+ROUTE_VARIANTS = 6
+ROUTE_LANE_M = 0.3
+ROUTE_DETOUR_FRAC = 0.12
+ROUTE_DETOUR_MAX_M = 1.0
+ROUTE_MIN_LEN_M = 2.5
+# Seat choice: instead of always the single best seat, a group picks among the SEAT_TOP_K best with weights
+# exp((u - u_best) / SEAT_CHOICE_TEMP): a seat clearly worse than the best is still rarely taken.
+SEAT_TOP_K = 3
+SEAT_CHOICE_TEMP = 0.2
 NAV_HARD_COST = 40.0
 NAV_EDGE_COST = 0.6
 CHAIR_BLOCK_R = 0.2

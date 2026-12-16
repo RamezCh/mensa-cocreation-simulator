@@ -461,7 +461,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Move
                 if ok.any():
                     u = self.utility(g, t, task)
                     u[~ok] = -np.inf
-                    j = int(np.argmax(u))
+                    j = self.pick_seat(u)
                 else:
                     if g.size >= 2:
                         j = self.try_join(g, t, task, cap_t)
