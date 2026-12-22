@@ -12,6 +12,7 @@ from typing import Dict, List, Optional
 import warnings
 
 import numpy as np
+from scipy.stats import t as student_t
 
 warnings.filterwarnings("ignore", message="Mean of empty slice")
 
@@ -26,6 +27,22 @@ TELEMETRY_COLUMNS = ["layout_id", "seed", "minute", "group_id", "persona_id", "g
                      "item_id", "local_db", "db_excess", "utility_score"]
 
 
+def _t975(df: int) -> float:
+    """97.5 % quantile of Student's t: with a handful of simulated days the normal 1.96 is too narrow."""
+    return float(student_t.ppf(0.975, df)) if df > 0 else 0.0
+
+
+def _seats_per_minute(prep, T: int) -> np.ndarray:
+    """Seats offered each minute (items x minutes), following the furniture plan's time slots if there is one."""
+    if not prep.plan:
+        return prep.cap[:, :T]
+    out = np.zeros_like(prep.cap[:, :T])
+    starts = [s for s, *_ in prep.plan] + [T]
+    for (s0, _, p, _), s1 in zip(prep.plan, starts[1:]):
+        out[:, s0:min(s1, T)] = p.cap[:, s0:min(s1, T)]
+    return out
+
+
 def _stat(values) -> Dict:
     a = np.asarray(values, dtype=float)
     a = a[~np.isnan(a)]
@@ -35,7 +52,7 @@ def _stat(values) -> Dict:
     return {
         "mean": round(float(a.mean()), 3),
         "std": round(sd, 3),
-        "ci95": round(1.96 * sd / math.sqrt(len(a)), 3),
+        "ci95": round(_t975(len(a) - 1) * sd / math.sqrt(len(a)), 3),
         "min": round(float(a.min()), 3),
         "max": round(float(a.max()), 3),
     }
@@ -67,6 +84,8 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "noise_exit_rate_pct": 100.0 * res["p_noise"].sum() / arrived if arrived else 0.0,
         "served_rate_pct": 100.0 * res["p_seated"].sum() / arrived if arrived else 0.0,
         "study_cocreation_hours": study_pmin / 60.0,
+        # one measure that counts both failures: people turned away and people leaving early both lose hours
+        "hours_of_use": float(res["p_pmin"].sum()) / 60.0,
         "call_hours": sp[si["CALL"]].sum() / 60.0,
         "peak_lunch_throughput_per_h": peak,
         "lunch_covers": float(eat[lo:hi].sum()) if hi > lo else 0.0,
@@ -79,6 +98,8 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "modular_chairs_laid_down": float(res.get("modules_laid", 0)),
         "modular_tables_stood_up": float(res.get("modules_stood", 0)),
         "people_moved_by_rearranging": float(res.get("staff_moved", 0)),
+        "moved_to_quieter_seat": float(res["noise_moves"]),
+        "quiet_enough_pct": 100.0 * float(res["quiet_t"].sum() / res["seated_t"].sum()) if res["seated_t"].sum() else float("nan"),
         "mean_room_db": float(op.mean()),
         "mean_lunch_room_db": float(lunch_db.mean()),
         "peak_room_db": float(op.max()),
@@ -107,10 +128,6 @@ def _status(value, good, ok, higher_better=True):
     return "good" if value <= good else "ok" if value <= ok else "poor"
 
 
-def _comfort(db: float) -> float:
-    return float(np.clip((75.0 - db) / 20.0 * 100.0, 0.0, 100.0))
-
-
 def _clock(minute: int) -> str:
     total = 8 * 60 + int(minute)
     return f"{total // 60:02d}:{total % 60:02d}"
@@ -123,19 +140,28 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
     seated_states = list(ACTIVE_STATES)
     inside = sum(sp[si[s]] for s in inside_states)[:T]
     seated = sum(sp[si[s]] for s in seated_states)[:T]
-    cap_t = prep.cap.sum(axis=0)[:T].astype(float)
+    cap_t = _seats_per_minute(prep, T).sum(axis=0).astype(float)
     seats = int(cap_t.max()) if len(cap_t) else 0
+    # furniture staff are about to move takes no new guests, but people still sit there
+    cap_t = np.maximum(cap_t, np.ceil(seated)) if seats else cap_t
     free = np.maximum(0.0, cap_t - seated)
-    room_db = np.mean(np.stack([r["room_db"][:T] for r in results]), axis=0)
+    # comfort: how much of people's seated time is within what they themselves put up with
+    quiet_t = np.mean(np.stack([r["quiet_t"][:T] for r in results]), axis=0)
+    seated_t = np.mean(np.stack([r["seated_t"][:T] for r in results]), axis=0)
+
+    def comfort_in(seg) -> Optional[float]:
+        return 100.0 * float(quiet_t[seg].sum() / seated_t[seg].sum()) if seated_t[seg].sum() > 0 else None
+
     busy = inside > 0.5
     def km(key):
         v = kpis.get(key, {}).get("mean")
         return None if v is None else float(v)
 
-    cap_peak = float(100.0 * seated.max() / seats) if seats else 0.0
-    avail = float(100.0 * ((free >= 0.1 * seats) & busy).sum() / max(1, busy.sum())) if seats else 0.0
-    lunch_db = km("mean_lunch_room_db") or float(room_db.mean())
-    comfort = _comfort(lunch_db)
+    share_t = np.divide(100.0 * seated, cap_t, out=np.zeros_like(seated), where=cap_t > 0)
+    cap_peak = float(share_t.max()) if seats else 0.0
+    avail = float(100.0 * ((free >= 0.1 * cap_t) & (cap_t > 0) & busy).sum() / max(1, busy.sum())) if seats else 0.0
+    comfort = comfort_in(slice(None))
+    heard = km("mean_experienced_db")
     util = float(100.0 * seated.sum() / cap_t.sum()) if cap_t.sum() else 0.0
     wait = km("mean_food_wait_min")
     wait_kind = "food"
@@ -146,10 +172,10 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
     for h in range(int(math.ceil(T / 60))):
         seg = slice(60 * h, min(T, 60 * (h + 1)))
         ppl = float(inside[seg].max()) if inside[seg].size else 0.0
-        cp = 100.0 * float(seated[seg].max()) / seats if seats and seated[seg].size else 0.0
-        cf = _comfort(float(room_db[seg].mean()))
+        cp = float(share_t[seg].max()) if share_t[seg].size else 0.0
+        cf = comfort_in(seg)
         hours.append({"label": _clock(60 * h), "people": round(ppl, 1), "capacity_pct": round(cp, 1),
-                      "comfort": round(cf), "status": _status(cp, 80, 95, higher_better=False)})
+                      "comfort": None if cf is None else round(cf), "status": _status(cp, 80, 95, higher_better=False)})
     ph = max(range(len(hours)), key=lambda k: hours[k]["people"]) if hours else 0
     stairs = None
     if prep.stairs:
@@ -164,8 +190,11 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
     else:
         if cap_peak > 95 or away > 10:
             advice.append(f"It gets full around {hours[ph]['label']}. More seats, or spreading visits over the day (staggered breaks, evening events), would help.")
-        if comfort < 40:
-            advice.append("It is loud at lunch. A calm area or acoustic dividers would make it more comfortable.")
+        left = km("noise_exit_rate_pct") or 0.0
+        if left > 15:
+            loud = min((h for h in hours if h["comfort"] is not None and h["people"] > 0.3 * seats), key=lambda h: h["comfort"], default=None)
+            when = f", worst around {loud['label']}" if loud else ""
+            advice.append(f"{left:.0f} % of visitors leave because it is too loud for them{when}. Keep talking and studying apart: a calm area, curtains, or sound-absorbing ceiling panels.")
         if wait is not None and wait > 6:
             advice.append("The wait for food is long. A second till or a grab-and-go shelf would shorten it.")
         if stairs and stairs["peak_waiting"]["status"] != "good":
@@ -181,7 +210,9 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
         "capacity_peak_pct": {"value": round(cap_peak, 1),
                               "status": _status(cap_peak, 80, 95, higher_better=False) if seats else "poor"},
         "seat_availability_pct": {"value": round(avail, 1), "status": _status(avail, 90, 70)},
-        "comfort_score": {"value": round(comfort), "status": _status(comfort, 70, 40), "mean_db": round(lunch_db, 1)},
+        "comfort_score": {"value": round(comfort) if comfort is not None else 0, "status": _status(comfort, 90, 75),
+                          "mean_db": round(heard, 1) if heard is not None else None,
+                          "left_pct": round(km("noise_exit_rate_pct") or 0.0, 1)},
         "space_utilization_pct": {"value": round(util, 1),
                                   "status": "good" if 40 <= util <= 85 else "ok" if 25 <= util <= 95 else "poor"},
         "wait_min": {"value": round(wait, 1) if wait is not None else 0.0,
@@ -193,6 +224,7 @@ def _dashboard(prep, results: List[Dict], kpis: Dict, T: int) -> Dict:
         "hourly": hours,
         "people_inside": _r(inside, 1),
         "free_seats": _r(free, 1),
+        "seats_by_minute": [int(v) for v in cap_t],
         "advice": advice[:3],
     }
 
@@ -294,6 +326,9 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     per_seed = [_seed_kpis(r, layout, T) for r in results]
     kpis = {key: _stat([s[key] for s in per_seed]) for key in per_seed[0]}
     kpis["circularity_pct"] = _stat([circularity_pct(layout)])
+    robustness = None
+    if params.robustness and params.n_seeds >= 2:
+        robustness = _robustness(pkey, layout_json, gamma, T, personas, seeds, demand, staff, ctx, layout, per_seed)
 
     def mean_of(key):
         with warnings.catch_warnings():
@@ -351,12 +386,12 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         m["mean_db_day"] = round(sum(float(db_mean[i, k]) * dur[k] for k in active_periods) / dur_tot, 1)
         item_metrics[iid] = m
 
-    srcE = mean_of("src_E_mean")
+    gridE = mean_of("grid_E_mean")
     g = prep.field.grid
     grid = {"x0": g["x0"], "y0": g["y0"], "cell": g["cell"], "nx": g["nx"], "ny": g["ny"], "layers": {}}
     for k in active_periods:
-        grid["layers"][PERIODS[k][0]] = prep.field.grid_db(srcE[:, k])
-    grid["layers"]["day"] = prep.field.grid_db(sum(srcE[:, k] * dur[k] for k in active_periods) / dur_tot)
+        grid["layers"][PERIODS[k][0]] = prep.field.grid_db(gridE[k])
+    grid["layers"]["day"] = prep.field.grid_db(sum(gridE[k] * dur[k] for k in active_periods) / dur_tot)
     trf = mean_of("traffic")
     rg = traffic_grid_spec(layout)
     inside = rg["inside"]
@@ -449,6 +484,8 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         "timeseries": timeseries,
         "items": item_metrics,
         "door_balks": round(float(np.mean([r["door_balks"] for r in results])), 2),
+        "robustness": robustness,
+        "warnings": unservable_visitors(prep, personas, layout, results),
         "grid": grid,
         "validation": {k: v for k, v in validation.items() if k != "egress"},
         "telemetry_file": telemetry_file,
@@ -465,6 +502,72 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
 # settings always give the same answer. Kept in memory for the last few requests.
 _RESULTS: Dict[str, Dict] = {}
 _MAX_RESULTS = 12
+
+
+ROBUST_DB = 5.0              # noise tolerance assumed this much lower and higher in the robustness check
+ROBUST_SEEDS = 6             # days per variant (the same days as the first days of the main run)
+ROBUST_KPIS = ("served_rate_pct", "noise_exit_rate_pct", "study_cocreation_hours", "hours_of_use", "balking_rate_pct")
+
+
+def _robustness(pkey, layout_json, gamma, T, personas, seeds, demand, staff, ctx, layout, per_seed) -> Dict:
+    """How much the key results depend on the one input nobody measured: how much noise visitors tolerate.
+    The same days are run with every visitor type tolerating ROBUST_DB less and more; the result is a range per KPI.
+    A comparison whose winner is the same at both ends does not hinge on that assumption."""
+    sub = seeds[:min(ROBUST_SEEDS, len(seeds))]
+    out = {"delta_db": ROBUST_DB, "n_seeds": len(sub), "kpis": {}}
+    variants = {}
+    for name, d in (("less_tolerant", -ROBUST_DB), ("more_tolerant", ROBUST_DB)):
+        ps = [p.model_copy(update={"noise_limit_db": p.noise_limit_db + d}) for p in personas]
+        days = parallel.run_days(pkey, layout_json, gamma, T, ps, sub,
+                                 lambda k: dict(record_telemetry=False, demand_scale=demand, record_playback=False, staff=staff, menu_ctx=ctx))
+        rows = []
+        for r in days:
+            r["_kinds"] = []
+            r["flow_enabled"] = False
+            rows.append(_seed_kpis(r, layout, T))
+        variants[name] = rows
+    for key in ROBUST_KPIS:
+        base = float(np.mean([s[key] for s in per_seed[:len(sub)]]))
+        out["kpis"][key] = {"base": round(base, 2),
+                            "less_tolerant": round(float(np.mean([s[key] for s in variants["less_tolerant"]])), 2),
+                            "more_tolerant": round(float(np.mean([s[key] for s in variants["more_tolerant"]])), 2)}
+    return out
+
+
+def unservable_visitors(prep, personas, layout, results) -> List[Dict]:
+    """Visitor types who come but can never sit down, because no seat in the layout allows what they come for
+    (group work in a set-up without a group-work area, say). Their turn-aways are a layout rule, not a lack of seats."""
+    from .schemas import TASKS
+    from .engine.constants import TASK_IDX
+    out = []
+    arrived = np.mean(np.stack([r["p_arrived"] for r in results]), axis=0)
+    seated = np.mean(np.stack([r["p_seated"] for r in results]), axis=0)
+    M = prep.modules
+    for i, p in enumerate(personas):
+        if arrived[i] <= 0:
+            continue
+        steps = (p.activity_variants[0].sequence if p.activity_variants else p.activity_sequence) or []
+        if not steps:
+            continue
+        task = steps[0].task
+        if task not in TASK_IDX:
+            continue
+        allowed = bool(prep.allowed[TASK_IDX[task]].any())
+        if not allowed and task == "group_work" and M is not None:
+            allowed = any(M.desks[k] for k in M.idx)       # modular chairs that can become a desk allow it
+        if seated[i] > 0.05 * arrived[i]:
+            continue
+        what = task.replace("_", " ")
+        sizes = sorted(int(k) for k, v in (p.group_size_probs or {}).items() if v > 0)
+        if not allowed:
+            msg = (f"No seat allows {what}, so every '{p.name}' visitor is turned away (about {arrived[i]:.0f} a day). "
+                   f"Allow {what} at some seats, or set this visitor type's demand to 0 for this set-up.")
+        else:
+            msg = (f"Almost no '{p.name}' visitor finds a seat (about {arrived[i]:.0f} a day): the seats that allow {what} "
+                   f"are too few, too small for groups of {sizes[0]}–{sizes[-1]} or too loud for them.")
+        out.append({"persona_id": p.persona_id, "name": p.name, "task": task, "visitors_per_day": round(float(arrived[i]), 1),
+                    "seated_pct": round(100.0 * float(seated[i] / arrived[i]), 1), "message": msg})
+    return out
 
 
 def _result_key(layout, personas, params, staff, menu) -> str:

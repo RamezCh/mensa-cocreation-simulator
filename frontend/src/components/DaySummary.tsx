@@ -66,6 +66,8 @@ function verdict(d: Dashboard): { text: string; status: Status } {
   const all: Status[] = [d.capacity_peak_pct, d.seat_availability_pct, d.comfort_score, d.wait_min, d.turned_away_pct]
     .map((m) => m.status);
   if (d.stairs) all.push(d.stairs.peak_waiting.status);
+  if (d.turned_away_pct.status === "poor" && d.comfort_score.status === "poor")
+    return { text: "Too few suitable seats, and too loud for many", status: "poor" };
   const poor = all.filter((s) => s === "poor").length;
   if (poor === 0 && all.every((s) => s === "good")) return { text: "Works well", status: "good" };
   if (poor === 0) return { text: "Busy but OK", status: "ok" };
@@ -78,7 +80,7 @@ function verdict(d: Dashboard): { text: string; status: Status } {
 function HourChart({ d, minute }: { d: Dashboard; minute?: number | null }) {
   const bars = d.hourly;
   if (!bars.length) return null;
-  const W = 560, H = 170, top = 18, bottom = 26, left = 6;
+  const W = 900, H = 232, top = 18, bottom = 66, left = 6;
   const maxPct = Math.max(110, ...bars.map((b) => b.capacity_pct));
   const bw = (W - left * 2) / bars.length;
   const y = (v: number) => top + (H - top - bottom) * (1 - v / maxPct);
@@ -86,7 +88,7 @@ function HourChart({ d, minute }: { d: Dashboard; minute?: number | null }) {
   const nowHour = minute != null ? Math.floor(minute / 60) : -1;
   return (
     <figure className="db-chart">
-      <figcaption>How full it is, hour by hour</figcaption>
+      <figcaption>How full and how quiet it is, hour by hour</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Seats taken per hour">
         <line x1={left} x2={W - left} y1={y(100)} y2={y(100)} className="db-full-line" />
         <text x={W - left} y={y(100) - 4} textAnchor="end" className="db-full-text">all seats taken</text>
@@ -95,16 +97,23 @@ function HourChart({ d, minute }: { d: Dashboard; minute?: number | null }) {
           const h = Math.max(1, y(0) - y(b.capacity_pct));
           return (
             <g key={b.label} aria-label={`${b.label}: ${Math.round(b.capacity_pct)} % of seats taken, about ${Math.round(b.people)} people`}>
-              <title>{`${b.label}: ${Math.round(b.capacity_pct)} % of seats taken, about ${Math.round(b.people)} people inside, comfort ${b.comfort}/100`}</title>
+              <title>{`${b.label}: ${Math.round(b.capacity_pct)} % of seats taken, about ${Math.round(b.people)} people inside${b.comfort != null ? `, ${b.comfort} % of seated time quiet enough` : ""}`}</title>
               {i === nowHour && <rect x={left + i * bw} y={top - 6} width={bw} height={H - top - bottom + 6} className="db-now" />}
               <rect x={x} y={y(0) - h} width={bw * 0.7} height={h} rx={3}
                 className={`db-col st-${b.status}${i === busiest ? " busiest" : ""}`} />
-              <text x={x + bw * 0.35} y={y(0) - h - 4} textAnchor="middle" className="db-col-val">{Math.round(b.capacity_pct)}%</text>
-              <text x={x + bw * 0.35} y={H - 8} textAnchor="middle" className="db-col-label">{b.label}</text>
+              {b.comfort != null && (
+                <g>
+                  <rect x={x} y={H - 34} width={bw * 0.7} height={20} rx={3} className={`db-quiet st-${b.comfort >= 90 ? "good" : b.comfort >= 75 ? "ok" : "poor"}`} />
+                  <text x={x + bw * 0.35} y={H - 20} textAnchor="middle" className="db-quiet-val">{b.comfort}%</text>
+                </g>
+              )}
+              <text x={x + bw * 0.35} y={h > 26 ? y(0) - h + 16 : y(0) - h - 4} textAnchor="middle" className={`db-col-val${h > 26 && b.status !== "ok" ? " in" : ""}`}>{Math.round(b.capacity_pct)}%</text>
+              <text x={x + bw * 0.35} y={H - 48} textAnchor="middle" className="db-col-label">{b.label}</text>
             </g>
           );
         })}
       </svg>
+      <p className="db-chart-key">Bars: seats taken at the fullest minute of the hour. Row below: share of seated time that is quiet enough for the people sitting there.</p>
     </figure>
   );
 }
@@ -112,8 +121,10 @@ function HourChart({ d, minute }: { d: Dashboard; minute?: number | null }) {
 export default function DaySummary({ dashboard: d, minute }: { dashboard: Dashboard; minute?: number | null }) {
   const v = verdict(d);
   const m = minute != null && d.people_inside.length ? Math.max(0, Math.min(d.people_inside.length - 1, Math.round(minute))) : null;
-  const seatedNow = m != null && d.seats ? d.seats - (d.free_seats[m] ?? d.seats) : 0;
-  const nowPct = m != null && d.seats ? (100 * seatedNow) / d.seats : 0;
+  // seats can change over the day (furniture plan): what is taken = people inside who are not looking or queueing
+  const freeNow = m != null ? d.free_seats[m] ?? 0 : 0;
+  const seatsNow = m != null ? d.seats_by_minute?.[m] ?? d.seats : d.seats;
+  const nowPct = m != null && seatsNow ? (100 * (seatsNow - freeNow)) / seatsNow : 0;
   const nowStatus: Status = nowPct > 95 ? "poor" : nowPct > 80 ? "ok" : "good";
   const db = d.comfort_score.mean_db;
   return (
@@ -130,7 +141,7 @@ export default function DaySummary({ dashboard: d, minute }: { dashboard: Dashbo
         <div className="db-now-strip">
           <div className="db-now-head">
             <b>Right now ({clock(m)})</b>
-            <span>{Math.round(d.people_inside[m] ?? 0)} people inside · {Math.round(d.free_seats[m] ?? 0)} free seats</span>
+            <span>{Math.round(d.people_inside[m] ?? 0)} {Math.round(d.people_inside[m] ?? 0) === 1 ? "person" : "people"} inside · {Math.round(d.free_seats[m] ?? 0)} free seats</span>
           </div>
           <Bar pct={nowPct} status={nowStatus} label="Seats taken right now" />
           <span className="db-now-pct">{Math.round(nowPct)} % of seats taken</span>
@@ -144,12 +155,19 @@ export default function DaySummary({ dashboard: d, minute }: { dashboard: Dashbo
         {d.seats > 0 && <Card icon="people" title="How full does it get?" metric={d.capacity_peak_pct} pct={d.capacity_peak_pct.value}
           value={`${Math.round(d.capacity_peak_pct.value)} % of seats taken`} detail="at the busiest moment"
           explain="The share of seats in use at the busiest minute of the day. Above 95 % people start to search for a seat." />}
-        {d.seats > 0 && <Card icon="seat" title="Can people find a seat?" metric={d.seat_availability_pct} pct={d.seat_availability_pct.value}
-          value={`${Math.round(d.seat_availability_pct.value)} % of the time`} detail="at least 1 in 10 seats is free"
+        {d.seats > 0 && <Card icon="seat" title="Is there still a free seat?" metric={d.seat_availability_pct} pct={d.seat_availability_pct.value}
+          value={`${Math.round(d.seat_availability_pct.value)} % of the time`} detail="at least 1 in 10 seats is free, anywhere in the room"
           explain="How often, while people are in the room, at least one seat in ten is still free. Free seats can be scattered, so a group may still not find places together." />}
-        <Card icon="volume" title="How calm does it feel?" metric={d.comfort_score} pct={d.comfort_score.value}
-          value={`${Math.round(d.comfort_score.value)} / 100`} detail={`about ${Math.round(db)} dB at lunch, ${soundLike(db)}`}
-          explain="100 is library-quiet, 0 is a very loud canteen. It comes from the average loudness of the room at lunch." />
+        {d.comfort_score.left_pct != null ? (
+          <Card icon="volume" title="Is it quiet enough?" metric={d.comfort_score} pct={d.comfort_score.value}
+            value={`${Math.round(d.comfort_score.value)} % of seated time`}
+            detail={`${Math.round(d.comfort_score.left_pct)} % of visitors leave because it is too loud${db != null ? ` · ${Math.round(db)} dB on average, ${soundLike(db)}` : ""}`}
+            explain="How much of the time people sit there is no louder than they themselves put up with: a studier needs it quieter than a group on a break. Above 90 % is good, below 75 % needs attention." />
+        ) : (
+          <Card icon="volume" title="How calm does it feel?" metric={d.comfort_score} pct={d.comfort_score.value}
+            value={`${Math.round(d.comfort_score.value)} / 100`} detail={db != null ? `about ${Math.round(db)} dB at lunch` : undefined}
+            explain="An older score from the average loudness at lunch. Run the simulation again for the new measure." />
+        )}
         {d.seats > 0 && <Card icon="layout" title="Is the space well used?" metric={d.space_utilization_pct} pct={d.space_utilization_pct.value}
           value={`${Math.round(d.space_utilization_pct.value)} % of seat time used`} detail="over the whole day"
           explain="Seats in use, added up over the day, compared with all seats over the day. Between 40 and 85 % is healthy." />}

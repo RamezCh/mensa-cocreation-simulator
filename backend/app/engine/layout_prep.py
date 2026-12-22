@@ -14,7 +14,7 @@ from .constants import (
     BORROW_RADIUS_M, CALM_BLOCKED_TASKS, KIND_OF, LOUNGE_WORDS, PERIODS, QUEUE_ROW_PEOPLE,
     SEAT_PREFS, SERVER_DEFAULTS, STAIR_CLIMB_MIN_PER_M, STATION_HOURS, STATION_SERVICE_S, SURFACE_LOW_M,
     SURFACE_REACH_M, TABLE_WORDS, TASK_IDX, MODULE_CHAIR_TASKS, MODULE_CHAIR_W, MODULE_CLEAR_M,
-    MODULE_DOOR_CLEAR_M, MODULE_REACH_M, MODULE_TABLE_D, MODULE_TABLE_W, MODULE_WALL_GAP_M, SLOT_CLEAR_MIN,
+    MODULE_DOOR_CLEAR_M, MODULE_REACH_M, MODULE_TABLE_D, MODULE_TABLE_W, SLOT_CLEAR_MIN,
     ZONE_CALM, ZONE_LOUD,
 )
 from .furniture import join_neighbours, seating_style
@@ -53,6 +53,7 @@ class PreparedLayout:
     zone_kind: np.ndarray = None
     stairs: list = None
     has_surface: np.ndarray = None
+    seat_weight: np.ndarray = None   # share of the room's seats at each item (for the room's sound level)
     modules: "ModuleInfo" = None
     plan: list = None            # time-of-day furniture plan: [(start_min, label, PreparedLayout, Layout)]
     slot_changed: list = None    # items staff move when this plan's slot starts
@@ -373,8 +374,13 @@ def _prepare_one(layout: Layout, gamma: float, end_minute: int) -> PreparedLayou
                           [it.id for it in items], servers, _flow_enabled(servers),
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
                           NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout),
-                          has_surface=surface_within_reach(items, style),
+                          has_surface=surface_within_reach(items, style), seat_weight=_seat_weight(cap),
                           modules=module_info(layout, style, end_minute))
+
+
+def _seat_weight(cap: np.ndarray) -> Optional[np.ndarray]:
+    w = cap.max(axis=1).astype(float) if cap.size else np.zeros(0)
+    return w / w.sum() if w.sum() > 0 else None
 
 
 def surface_within_reach(items, style, skip_tops=None) -> np.ndarray:

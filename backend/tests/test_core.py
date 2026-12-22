@@ -952,3 +952,86 @@ def test_furniture_plan_by_time_of_day_moves_and_stores_furniture():
     assert np.array_equal(a["state_people"], b["state_people"])
     assert [s["start"] for s in a["playback"]["slots"]] == [0, 210, 420]
     assert (a["p_balked"] + a["p_seated"] <= a["p_arrived"] + 1e-9).all()
+
+
+def test_run_reports_robustness_unservable_visitors_and_hours_of_use(tmp_path, monkeypatch):
+    import app.main as M
+    monkeypatch.setattr(M, "RUNS_DIR", tmp_path)
+    c = TestClient(app)
+    lay = c.get("/api/layouts/tu_quiet_active").json()
+    r = c.post("/api/simulate", json={"layout": lay, "params": {"n_seeds": 3, "end_minute": 720}}).json()
+    rb = r["robustness"]
+    assert rb["delta_db"] == 5.0 and rb["n_seeds"] == 3
+    noise = rb["kpis"]["noise_exit_rate_pct"]
+    assert noise["more_tolerant"] < noise["base"]                       # more tolerant visitors leave less for noise
+    # no seat in this scenario allows group work: the project teams are flagged with the reason
+    w = [x for x in r["warnings"] if x["persona_id"] == "P_HUB_TEAM"]
+    assert w and "group work" in w[0]["message"]
+    assert r["kpis"]["hours_of_use"]["mean"] >= r["kpis"]["study_cocreation_hours"]["mean"]
+    # the run list carries what the Compare tab needs for day-by-day comparison
+    runs = c.get("/api/runs").json()
+    assert runs[0]["per_seed_kpis"] and len(runs[0]["per_seed_kpis"]) == 3
+
+
+HUB = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text())]
+
+
+def test_room_level_is_the_average_over_seats():
+    lay = load("tu_quiet_active")
+    prep = prepare(lay, 1.5, 200)
+    assert abs(prep.seat_weight.sum() - 1) < 1e-9
+    r = run_seed(prep, HUB, 1)
+    # side tables in a quiet corner and the floor outside don't make a layout look quieter
+    more = lay.model_dump()
+    for k in range(4):
+        more["items"].append({"id": f"extra_{k}", "label": "Plant stand", "x_m": 10.9 + 0.45 * k, "y_m": 11.1,
+                              "dimensions_m": {"width": 0.3, "depth": 0.3, "height": 0.4}, "modes": []})
+    p2 = prepare(Layout(**more), 1.5, 200)
+    assert p2.seat_weight[-4:].sum() == 0 and np.allclose(p2.seat_weight[:-4], prep.seat_weight)
+    # the level people hear in their seats and the level of the seats are of the same order
+    assert abs(float(np.nanmean(r["exp_db"][120:])) - float(r["room_db"][120:].mean())) < 6
+
+
+def test_people_look_for_a_quieter_seat_before_leaving(monkeypatch):
+    import app.engine.seating as S
+    prep = prepare(load("tu_quiet_active"), 1.5, 720)
+    with_moves = [run_seed(prep, HUB, s) for s in range(4)]
+    assert sum(r["noise_moves"] for r in with_moves) > 0
+    for r in with_moves:                                   # nobody is lost or counted twice
+        assert (r["p_balked"] + r["p_seated"] <= r["p_arrived"] + 1e-9).all()
+        assert (r["quiet_t"] <= r["seated_t"] + 1e-9).all()
+    monkeypatch.setattr(S, "MAX_NOISE_MOVES", 0)
+    without = [run_seed(prep, HUB, s) for s in range(4)]
+    assert sum(r["noise_moves"] for r in without) == 0
+    use = lambda rs: sum(r["p_pmin"].sum() for r in rs)
+    assert use(with_moves) > use(without)
+
+
+def test_summary_follows_the_furniture_plan_and_does_not_call_a_loud_room_calm(tmp_path, monkeypatch):
+    import app.main as M
+    monkeypatch.setattr(M, "RUNS_DIR", tmp_path)
+    c = TestClient(app)
+    run = lambda lid: c.post("/api/simulate", json={"layout": c.get(f"/api/layouts/{lid}").json(),
+                                                    "params": {"n_seeds": 3, "end_minute": 720, "robustness": False}}).json()
+    d = run("tu_day_plan")["dashboard"]
+    assert d["seats"] == 37 and d["seats_by_minute"][60] < 37      # half the event chairs are stored in the morning
+    assert d["capacity_peak_pct"]["value"] <= 100 and all(h["capacity_pct"] <= 100 for h in d["hourly"])
+    r = run("tu_quiet_active")
+    left = r["kpis"]["noise_exit_rate_pct"]["mean"]
+    assert left > 20 and r["dashboard"]["comfort_score"]["status"] != "good"
+    assert r["dashboard"]["comfort_score"]["left_pct"] == round(left, 1)
+
+
+def test_intervals_use_students_t():
+    from app.runner import _stat
+    s = _stat([1.0, 2.0, 3.0, 4.0])
+    assert abs(s["ci95"] - 3.182 * 1.29099 / 2) < 0.01
+
+
+def test_noise_map_follows_furniture_that_moves():
+    """The averaged sound map must use where the furniture stood in each time slot, not only in the first one."""
+    lay = load("tu_day_plan")
+    prep = prepare(lay, 1.5, 720)
+    r = run_seed(prep, HUB, 3)
+    assert r["grid_E_mean"].shape == (3, prep.field.grid_coef.shape[1]) and (r["grid_E_mean"] >= 0).all()
+    assert r["grid_E_mean"][2].max() > r["grid_E_mean"][0].max()     # the evening event is louder than the study morning

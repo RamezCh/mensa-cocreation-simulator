@@ -131,9 +131,9 @@ class AcousticField:
                 out[k] = 10.0 ** (s["db"] / 10.0)
         return out
 
-    def grid_db(self, mean_src_energy: np.ndarray) -> List[List[Optional[float]]]:
+    def grid_db(self, mean_grid_energy: np.ndarray) -> List[List[Optional[float]]]:
         amb = 10.0 ** (self.ambient_db / 10.0)
-        vals = 10.0 * np.log10(amb + mean_src_energy @ self.grid_coef)
+        vals = 10.0 * np.log10(amb + mean_grid_energy)
         inside = self.grid["inside"]
         out = np.full(inside.shape, np.nan)
         out[inside] = vals

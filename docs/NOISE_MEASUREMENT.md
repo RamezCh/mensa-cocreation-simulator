@@ -10,7 +10,7 @@ The simulation's noise numbers (how loud the hall gets, who leaves because of it
 
 ## How to measure
 
-1. **Pick 2–3 spots** in the seating area: the middle of the hall, near the windows, and one near the food counters. Not right next to the dish return or a counter (the model's level is the hall average, not the loudest corner).
+1. **Pick 2–3 spots** in the seating area: the middle of the hall, near the windows, and one near the food counters. Not right next to the dish return or a counter (the model's level is the average over all seats, not the loudest corner). Spread the spots over areas where people sit; the stairs and the serving area do not count.
 2. Hold the phone at **chest height, at arm's length**, microphone free, not next to your own table's conversation.
 3. At each spot, record the **average over 2 minutes (Leq)**, not the maximum.
 4. **When:** every 30 minutes from 10:30 to 14:00, and especially at the lecture breaks (around 11:30, 12:15 and 13:15). More times give a better fit; at least 4 times with people in the hall.
@@ -51,8 +51,8 @@ python scripts/calibrate_bht_noise.py            # about 1-3 minutes
 It does three things and repeats the last two once, because they affect each other (people who stay longer make the hall louder):
 
 1. **Background level** of the room = your `empty` readings.
-2. **How quickly sound fades with distance** (`absorption_gamma`, lower = louder hall) is tuned until the simulated hall level at your measured times matches your readings on average.
-3. **The visitors' noise limits** are shifted up or down together until as many people leave because of noise as in the survey (6 of 22 answers name "too loud" as a reason to leave early, 27 %).
+2. **How quickly sound fades with distance** (`absorption_gamma`, lower = louder hall) is tuned until the simulated level (average over all seats) at your measured times matches your readings on average.
+3. **The visitors' noise limits** are shifted up or down together until as many people leave because of noise as in the survey (6 of 22 answers name "too loud" as a reason to leave early, 27 %). With today's estimates the model has about 50 % leave, and 27 % when visitors tolerate about 5 dB more, so expect the limits to go up.
 
 The result is saved in `backend/app/data/calibration_bht_mensa.json` (with a table of measured vs simulated level per time) and the BHT Mensa layout and visitors are rebuilt with it. Commit that file and the measurement CSV together.
 

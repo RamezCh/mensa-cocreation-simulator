@@ -89,6 +89,8 @@ class Group:
     first_ready: int = -1
     came_from: Optional[tuple] = None
     gone: bool = False
+    rng: Optional[np.random.Generator] = None
+    noise_moves: int = 0
 
 
 def pres(g: "Group") -> int:

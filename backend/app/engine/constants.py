@@ -16,6 +16,10 @@ UTILITY_WEIGHTS = {
     "pref": 1.6,
 }
 MAX_EXPECTED_EXCESS_DB = 8.0
+# Someone for whom it has been too loud for too long first looks for a quieter free seat, and only leaves if there is
+# none: at most this many moves per visit, to a seat at least this far below their limit.
+MAX_NOISE_MOVES = 1
+NOISE_MOVE_MARGIN_DB = 1.0
 LOMBARD_THRESHOLD_DB = 65.0
 LOMBARD_SLOPE = 0.5
 LOMBARD_CAP_DB = 10.0
@@ -45,7 +49,6 @@ MODULE_TABLE_W, MODULE_TABLE_D = 2.0, 0.6
 MODULE_CHAIR_TASKS = ("solo_study", "call", "socialize", "eat")
 MODULE_REACH_M = 1.5                 # modules this close (centre to centre) can be combined by one group
 MODULE_CLEAR_M = 0.45                # a laid-down module keeps this much floor free to other furniture and features
-MODULE_WALL_GAP_M = 0.05             # ... but may stand right against a wall
 MODULE_DOOR_CLEAR_M = 1.0            # and keeps doors free
 MODULE_STAND_PENALTY = 0.3           # utility cost of standing a table up as one's chair (people prefer a ready chair)
 MODULE_POTENTIAL = 0.8               # a chair next to a free chair that could be laid down counts as almost a surface

@@ -274,6 +274,8 @@ class SimulationParams(BaseModel):
     playback: bool = True
     telemetry: Literal["none", "first_seed", "all"] = "first_seed"
     menu_day: int = Field(0, ge=0)
+    # also run the same days with visitors tolerating 5 dB less and more noise (an unmeasured assumption)
+    robustness: bool = True
 
 
 class SimulationRequest(BaseModel):

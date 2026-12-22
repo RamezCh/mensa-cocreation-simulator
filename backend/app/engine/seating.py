@@ -9,7 +9,7 @@ from ..schemas import TASKS, TASK_TO_STATE
 from .agents import Group, pres
 from .constants import (
     BREAKFAST_DWELL_FACTOR, JOIN_MAX_TABLES, MAX_EXPECTED_EXCESS_DB, MAX_EXTRA_CHAIRS, MIN_DWELL,
-    MODULE_STAND_PENALTY, SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
+    MAX_NOISE_MOVES, MODULE_STAND_PENALTY, NOISE_MOVE_MARGIN_DB, SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
 )
 
 
@@ -45,17 +45,44 @@ class SeatingMixin:
             u += self.W["pref"] * (1.0 - np.minimum(1.0, d / self.pref_D))
         elif self.prep.pref_scores and g.pref in self.prep.pref_scores:
             u += self.W["pref"] * self.prep.pref_scores[g.pref]
-        u += self.W["jitter"] * self.rng.random(self.n)
+        u += self.W["jitter"] * g.rng.random(self.n)
         return u
 
-    def pick_seat(self, u: np.ndarray) -> int:
+    def pick_seat(self, g: Group, u: np.ndarray) -> int:
         """Not always the single best seat: one of the SEAT_TOP_K best, a clearly worse one only rarely."""
         fin = np.flatnonzero(np.isfinite(u))
         if len(fin) <= 1:
             return int(np.argmax(u))
         top = fin[np.argsort(-u[fin])[:SEAT_TOP_K]]
         w = np.exp((u[top] - u[top[0]]) / SEAT_CHOICE_TEMP)
-        return int(top[self.rng.choice(len(top), p=w / w.sum())])
+        return int(top[g.rng.choice(len(top), p=w / w.sum())])
+
+    def move_to_quieter_seat(self, g: Group, t: int) -> bool:
+        """Too loud for too long: before leaving, a group looks around for a free seat that is quiet enough for it
+        and moves there (MAX_NOISE_MOVES times per visit). It goes on with what it was doing. False if there is none."""
+        if g.noise_moves >= MAX_NOISE_MOVES or g.remaining <= MIN_DWELL or t + 1 >= self.T or g.pending:
+            return False
+        task = g.steps[g.step][0]
+        cap_t = np.maximum(0, self.prep.cap[:, t] + self.extra)
+        ok = (self.allowed_now(task, t) & ~self.blocked & (cap_t - self.occ >= g.size)
+              & (self.field_prev <= g.persona.noise_limit_db - NOISE_MOVE_MARGIN_DB))
+        ok[[k for k, _ in g.joined] if g.joined else [g.item]] = False
+        if not ok.any():
+            return False
+        u = self.utility(g, t, task)
+        u[~ok] = -np.inf
+        j = self.pick_seat(g, u)
+        self.leave_seat(g, t)
+        g.item, g.utility = j, float(u[j])
+        g.seats = self.take_seats(j, g.size, int(cap_t[j]))
+        self.occ[j] += g.size
+        self.item_groups[j] += 1
+        g.stress = 0.0
+        g.last_db = float(self.field_prev[j])
+        g.noise_moves += 1
+        self.noise_moves += pres(g)
+        self.after_seated(g, t, task)
+        return True
 
     def chair_move(self, t: int, item: int, delta: int):
         self.extra[item] += delta

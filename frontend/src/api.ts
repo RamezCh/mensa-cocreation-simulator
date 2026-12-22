@@ -35,6 +35,8 @@ export interface SimParams {
   demand_scale?: number | null;
   playback?: boolean;
   menu_day?: number;
+  /** also run the same days with visitors tolerating 5 dB less and more noise */
+  robustness?: boolean;
 }
 
 export const api = {
@@ -56,6 +58,7 @@ export const api = {
   runs: () => req<RunSummary[]>("GET", "/api/runs"),
   run: (id: string) => req<SimResult>("GET", `/api/runs/${encodeURIComponent(id)}`),
   deleteRun: (id: string) => req<{ deleted: string }>("DELETE", `/api/runs/${encodeURIComponent(id)}`),
+  deleteRuns: (ids: string[]) => req<{ deleted: string[]; missing: string[] }>("POST", "/api/runs/delete", { run_ids: ids }),
   telemetryUrl: (id: string) => `/api/runs/${encodeURIComponent(id)}/telemetry`,
   personas: () => req<Persona[]>("GET", "/api/personas"),
   savePersonas: (p: Persona[]) => req<{ saved: number }>("PUT", "/api/personas", p),

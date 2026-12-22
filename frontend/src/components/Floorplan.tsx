@@ -34,7 +34,11 @@ interface Props {
 
   chairExtra?: number[] | null;
   joinedBoxes?: [number, number, number, number][] | null;
+  /** outlines with a short label on the plan: furniture plan changes ("moves at 15:00", "just moved"), stacks */
+  marks?: PlanMark[] | null;
 }
+
+export type PlanMark = { x: number; y: number; w: number; d: number; rot: number; label?: string; tone: "soon" | "moved" | "stack" };
 
 export type Tool = "select" | "pan" | "rect" | "ellipse" | "polygon" | "wall" | "walls";
 
@@ -1131,7 +1135,8 @@ function Floorplan(p: Props) {
         <g pointerEvents="none">
           <path d={`M ${-w / 2} ${d / 2} L ${-w / 2} ${-d / 2} L ${w / 2} ${-d / 2} L ${w / 2} ${-d / 2 + t} L ${-w / 2 + t} ${-d / 2 + t} L ${-w / 2 + t} ${d / 2} Z`}
             className="mc-back" />
-          <rect x={-w / 2 + t + 0.04} y={-d / 2 + t + 0.04} width={w - t - 0.08} height={d - t - 0.08} rx={0.05} className="mc-seat" />
+          {/* on a result map or with live noise colours the seat shows the value's colour, like every other seat */}
+          {!showResults && !p.liveDb && <rect x={-w / 2 + t + 0.04} y={-d / 2 + t + 0.04} width={w - t - 0.08} height={d - t - 0.08} rx={0.05} className="mc-seat" />}
         </g>
       );
     }
@@ -1610,17 +1615,18 @@ function Floorplan(p: Props) {
               <FitText text={name} w={zw * 0.8} h={Math.min(0.9, zd * 0.5)} ppm={ppm} cls={`area-label ${f.solid ? "solid" : "floor"}`} />
             </g>
           );
-        const r = fitLabel(name, zw * 0.8, Math.min(1.1, zd * 0.4), ppm);
+        // one line, sitting on the area's lower edge, so it doesn't cover the furniture inside
+        const lh = Math.min(0.8, zd * 0.3), r = fitLabel(name, zw * 0.8, lh, ppm);
         if (!r) return null;
         const tw = Math.max(...r.lines.map((l) => [...l].length)) * CHAR_W * r.fs + r.fs * 1.6;
         const th = r.lines.length * r.fs * 1.12 + 0.16;
-        const cy = f.y! - zd / 2 + th / 2 + 0.14;
+        const cy = f.y! + zd / 2;
         return (
           <g key={`zt${f.id}`} transform={`translate(${f.x} ${cy})`} pointerEvents="none" className="zone-tag">
             <rect x={-tw / 2} y={-th / 2} width={tw} height={th} rx={th / 2} className={`zone-pill ${f.zone_kind}`} />
             <circle cx={-tw / 2 + r.fs * 0.75} cy={0} r={r.fs * 0.22} className={`zone-dot ${f.zone_kind}`} />
             <g transform={`translate(${r.fs * 0.4} 0)`}>
-              <FitText text={name} w={zw * 0.8} h={Math.min(1.1, zd * 0.4)} ppm={ppm} cls={`zone-label ${f.zone_kind}`} />
+              <FitText text={name} w={zw * 0.8} h={lh} ppm={ppm} cls={`zone-label ${f.zone_kind}`} />
             </g>
           </g>
         );
@@ -1628,6 +1634,13 @@ function Floorplan(p: Props) {
       {p.joinedBoxes?.map(([x0, y0, x1, y1], i) => (
         <rect key={`jb${i}`} x={x0 - 0.08} y={y0 - 0.08} width={x1 - x0 + 0.16} height={y1 - y0 + 0.16} rx={0.12}
           className="joined-tables" pointerEvents="none" />
+      ))}
+      {p.marks?.map((m, i) => (
+        <g key={`mk${i}`} pointerEvents="none" transform={`translate(${m.x} ${m.y})`}>
+          <rect x={-m.w / 2 - 0.1} y={-m.d / 2 - 0.1} width={m.w + 0.2} height={m.d + 0.2} rx={0.1}
+            transform={`rotate(${m.rot})`} className={`plan-mark ${m.tone}`} />
+          {m.label && <text className={`plan-mark-label ${m.tone}`} y={-Math.max(m.w, m.d) / 2 - 0.22} fontSize={0.28}>{m.label}</text>}
+        </g>
       ))}
       {editLayer}
       {draft}

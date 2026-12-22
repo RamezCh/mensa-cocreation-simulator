@@ -18,6 +18,11 @@ from .constants import (
 GROUP_WORK = TASK_IDX["group_work"]
 
 
+def _module_poly(pose, form: int) -> np.ndarray:
+    w, d = (MODULE_TABLE_W, MODULE_TABLE_D) if form == 1 else (MODULE_CHAIR_W, MODULE_CHAIR_W)
+    return G.rect_corners(pose[0], pose[1], w, d, pose[2])
+
+
 class ModulesMixin:
     """Modular chairs change form on demand, the same way in every layout (see MODULE_* in constants).
 
@@ -42,6 +47,8 @@ class ModulesMixin:
             return
         self.form = M.form0.copy()
         self.pose = list(M.pose0)
+        self._poses_v = 0                # counts pose changes
+        self._potential_key = self._potential = None
         self.mod_user = {}               # laid-down module -> playback id of the group using it as its table
         self.mod_by = {}                 # module -> playback id of the group that changed its form (puts it back)
         self.calm = self.prep.zone_kind == ZONE_CALM if self.prep.zone_kind is not None else np.zeros(self.n, bool)
@@ -53,10 +60,7 @@ class ModulesMixin:
         return (1 if form == 0 else 0) - (1 if self.prep.modules.form0[k] == 0 else 0)
 
     def _poly(self, k: int) -> np.ndarray:
-        x, y, r = self.pose[k]
-        if self.form[k] == 1:
-            return G.rect_corners(x, y, MODULE_TABLE_W, MODULE_TABLE_D, r)
-        return G.rect_corners(x, y, MODULE_CHAIR_W, MODULE_CHAIR_W, r)
+        return _module_poly(self.pose[k], int(self.form[k]))
 
     def _surface(self):
         """Surface within reach of every seat: from fixed furniture, plus modules lying as tables right now."""
@@ -85,6 +89,7 @@ class ModulesMixin:
         self.extra[k] += self._delta(k, form) - self._delta(k, int(self.form[k]))
         self.form[k] = form
         self.pose[k] = (float(pose[0]), float(pose[1]), float(pose[2]) % 360.0)
+        self._poses_v += 1
         if form == 1:
             self.mod_laid += 1
         else:
@@ -128,8 +133,24 @@ class ModulesMixin:
     def _free_chair(self, k: int) -> bool:
         return self.form[k] == 0 and self.occ[k] == 0 and not self.blocked[k] and k not in self.mod_by
 
-    def _clear_of_modules(self, poly: np.ndarray, skip: int) -> bool:
-        return not any(G.convex_overlap(poly, self._poly(o)) for o in self.prep.modules.idx if o != skip)
+    def _clear_of_modules(self, pose, form: int, skip: int) -> bool:
+        """True if a module standing at pose in this form overlaps no other module as they stand now. The same few
+        poses come up all day (and every day), so each pair is worked out once per prepared layout."""
+        memo = self.prep.__dict__.setdefault("_overlaps", {})
+        a = (pose[0], pose[1], pose[2], form)
+        poly = None
+        for o in self.prep.modules.idx:
+            if o == skip:
+                continue
+            key = (a, self.pose[o], int(self.form[o]))
+            hit = memo.get(key)
+            if hit is None:
+                if poly is None:
+                    poly = _module_poly(pose, form)
+                hit = memo[key] = bool(G.convex_overlap(poly, self._poly(o)))
+            if hit:
+                return False
+        return True
 
     def _desk_options(self, its: List[int]):
         """(module, place) pairs: free chairs that could be laid down so that every seat in its has a desk."""
@@ -142,17 +163,22 @@ class ModulesMixin:
                 continue
             if any((q, pl) not in M.desks[k] for k in its[1:]):
                 continue
-            if self._clear_of_modules(G.rect_corners(pl[0], pl[1], MODULE_TABLE_W, MODULE_TABLE_D, pl[2]), q):
+            if self._clear_of_modules(pl[:3], 1, q):
                 out.append((q, pl))
         return out
 
     def potential_surface(self) -> np.ndarray:
         """Module chairs that could get a desk: a free neighbouring chair can be laid down in front of them."""
-        out = np.zeros(self.n, dtype=bool)
         M = self.prep.modules
+        # only depends on how the modules stand and which are taken: asked for every searching group, so kept
+        key = (self.form.tobytes(), self.occ[M.idx].tobytes(), self.blocked[M.idx].tobytes(), tuple(self.mod_by), self._poses_v)
+        if key == self._potential_key:
+            return self._potential
+        out = np.zeros(self.n, dtype=bool)
         for k in M.idx:
             if self.form[k] == 0 and M.desks[k] and self.occ[k] == 0:
                 out[k] = bool(self._desk_options([int(k)]))
+        self._potential_key, self._potential = key, out
         return out
 
     def surface_score(self) -> np.ndarray:
@@ -227,13 +253,11 @@ class ModulesMixin:
                     self.mod_user[k] = users[0].pb
                     self.mod_by[k] = users[0].pb
                     continue
-                x, y, r = M.pose0[k]
-                if self._clear_of_modules(G.rect_corners(x, y, MODULE_CHAIR_W, MODULE_CHAIR_W, r), k):
+                if self._clear_of_modules(M.pose0[k], 0, k):
                     self._set_form(k, 0, M.pose0[k], t)
             elif self.occ[k] == 0:
                 # a table it stood up as a chair lies down again where it was
-                x, y, r = M.pose0[k]
-                if self._clear_of_modules(G.rect_corners(x, y, MODULE_TABLE_W, MODULE_TABLE_D, r), k):
+                if self._clear_of_modules(M.pose0[k], 1, k):
                     self._set_form(k, 1, M.pose0[k], t)
 
     def module_neighbours(self, k: int) -> List[int]:

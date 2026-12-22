@@ -134,7 +134,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         self.item_balk_desired = np.zeros(self.n)
         self.item_groups = np.zeros(self.n)
         self.door_balks = 0
-        self.src_E_sum = np.zeros((self.ns, P))
+        self.grid_E_sum = np.zeros((P, self.fld.grid_coef.shape[1]))
+        self.quiet_t = np.zeros(self.T)          # seated people within their own noise limit, per minute
+        self.noise_moves = 0
         self.p_arrived = np.zeros(nP)
         self.p_balked = np.zeros(nP)
         self.p_qbalk = np.zeros(nP)
@@ -162,6 +164,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             g.ext = int(rng_door.integers(len(self.exits)))
             g.pos = self.entrances[g.ent]
             g.pb = gi
+            # every group has its own random stream, so a choice one group makes in one layout does not reshuffle the
+            # luck of all the others: comparing layouts day by day gets tighter (common random numbers)
+            g.rng = np.random.default_rng((self.seed, 271828, gi))
         self.ents: List[Group] = list(self.groups)
         rng_pref = np.random.default_rng(self.seed + 31337)
         self.seat_items = [j for j, it in enumerate(self.prep.layout.items) if any(m.seat_capacity > 0 for m in it.modes)]
@@ -233,7 +238,6 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             if self.mod_on or self.plan:
                 self.pb["module_specs"] = module_specs(self.prep.layout, self.T)
             if self.plan:
-                base = {it.id: it.model_dump() for it in self.prep.layout.items}
                 self.pb["slots"] = [{"start": s0, "label": lab, "nav": p.nav,
                                      "items": {str(i): it.model_dump() for i, it in enumerate(L.items)}}
                                     for s0, lab, p, L in self.plan]
@@ -292,7 +296,10 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             "item_balk_desired": self.item_balk_desired,
             "item_groups": self.item_groups,
             "door_balks": self.door_balks,
-            "src_E_mean": self.src_E_sum / np.maximum(self.db_cnt, 1),
+            "grid_E_mean": self.grid_E_sum / np.maximum(self.db_cnt, 1)[:, None],
+            "quiet_t": self.quiet_t,
+            "seated_t": self.exp_db_den,
+            "noise_moves": float(self.noise_moves),
             "p_arrived": self.p_arrived,
             "p_balked": self.p_balked,
             "p_qbalk": self.p_qbalk,
@@ -523,14 +530,14 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                     u = self.utility(g, t, task)
                     u[stand & ~ok] -= MODULE_STAND_PENALTY
                     u[~(ok | stand)] = -np.inf
-                    j = self.pick_seat(u)
+                    j = self.pick_seat(g, u)
                     if stand[j] and not ok[j]:
                         self.stand_up(j, t, g=g)
                         cap_t = np.maximum(0, self.prep.cap[:, t] + self.extra)
                 else:
                     if g.size >= 2:
                         j = self.try_join(g, t, task, cap_t)
-                    if j < 0 and g.size >= BORROW_MIN_GROUP and self.rng.random() < BORROW_PROB:
+                    if j < 0 and g.size >= BORROW_MIN_GROUP and g.rng.random() < BORROW_PROB:
                         j = self.try_borrow(g, t, task, cap_t)
                 if j >= 0:
                     u_j = self.utility(g, t, task)[j] if not direct else u[j]
@@ -605,8 +612,11 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 E_src[self.n + self.m + s.idx] = talkers * self.chatter_E
         fieldE = E_src @ self.fld.coef if self.n else np.zeros(0)
         field_db = 10.0 * np.log10(self.amb_E + fieldE)
-        self.room_db[t] = float(field_db.mean()) if self.n else self.amb_db
-        self.src_E_sum[:, per] += E_src
+        # the room's level = the mean over the places people can sit (each weighted by its seats). Side tables,
+        # stored furniture and the floor outside don't count, and it is what the measurement guide asks to measure
+        w = self.prep.seat_weight
+        self.room_db[t] = float(field_db @ w) if w is not None else self.amb_db
+        self.grid_E_sum[per] += E_src @ self.fld.grid_coef      # per plan slot the furniture stands elsewhere
         self.db_sum[:, per] += field_db
         self.db_cnt[per] += 1
         self.seat_min[:, per] += self.occ
@@ -624,6 +634,8 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             g.last_db = L
             excess = max(0.0, L - g.persona.noise_limit_db)
             gp = pres(g)
+            if excess <= 0:
+                self.quiet_t[t] += gp
             self.state_people[STATE_IDX[g.state], t] += gp
             self.persona_people[g.pidx, t] += gp
             self.exp_db_num[t] += L * gp
@@ -639,6 +651,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             elif g.persona.stress_recovery_per_min > 0:
                 g.stress = max(0.0, g.stress - g.persona.stress_recovery_per_min)
             if g.stress > g.persona.stress_patience_min:
+                if self.move_to_quieter_seat(g, t):
+                    nxt.append(g)
+                    continue
                 self.item_noise_exits[j] += gp
                 self.p_noise[g.pidx] += gp
                 self.noise_exit_t[g.pidx, t] += gp

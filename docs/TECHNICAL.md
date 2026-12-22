@@ -24,7 +24,7 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 9. [Service points and queues](#9-service-points-and-queues)
 10. [Payment: card balance and top-up machines](#10-payment-card-balance-and-top-up-machines)
 11. [Food: real menus, dish choice, groups that split up](#11-food-real-menus-dish-choice-groups-that-split-up)
-12. [Seats: choosing a table, chairs, borrowing chairs, pushing tables together](#12-seats-choosing-a-table-chairs-borrowing-chairs-pushing-tables-together)
+12. [Seats: choosing a table, chairs, borrowing chairs, pushing tables together](#12-seats-choosing-a-table-chairs-borrowing-chairs-pushing-tables-together) · [12.1 Modular chairs that change form](#121-modular-chairs-that-change-form) · [12.2 Furniture plan by time of day](#122-furniture-plan-by-time-of-day)
 13. [Acoustics: how loud it is and who leaves because of it](#13-acoustics-how-loud-it-is-and-who-leaves-because-of-it)
 14. [Movement, positions and the live view](#14-movement-positions-and-the-live-view)
 
@@ -52,13 +52,13 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 | | |
 |---|---|
 | **Problem** | Before rearranging a university Mensa into a place for eating *and* studying / co-creation, planners want to know: will people find seats, how long will they queue, how loud does it get, and who leaves because of it? |
-| **What the tool does** | A floor-plan editor plus a stochastic simulation of one opening day (08:00–14:30, optionally to 18:00), repeated many times. It replays one simulated day as an animation and reports KPIs with confidence intervals. |
+| **What the tool does** | A floor-plan editor plus a stochastic simulation of one opening day (08:00–14:30, optionally to 18:00 or 20:00), repeated many times. It replays one simulated day as an animation and reports KPIs with confidence intervals. |
 | **Model type** | Discrete-time (1 minute), agent-based Monte Carlo. Agents are visitor groups; service points are FIFO queues; sound is a physical propagation model recomputed every minute. |
 | **Inputs** | A layout (room polygon, furniture, counters, cashiers, stations, stairs), personas (who comes when, in what group size, doing what, with which tolerances, diet and budget), cashier speed profiles, optionally a real menu of the day. |
 | **Outputs** | Waiting times, balking, seat use, noise levels, early exits due to noise, sales per dish and counter, outcomes per persona and diet, traffic and noise heatmaps, a minute-by-minute replay. |
 | **Built with** | Python (FastAPI, NumPy, SciPy, Pydantic) and TypeScript (React, Vite, SVG). No database, no external services needed at run time. |
-| **Speed** | ~0.25–0.6 s per simulated day for a 1,100-visitor Mensa; 20 replications in 6–14 s on a laptop. |
-| **Trust level** | Verified (34 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
+| **Speed** | About 0.15–0.25 s per simulated day for a TU hub setup and 0.6 s for the 1,100-visitor BHT Mensa on one core; days run in parallel (§18). |
+| **Trust level** | Verified (62 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
 
 ## 2. System architecture
 
@@ -101,7 +101,7 @@ flowchart LR
 | `backend/app/engine/` | ~2,400 | One replication, split by subsystem (below). |
 | `engine/constants.py`, `furniture.py`, `navigation.py`, `layout_prep.py`, `agents.py`, `menu_ctx.py` | | Set-up, once per layout: tuning constants; seating styles and chair positions; walkable grid and router; `prepare()` → `PreparedLayout`; people (`Group`) and counters (`Server`); the menu for a day. |
 | `engine/day.py` | | `DaySimulation`: builds a day for one seed and steps through the minutes (`minute()` → arrivals, service, seat search, regrouping, noise, seated people, counting). `run_seed()` is a thin wrapper. |
-| `engine/queues.py`, `payment.py`, `seating.py`, `movement.py`, `recording.py` | | The subsystems, mixed into `DaySimulation`: queues and stations; dish choice, card balance and paying; seats, chairs and joined tables; traffic and stairs; telemetry and playback. |
+| `engine/queues.py`, `payment.py`, `seating.py`, `modules.py`, `movement.py`, `recording.py` | | The subsystems, mixed into `DaySimulation`: queues and stations; dish choice, card balance and paying; seats, chairs and joined tables; modular chairs changing form; traffic and stairs; telemetry and playback. |
 | `backend/app/runner.py` | ~390 | Runs n replications, aggregates KPIs (mean, sd, 95 % CI), heatmaps, food results, telemetry. |
 | `backend/app/main.py` | ~400 | REST API, file storage, serves the built frontend. |
 | `frontend/src/movement.ts` | ~290 | Walkable grid in the browser, A* path finding, smoothing, separation. |
@@ -111,11 +111,11 @@ flowchart LR
 ```
 backend/
   app/            the modules above
-  app/data/       seed personas, staff, furniture presets, room templates, 4 sample layouts, 2 menu weeks
+  app/data/       seed personas, staff, furniture presets, room templates, 14 sample layouts, 2 menu weeks and the TU chalkboard
   scripts/        build_samples.py regenerates presets, templates and sample layouts;
                   check_ts_parity.py compares the frontend's seating and routing with the backend's
   storage/        created at run time: saved layouts, personas, menus, runs (not in git)
-  tests/          test_core.py (47 tests)
+  tests/          test_core.py (62 tests)
 frontend/
   src/            App.tsx, api.ts, types.ts, util.ts, movement.ts, components/
 start.ps1 / start.sh   one-command setup, rebuild on change, run
@@ -464,9 +464,49 @@ KPIs: `groups_split_up`, `regroup_delay_min`.
 2. Grow the cluster over touching tables that meet the same conditions, always adding the neighbour with the highest utility, until the seats cover the group (at most 6 tables).
 3. The group sits across the cluster: members fill the first table's chairs, then the next table's. All tables in the cluster are blocked for others until the group leaves (nobody sits down at a stranger's pushed-together table), even if a chair stays empty; occupancy and seat utilisation count only the people.
 
-No random number is drawn, so layouts without joinable tables get exactly the same random stream as before. The replay lists every join in `table_joins` (`[start, end, group, tables…]`) and draws a dashed outline around the cluster. KPIs: *groups pushing tables together* and *tables per joined group*.
+No random number is drawn. The replay lists every join in `table_joins` (`[start, end, group, tables…]`) and draws a dashed outline around the cluster. KPIs: *groups pushing tables together* and *tables per joined group*.
 
 `chairs_one_side` on an item puts all its chairs on the item's "top" long side (local −y); rotate by 180° for the other side. The TU cafeteria's 1.2 × 0.6 m tables use it: two face to face form a 4-seat block, as in the photos.
+
+**Moving to a quieter seat** (`SeatingMixin.move_to_quieter_seat`): when a seated group's stress runs out (§13), it first looks for a free seat for the whole group that allows what it is doing and is at least 1 dB below its noise limit (`NOISE_MOVE_MARGIN_DB`), and takes one by the same utility and choice rule. This happens once per visit (`MAX_NOISE_MOVES`), and the activity goes on with its remaining time. Only if there is no such seat does the group leave. In the TU hub about 20 people a day move, because the quiet seats are usually taken; at BHT about 150. KPI: *moved to a quieter seat*. That people try this before leaving is an assumption; how often they do was not surveyed.
+
+### 12.1 Modular chairs that change form
+
+Implemented in `engine/modules.py` (`ModulesMixin`), prepared once per layout in `layout_prep.module_info`; the same rules apply in every layout. A **module** is a modular high-back chair, or one laid down as a table without seats of its own. (Laid-down chairs with ordinary chairs around them, the library's joined tables, are tables, not modules.) Each simulated day keeps every module's current form and pose.
+
+| Rule | How |
+|---|---|
+| **Stand up for seats** | Only when the seats that are there are not enough. A person alone stands up a laid-down module nobody uses only if no seat suits. A group combining modules (`try_join`; modules within 1.5 m count as neighbours) first tries without standing anything up, then with it, and turns the stood-up chair towards the group. A group of 3 at a desk of 2 chairs and a laid-down module takes all three as chairs. |
+| **Lay down for a desk** | A group that studies or works together on modular chairs without a surface lays a free neighbouring chair down as its table, only where every chair of the group is then 5–85 cm in front of its long open edge, within its length (`in_front_of`; prepared per seat in `ModuleInfo.desks`). A laid-down module counts as a modular chair's table only from its open side. |
+| **Where it may lie** | Prepared once per layout (`_table_places`): 2.0 × 0.6 m at the module's place, turned to its own and the room's axes and shifted up to 1 m; on free floor of the walking grid without the modules (walls, curtains, columns, features and other furniture with its chairs blocked); 0.6 m in front of the open side for legs and a chair; one short end walkable so no aisle is closed; 1 m to doors. During the day the place must also not overlap any other module as it stands then. |
+| **Using it** | A group sitting at a laid-down module uses it as its table; nobody stands it up until they leave. |
+| **Putting it back** | Whoever changes a module puts it back when leaving: a desk they laid down stands up again where the chair stood (unless someone sitting at it still uses it: then it is theirs), a table they stood up lies down again where it lay, if nothing stands there by then. (Earlier versions left the piece changed for hours until someone else needed it, which looked random in the live view.) |
+| **Tasks** | Group work is allowed at a modular chair once there is a surface, or a free chair it could lay down. In calm areas the calm rules still apply. |
+| **Seat choice** | A chair next to a free chair that could be laid down in front of it counts as 0.8 of a surface (`MODULE_POTENTIAL`). |
+| **Bookkeeping** | The capacity change goes into the per-day `extra` (as for borrowed chairs, without recording a chair move). The playback lists each change in `module_forms` (`[minute, item, 0 chair / 1 table, x, y, rotation]`) together with `module_specs`, and the live view redraws the piece (`furniturePlan.itemsAt`). |
+| **Speed** | Whether two module poses overlap (`_clear_of_modules`) is kept per pair of poses for the whole run, and the potential surface per arrangement of modules, since the same few arrangements come back all day. Layouts with many modular chairs run up to 5 times faster; the results are unchanged. |
+
+KPIs: *modular chairs laid down as tables*, *modular tables stood up as chairs*. **Limitation:** walking routes keep the walking grid of the plan; a laid-down module is checked for space and a free end, but routes are not recalculated around it.
+
+### 12.2 Furniture plan by time of day
+
+A layout may carry a `schedule`: time slots from which staff arrange the furniture differently. It is used in one test layout, *Quiet and active (furniture plan by time of day)* (`tu_day_plan`). Items a slot does not list stay as in the layout:
+
+```json
+"schedule": [
+  {"start_min": 0, "label": "Morning: quiet study (08:00)", "note": "…",
+   "placements": {"item_14": {"x_m": 7.35, "y_m": 9.07, "rotation_deg": 0, "stored": true},
+                  "item_26": {"x_m": 11.62, "y_m": 5.05, "rotation_deg": 0, "form": "table"}}},
+  {"start_min": 210, "label": "Lunch: breaks and talking (11:30)", "placements": {}}
+]
+```
+
+- **Preparation:** `prepare` builds the layout of each slot (`slot_layout`) and prepares each one fully, so every slot has its own walking grid, sound field, seats and module places. Furniture in the storage room blocks the storage room; furniture on the floor blocks the floor. Stored furniture has no seats.
+- **At a slot's start** (`DaySimulation._next_plan_slot`): pieces that move took no new guests for the last 15 minutes (`SLOT_CLEAR_MIN`). Anyone still sitting on one, or on a modular chair visitors changed, is asked to find another seat (KPI *people asked to move when staff rearranged*). Modules go back to the form the plan gives them.
+- **Playback and live view:** the playback carries every slot's furniture and walking grid (`slots`). The live view lists the slots with what staff change at each (`describeChanges`: to or out of the storage room, laid down, stood up, moved) and what is in the storage room now. On the plan it marks furniture about to move (dashed orange, 15 min before), furniture just set up (green, 20 min after) and stacks (×n), and shows staff carrying each moved piece along its route.
+- **Editing** (Architect view, `components/PlanEditor.tsx`): the bar above the canvas shows *Layout* and each time slot. With a slot picked, the canvas shows the furniture then, and dragging or turning a piece (mouse, keys or the Inspector) changes only that slot (`viewEditToPlan`). The panel above the Inspector stores a piece, lays a modular chair down or stands it up, resets it, and lists what the slot changes. Adding, deleting or resizing furniture and changing the room are only possible in *Layout*.
+- **Test layout:** the plan of *Quiet and active (modular chairs)* is the afternoon/evening set-up. At 08:00 staff store the back two rows of event chairs (3 stacks of 4 along the storage room's north wall, a 0.9 m aisle kept between its two doors) and turn the two informal chair groups into desks; at 11:30 the desks become chair groups again; at 15:00 everything comes out for the event.
+- **Result there:** 23 and 25 seats in the morning and at lunch instead of 37 cost seats at the 10:00–14:00 peak (52 % of visitors find a seat instead of 72 %; §21.3). Fewer leave for noise (22 % instead of 37 %), but hours of use fall by 32 ± 6 a day. Storing event chairs over lunch is not a good plan for this demand.
 
 ## 13. Acoustics: how loud it is and who leaves because of it
 
@@ -481,9 +521,11 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 - **Barriers:** objects ≥ 1.4 m tall whose footprint the direct path crosses subtract their `acoustic_loss_db` (divider 10 dB, whiteboard 8–12 dB). Phone pods also act as enclosures. Tables don't shield.
 - **Walls:** 10 dB extra when the direct path leaves the room polygon (around the corner of an L-shape).
 - **Lombard effect:** co-creating and socializing groups talk louder when it is loud: +0.5 dB per dB above 65 dB in the previous minute, capped at +10 dB.
-- **Stress:** every minute above the persona's `noise_limit_db` adds 1 to the group's stress; above `stress_patience_min` (default 10) the group leaves (`LEFT_EARLY_NOISE`).
+- **Stress:** every minute above the persona's `noise_limit_db` adds 1 to the group's stress; above `stress_patience_min` (default 10) the group moves to a quieter seat if there is one (§12) and otherwise leaves (`LEFT_EARLY_NOISE`).
 
-**Implementation:** the attenuation between every source position and every listener position does not change during a run, so it is precomputed once as a coefficient matrix. The field each minute is one matrix–vector product in linear energy (`E_src @ coef`), which is why acoustics adds little run time.
+**Room level:** the sound energy averaged over all seats (`PreparedLayout.seat_weight`: each piece of furniture counts by the number of its seats), taken or free, in dB. It answers "how loud is it where one can sit?". Two other averages were tried and dropped: over pieces of furniture, a side table counts like a sofa; over a floor grid, the TU rooms include the stair landing outside and the storage room, which made the hub look 7 dB quieter than it is where people sit.
+
+**Implementation:** the attenuation between every source position and every listener position does not change during a run, so it is precomputed once as a coefficient matrix. The field each minute is one matrix–vector product in linear energy (`E_src @ coef`), which is why acoustics adds little run time. The noise map adds up the energy at each grid point every minute, with the coefficients of the time slot that applies, so it is also right for furniture that moves during the day.
 
 ## 14. Movement, positions and the live view
 
@@ -507,7 +549,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 - Every person gets a target spot per minute: their own chair (from the seat bitmask), a cushion on a sofa or bench, or a standing spot. Standing spots are snapped to free walkable cells; a used cell blocks its 4 neighbours, so standing people never overlap.
 - Between two minutes each person walks the routed path (§5.3) at their persona's walking speed. Start times within the minute are staggered deterministically, group members walk in single file, and a separation step keeps walkers ≥ 0.38 m apart.
 - Arrivals walk in from their stair landing, departures out to the exit landing; a party joining its group walks to the group's table.
-- The **traffic heatmap (last 15 min)** routes every move with the same path finder into a 0.5 m grid; the **noise heatmap** shows the recorded sound field.
+- The **traffic heatmap (last 15 min)** routes every move with the same path finder, including each group's own variation of the route (`varyPath`, `routeVariant`), so it shows the paths the dots take; the cells are 0.25 m in rooms up to 400 m² and 0.5 m in larger halls; the **noise heatmap** shows the recorded sound field.
 - **Work per frame is kept small:** routes, positions and colours are worked out once per simulated minute; each frame only moves the dots along their routes. The dots are drawn in their own layer (`LiveDotsSource` in `Floorplan.tsx`), so the rest of the plan is not redrawn every frame, and each minute's traffic grid is kept, so the 15-minute heatmap adds up stored grids instead of routing everyone again.
 - Replay speed goes from real time to 15 simulated minutes per second; you can jump to any minute.
 
@@ -560,14 +602,14 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 ### 15.3 Random number streams and reproducibility
 
 - Each replication *k* uses seed `base_seed + k` (default base 42). The **same inputs and base seed always give exactly the same results**; a test checks this.
-- The replication uses **four independent streams**: behaviour (`seed`), cashier rota (`seed + 104729`), entrances (`seed + 7919`), seat preferences (`seed + 31337`). Changing the cashier profiles therefore doesn't reshuffle who arrives when.
-- **Common random numbers across layouts:** the visitor list (who arrives when, in which group, with which plan) is generated first from the behaviour stream, so two layouts run with the same personas, demand and base seed get **the same visitors**. Differences in results come from the layout, not from luck in the arrivals. Draws later in the day (service times, choices) diverge once the layouts make visitors do different things.
+- The replication uses **separate streams**: behaviour (`seed`), cashier rota (`seed + 104729`), entrances (`seed + 7919`), seat preferences (`seed + 31337`), and **one stream per group** (`[seed, 271828, group]`) for its seat choices. Changing the cashier profiles therefore doesn't reshuffle who arrives when, and one group choosing another seat doesn't change the dice of everyone after it.
+- **Common random numbers across layouts:** the visitor list (who arrives when, in which group, with which plan) is generated first from the behaviour stream, so two layouts run with the same personas, demand and base seed get **the same visitors**. Luck in the arrivals cancels out. Later in the day the two versions still drift apart, because one seat taken differently changes what the next group finds; the paired interval (§16.3a) shows how much of that is left. The per-group streams narrowed some paired intervals and left others as they were.
 
 ## 16. Outputs: KPIs, statistics, heatmaps, telemetry
 
 ### 16.1 Statistics
 
-Every KPI is computed per simulated day, then summarised over the *n* replications: mean, sample standard deviation (ddof = 1), min, max and the 95 % confidence half-width **1.96 · sd / √n**. With the default 20 replications, typical half-widths are ±0.1–1.6 percentage points for balking, ±0.1–0.3 dB for room level and ±10–25 % of the value for peak queue overflow (see §21). More replications narrow the intervals by √n; the UI allows up to 500.
+Every KPI is computed per simulated day, then summarised over the *n* replications: mean, sample standard deviation (ddof = 1), min, max and the 95 % confidence half-width **t(0.975, n − 1) · sd / √n** (Student's t, because the spread is estimated from few days; at n = 20 the factor is 2.09, at n = 4 it is 3.18). With the default 20 replications, typical half-widths are ±1–3 percentage points for finding a seat and for noise exits, ±0.2–0.9 dB for room level and ±20 % of the value for peak queue overflow (see §21). The interval covers day-to-day randomness only, not wrong assumptions. More replications narrow the intervals by √n; the UI allows up to 500.
 
 ### 16.2 Day summary (under the live view)
 
@@ -576,14 +618,16 @@ Every KPI is computed per simulated day, then summarised over the *n* replicatio
 | Shown as | Definition | Good | OK |
 |---|---|---|---|
 | How full does it get? | peak seated people ÷ seats | ≤ 80 % | ≤ 95 % |
-| Can people find a seat? | share of minutes with people inside in which ≥ 10 % of seats are free | ≥ 90 % | ≥ 70 % |
-| How calm does it feel? | comfort = (75 − mean lunch dB) ÷ 20 × 100, clipped to 0–100 | ≥ 70 | ≥ 40 |
+| Is there still a free seat? | share of minutes with people inside in which ≥ 10 % of the seats of that time slot are free | ≥ 90 % | ≥ 70 % |
+| Is it quiet enough? | seated person-minutes at or below the person's own `noise_limit_db` ÷ all seated person-minutes | ≥ 90 % | ≥ 75 % |
 | Is the space well used? | seated person-minutes ÷ seat-minutes over the day | 40–85 % | 25–95 % |
 | Wait for food | mean minutes from joining a food queue to paying | ≤ 3 | ≤ 6 |
 | Gave up and left | balking rate | ≤ 3 % | ≤ 10 % |
 | Staircase bottleneck | peak people waiting at the stairs | ≤ 3 | ≤ 8 |
 
-It also returns the busiest hour, an hour-by-hour series (peak share of seats taken, comfort), people inside and free seats per minute (for the "right now" bar in the replay) and up to three rule-based suggestions.
+Until December 2026 the noise card was a score computed from the average level alone. It could call a room calm that a third of the visitors left because of noise; the present measure compares the level at each seat with the person sitting there. Runs saved before that keep their old card.
+
+It also returns the busiest hour, an hour-by-hour series (peak share of seats taken, share of seated time that is quiet enough), people inside and free seats per minute (for the "right now" bar in the replay) and up to three rule-based suggestions.
 
 ### 16.3 KPIs
 
@@ -591,21 +635,32 @@ It also returns the busiest hour, an hour-by-hour series (peak share of seats ta
 |---|---|
 | Balking rate % | people who left without a seat or because the queue was too long ÷ people arrived |
 | Noise early-exit rate % | people who left because of noise ÷ people arrived |
+| Moved to a quieter seat | people who changed seats because of noise instead of leaving (§12) |
+| Seated time quiet enough % | seated person-minutes within the person's own noise limit ÷ all seated person-minutes |
 | Mean / P90 meal wait | from joining the first queue to leaving the cashier, weighted by people |
 | Peak queue overflow | most people queueing beyond the queue capacities at once |
 | Seat utilisation (morning / lunch) | occupied seat-minutes ÷ available seat-minutes |
 | Study & co-creation hours | person-minutes working or co-creating ÷ 60 |
+| Hours of use | all seated person-minutes ÷ 60: one measure that loses both when people are turned away and when they leave early |
 | Peak lunch throughput | most diners seated within any 60 minutes between 11:00 and 14:30 |
-| Mean lunch room level, mean experienced level | average sound level over tables, and as experienced by seated people |
+| Mean (lunch) room level, mean experienced level | average sound level over all seats, taken or free (§13), and as experienced by seated people. Not comparable with runs saved before 22 December 2026 |
 | Meals, breakfasts, snacks sold; turnover | counts; € from dishes, soups, snacks and breakfasts |
 | Card top-ups, turned away (no cash), sent back to top up | counts of people |
 | Left: nothing on the menu for them; no dish for diet / in budget / appealing; snack instead; came along without food | counts (menu runs) |
 | Groups split up; time until together again | counts; minutes |
 | Chairs borrowed, groups pulling up chairs; groups pushing tables together, tables per joined group | counts; mean |
+| Modular chairs laid down as tables, modular tables stood up as chairs; people asked to move when staff rearranged | counts per day |
 | Circularity | % of furniture marked as reused |
 | Per persona | served %, balked %, left for noise %, mean wait, mean spend, left because nothing fit |
 | Per service point | people served, peak and mean queue, utilisation |
 | Per dish / counter / diet | sold, share, counter load, found a meal, nothing for them, left, wait |
+
+### 16.3a Robustness, unservable visitors, paired comparison
+
+- **Robustness** (`runner._robustness`, on by default, `params.robustness`): the first 6 days of a run are run again with every visitor type tolerating 5 dB less and 5 dB more noise (`ROBUST_DB`, `ROBUST_SEEDS`). The result carries `robustness.kpis[key] = {less_tolerant, base, more_tolerant}` for find a seat, noise exits, study hours, hours of use and balking. Noise tolerance is the most influential input and was not asked in the TU survey; this replaces the survey question that cannot be asked. A layout that wins at both ends most likely wins for the values in between too. The Results tab draws it as a range chart.
+- **Unservable visitors** (`runner.unservable_visitors`): a visitor type whose first activity no seat allows, or of whom fewer than 5 % are seated, is listed in `warnings` with the reason (no seat allows the task, or the seats that allow it are too few, too small or too loud).
+- **Paired comparison** (`util.pairedDiff`, Compare tab): runs with the same seeds and the same visitors per day are compared day by day: mean difference ± t-based 95 % interval of the per-day differences, shown in green or red when the interval excludes 0 and as *no real difference* otherwise. *best* needs a lead over every other column that is larger than chance. There is no correction for looking at many rows: about 1 in 20 comparisons is marked by luck alone. The run list carries `per_seed_kpis` for this. Usually tighter than comparing two means with their own intervals (common random numbers).
+- **Trade-off chart** (`TradeoffChart.tsx`): people who gave up (x) against people who left for noise (y), area = hours of use, crosses = 95 % intervals. The two losses are linked, because someone who leaves for noise frees a seat, so neither should be judged alone.
 
 ### 16.4 Heatmaps
 
@@ -619,13 +674,13 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 ## 17. Verification, validation and calibration status
 
-**Verification (does the code do what the model says?)** – 34 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
+**Verification (does the code do what the model says?)** – 62 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
 
 | Area | What is tested |
 |---|---|
 | Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, round-table collisions, sample layouts valid |
 | Engine invariants | **determinism** (same seed → same result) and **conservation of people** (everyone who arrives ends in exactly one final state) |
-| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups |
+| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups, study seats want a surface, varied walking routes stay walkable and short, seat choice is not always the single best but reproducible, modular chairs are only laid down where they fit and someone sits at their open side and are put back, a desk table becomes the third chair for a group of three, the furniture plan stores and moves furniture and keeps the storage aisle free, several runs are deleted at once, runs report robustness and unservable visitors, the room level is the average over seats, people look for a quieter seat before leaving, the summary follows the furniture plan and does not call a loud room calm, the noise map follows furniture that moves, intervals use Student's t |
 | Menus | parser on real JSON-LD structure, diet / pork / fish / half portions, counter placement, groups split and regroup, vegans without a vegan dish find nothing, budgets limit purchases, menu API |
 | Output | playback frames consistent, heatmap grids, seating style rules, no furniture on walkable floor, API round-trip |
 
@@ -634,7 +689,11 @@ Optionally (first replication by default) one row per group per minute (searchin
 - Prices and dishes are real (studierendenWERK menus).
 - Plausibility checks of outputs: the BHT cashiers emerge as the bottleneck at the 12:15 lecture break, the dish-return area and the cutlery spots are the busiest floor, morning studiers are the group most often driven out by noise. These match what students describe.
 
-**Calibration (are the numbers right?)** – **partly.** From the two student surveys (§7): arrival times, group sizes, time per activity, diet mix, budgets, patience and seat preferences. Still not measured: arrival counts, service times, emission levels and noise tolerance in dB. Next steps:
+**Calibration (are the numbers right?)** – **partly.** From the two student surveys (§7): arrival times, group sizes, time per activity, diet mix, budgets, patience and seat preferences. Still not measured: arrival counts, service times, emission levels and noise tolerance in dB.
+
+**The one check on noise tolerance** comes from the BHT survey: 6 of 22 answers (27 %) name "too loud" as what most often makes them leave early. The model has about 50 % of BHT visitors leave for noise, and about 27 % when every visitor tolerates 5 dB more. That suggests the assumed BHT limits are about 5 dB too strict. The two shares are not the same thing (a reason people name against a share of visits) and 22 answers are few, so the limits were **not** changed; `calibrate_bht_noise.py` fits them once the hall has been measured. The TU survey has no such question.
+
+Next steps:
 1. a door or turnstile count per 15 minutes (arrival curve),
 2. the Mensa's till data (meals per dish and per hour; service rate per cashier),
 3. a few sound-level measurements at lunch (to calibrate emission and γ).
@@ -645,13 +704,14 @@ Until then, **relative comparisons** (layout A vs B with the same assumptions an
 
 | Layout | Visitors / day | Time per simulated day | 20 replications |
 |---|---|---|---|
-| Concept layouts (30 × 10 m) | ~300 | ~0.06 s | ~1.5 s |
-| BHT (36 × 25 m) with menu | ~1,100 | ~0.5 s | ~10 s |
-| TU cafeteria (12.9 × 8.1 m) with menu | ~300 | ~0.1 s | ~2 s |
+| TU hub setups, 08:00–20:00 | ~500 | 0.13–0.22 s | ~3–5 s |
+| BHT (36 × 25 m) with menu, 08:00–14:30 | ~1,120 | ~0.56 s | ~11 s |
+
+Measured on one core of a cloud machine, 22 December 2026; with parallel days (below) the wait is shorter. The robustness check adds 12 more days per run.
 
 - **Cost drivers:** the number of groups present (seat search scores all tables: O(groups × tables) per minute), the acoustic matrix product (O(sources × listeners) per minute), dish choice (O(people × dishes)). Preparation (acoustic matrices, walkable grid, router) is done once per run.
 - **Memory:** the playback is 1–1.5 MB of JSON; router caches up to 1,500 shortest-path trees (≈ 40 kB each for BHT).
-- **Scaling up:** replications are independent and could run in parallel processes (not implemented; sequential is fast enough here). A Mensa with 5,000 visitors and 1,000 seats would take roughly 3–5 s per day.
+- **Parallel days:** the replications are independent and run in a pool of worker processes (see [Speed](#speed) at the end). A Mensa with 5,000 visitors and 1,000 seats would take roughly 3–5 s per day and core (extrapolated, not measured).
 
 ---
 
@@ -720,17 +780,20 @@ Defined in `backend/app/schemas.py` and mirrored in `frontend/src/types.ts`. Unk
 | POST | `/api/menus/preview` | `{layout, menu, day}` → dishes per counter |
 | POST | `/api/simulate` | `{layout, params, personas?, staff?, menu?}` → result |
 | GET · DELETE | `/api/runs`, `/api/runs/{id}` (+ `/layout`, `/personas`, `/telemetry`) | saved runs |
+| POST | `/api/runs/delete` `{run_ids: [...]}` | delete several runs at once (returns deleted and missing ids) |
 
 Interactive documentation: http://127.0.0.1:8000/docs.
 
 ## 21. Sample layouts, sources and reference results
 
-### 21.1 The four layouts
+### 21.1 The sample layouts
 
 | Layout | What it is |
 |---|---|
 | **BHT Mensa** (`bht_mensa`) | Traced from the floor plan of the BHT Mensa level (36 × 25.4 m, 6 m column grid, two staircases), furniture from photos, service flow from a student's description |
 | **TU Mensa Cafeteria** (`tu_empty`, `tu_hackathon`, `tu_mensa`, `tu_quiet_active`, `tu_live_music`, `tu_collab_work`, `tu_games`, `tu_talks`) | Room 070 (the hub) on its raised platform, measured from the architect's plans (1 grid cell = 0.625 m; chairs 0.45 m and the 1.525 × 2.74 m table tennis table confirm the scale): glass façade with rounded corners (outline with corner radii, editable in Architect mode), the column at the north glass, the counter, the east vestibule, the area behind the counter, the store room with its two doors, the glass vestibule with inner and outer double doors, interior walls, and the spiral stairs outside the south-west door. Mensa: one counter, one cashier, 24 joinable 2-seat tables = 48 seats. The five architect's scenarios are generated from `backend/scripts/tu_hub_plans.py`, which holds the furniture, stages and curtains measured from the drawings. Sources in `docs/architect_visuals/`: `Mensa_Architect_Room_plan.pdf` (room plan), `3D Model Mensa_01.pdf`, one drawing per scenario, `Sustain-HUB-Layout-Variations.gif` and two renders of the modular chair (`web/` holds small copies for the docs). |
+| **TU hub comparisons** (`tu_mensa_modular`, `tu_quiet_active_modular`, `tu_quiet_active_arrangements`, `tu_quiet_active_desks`, `tu_live_music_arrangements`) | The same room and visitors with modular high-back chairs instead of the drawn seats: single chairs, sofas and crosses, desks (one chair laid down, two at it) |
+| **TU hub, plan by time of day** (`tu_day_plan`) | *Quiet and active (modular chairs)* with a furniture plan: morning study desks and stored event chairs, lunch chair groups, evening event (§12.2) |
 | **Baseline grid**, **Zoned hub** | Concept halls from the start of the project. No longer offered in the app (only TU and BHT layouts are); kept in `backend/tests/fixtures/` because the engine tests use them |
 
 ### 21.2 What is traced and what is estimated
@@ -744,29 +807,53 @@ Interactive documentation: http://127.0.0.1:8000/docs.
 
 ### 21.3 Reference results
 
-Default personas and settings, 20 replications, base seed 42; BHT with the built-in menu (Monday 07.12.2026), TU with the chalkboard menu. Values are means; ± is the 95 % CI half-width.
+All shipped setups with their own visitors, 20 replications, base seed 42, 22 December 2026. TU 08:00–20:00 (about 500 visitors a day), BHT 08:00–14:30 with the menu of Monday 07.12.2026 (about 1,120). Means ± 95 % interval.
 
-| KPI | Baseline grid | Zoned hub | BHT | TU |
-|---|---|---|---|---|
-| Seats | 124 | 102 | 274 | 74 |
-| Visitors / day | 305 | 305 | ~1,100 | ~305 |
-| Balking rate | 0.1 % ± 0.1 | 3.9 % ± 1.6 | 3.3 % ± 0.7 | 4.1 % ± 1.4 |
-| Noise early-exit rate | 7.6 % | 7.7 % | 19.9 % | 10.4 % |
-| Morning studiers (Master) leaving for noise | 85 % | 33 % | 97 % | 88 % |
-| Mean lunch room level | 63.4 dB ± 0.3 | 58.9 dB ± 0.2 | 67.0 dB ± 0.2 | 63.9 dB ± 0.3 |
-| Mean / P90 meal wait | – | – | 4.9 / 9.1 min | 2.9 / 5.2 min |
-| Longest queues | – | – | the 3 cashiers (~18–22 people) | warm counter (~12), cashier (~10) |
-| Peak queue overflow | – | – | 36 ± 8 people | 4 ± 2 people |
-| Meals / breakfasts sold | – | – | ~705 / ~93 | ~72 / 0 (+ ~95 snacks) |
-| Groups that split up to buy food | – | – | ~190 | ~6 |
-| Turnover | – | – | ~2,350 € | ~465 € |
-| Circularity | 0 % | 93 % | 8 % | 0 % |
+| Setup | Seats | Found a seat % | Left: too loud % | Quiet enough % | Study & group-work h | Hours of use | Room level dB |
+|---|---|---|---|---|---|---|---|
+| Quiet and active | 37 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 173 ± 12 | 282 ± 8 | 60.6 ± 0.7 |
+| … modular chairs | 37 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 171 ± 11 | 279 ± 7 | 60.6 ± 0.7 |
+| … modular sofa and cross | 35 | 70 ± 3 | 36 ± 3 | 73 ± 2 | 157 ± 9 | 267 ± 7 | 61.1 ± 0.7 |
+| … modular desks | 35 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 160 ± 11 | 270 ± 5 | 61.3 ± 0.7 |
+| … furniture plan by time of day | 23 / 25 / 37 | 52 ± 2 | 22 ± 2 | 80 ± 1 | 163 ± 7 | 250 ± 6 | 57.5 ± 0.7 |
+| Co-working | 52 | 88 ± 2 | 53 ± 1 | 64 ± 1 | 146 ± 5 | 279 ± 8 | 67.1 ± 0.5 |
+| Co-working, modular chairs | 52 | 93 ± 1 | 52 ± 1 | 69 ± 1 | 199 ± 6 | 339 ± 9 | 64.8 ± 0.5 |
+| Group and focused work | 27 | 60 ± 1 | 40 ± 1 | 63 ± 1 | 185 ± 5 | 261 ± 3 | 61.6 ± 0.4 |
+| Live music | 31 | 57 ± 2 | 16 ± 1 | 84 ± 1 | 107 ± 6 | 232 ± 5 | 60.9 ± 0.4 |
+| Live music, modular sofas | 31 | 55 ± 2 | 16 ± 1 | 84 ± 1 | 109 ± 6 | 223 ± 4 | 60.5 ± 0.5 |
+| Games and recreation | 26 | 40 ± 2 | 9 ± 1 | 88 ± 1 | 82 ± 4 | 176 ± 4 | 57.7 ± 0.5 |
+| Talks and presentations | 27 | 39 ± 2 | 2 ± 0 | 97 ± 0 | 166 ± 5 | 200 ± 5 | 50.2 ± 0.3 |
+| BHT Mensa | 274 | 94 ± 1 | 50 ± 2 | 61 ± 1 | 61 ± 4 | 556 ± 8 | 60.4 ± 0.2 |
+
+*Quiet enough* is the share of seated time within the person's own noise limit. *Empty room* has no seats and is left out.
 
 **Reading the results:**
-- The zoned hub's dividers and quiet zone keep most morning studiers in when lunch starts and make the hall ~4.5 dB quieter, at the cost of fewer seats (more balking).
-- At BHT the three cashiers are the bottleneck at the 12:15 lecture break.
-- The TU cafeteria (Mensa setup) is small and full at lunch: about a fifth of visitors find no seat (48 places). Parties a day push small tables together. About 46 people an hour use the spiral stairs; on a normal day hardly anyone has to wait there. The architect's event scenarios have 21–33 seats, so on a normal lunch day 43–57 % of visitors find no seat: they are meant for events, not for lunch. Its menu is the bigger issue: many people find no dish within their budget (5–6 € against ~4.50 €) or nothing for their diet (no vegan or halal dish), so many buy a snack or nothing. The 4 € rib steak roll sells about half of all meals.
-- In both real Mensas the morning studiers and professors are the groups most often driven out by noise: the main argument for acoustic zoning.
+- **Compare setups made for the same purpose.** The architect's scenarios have different numbers of seats, allow different activities and get a different mix of visitors. *Talks and presentations* is quiet because its audience area is a calm area where nobody talks, and for the same reason it turns away most people who come for a break or a meetup.
+- **Modular chairs** do as well as the drawn furniture in *Quiet and active* (no difference larger than chance). In *Co-working* the modular version has the same 52 seats and does better: more people find a seat, and there are more hours of use.
+- **BHT:** noise is the main loss, not seats. Waits are short on average (3.8 min, 90 % under 6.5 min), with about 21 ± 5 people standing outside the marked queue areas at the worst moment. Its noise exits are probably too high (§17).
+
+### 21.4 What the results depend on: one-at-a-time tests
+
+*Quiet and active (modular chairs)*, 20 days, each test changes one thing. Differences are paired day by day, ± 95 %; **bold** = larger than chance.
+
+| Change | Found a seat (points) | Left: too loud (points) | Study h | Hours of use |
+|---|---|---|---|---|
+| Visitors tolerate 5 dB more noise (assumption) | **−13.0 ± 2.2** | **−21.2 ± 2.7** | **+44.5 ± 6.9** | **+33.5 ± 5.2** |
+| Visitors tolerate 5 dB less noise (assumption) | −2.5 ± 2.7 | **+3.5 ± 3.0** | **−26.8 ± 7.4** | **−30.3 ± 4.3** |
+| Visitors put up with noise twice as long (assumption) | **−13.4 ± 2.4** | **−19.4 ± 2.9** | **+39.1 ± 9.8** | **+29.2 ± 6.1** |
+| 25 % fewer visitors (assumption) | **+7.4 ± 3.4** | −1.9 ± 4.1 | **−19.9 ± 12.8** | **−28.1 ± 7.9** |
+| No evening meetups | +1.3 ± 2.3 | **−3.5 ± 1.9** | **+11.1 ± 5.1** | **−28.8 ± 4.7** |
+| Zoned event chairs + ceiling panels | **−9.3 ± 2.1** | **−12.5 ± 2.6** | **+25.0 ± 8.4** | +0.4 ± 5.9 |
+| Ceiling panels | **−2.2 ± 1.9** | **−5.3 ± 2.1** | **+12.9 ± 6.4** | **+16.0 ± 4.4** |
+| Event chairs zoned: front rows loud, back rows calm | **−6.2 ± 2.7** | **−7.7 ± 3.6** | **+8.4 ± 7.5** | **−12.3 ± 5.6** |
+| Group work allowed on event chairs | +1.0 ± 1.5 | +1.6 ± 1.7 | **+5.3 ± 4.9** | **+5.5 ± 4.8** |
+| Whole event area marked loud | −0.2 ± 1.9 | −0.6 ± 2.4 | −1.2 ± 5.0 | +2.1 ± 4.0 |
+| High backs block no sound | +0.3 ± 0.6 | +0.6 ± 1.0 | −0.8 ± 1.8 | −0.1 ± 0.9 |
+
+- **Assumptions move the results more than any design change.** Noise tolerance and patience shift study time by 27 to 44 hours a day, the strongest design change (zoning with ceiling panels) by 25.
+- **Ceiling panels** add study time and hours of use, and do so with visitors 5 dB more or less tolerant too (+10 to +15 h and +9 to +16 h).
+- **Zoning** (event chairs: front rows loud, back rows calm) adds study time at all three tolerances (+8 to +23 h), but fewer visitors find a seat and hours of use fall (−7 to −12 h): it shifts use from socialising to study.
+- **The high backs** of the modular chairs have no measurable effect on noise: two sides stay open.
 
 ## 22. Assumptions and limitations
 
@@ -775,10 +862,13 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 | Walking between service points takes no time in the engine; queues don't block aisles | waits slightly underestimated in large halls; crowding in aisles shows only as an overflow count | add walking time from route lengths (the router already computes them) |
 | One-minute resolution | no sub-minute ordering effects | finer ticks are possible but slower |
 | Only tables marked joinable and already touching are combined; furniture is never dragged across the room | parties at spread-out tables borrow chairs or balk | allow moving free tables within a radius |
+| How much noise visitors tolerate, and for how long, is assumed (not asked in the TU survey) | the most influential input: ±5 dB moves noise exits in *Quiet and active* between 16 % and 41 %, and study time between 215 and 144 hours a day | every run reports results at ±5 dB (robustness); a sound-level measurement in the hub would narrow it |
+| Modular chairs change form in place (up to 1 m shifted); routes keep the plan's walking grid | a laid-down module does not reroute people walking past it | rebuild the walking grid locally when a module changes form |
 | The spiral stairs are a shared queue with a fixed people-per-minute capacity, reduced while both directions are in use, plus a fixed climbing time; people on the stairs are not drawn step by step | jams at the stairs show as waiting counts and delays, not as individual movement on the steps | per-person movement on the stairs |
 | Loud and calm areas change what is allowed and preferred, and speech in calm areas is 4 dB quieter; signage compliance is assumed | calm areas may be calmer in the model than in reality | measure compliance and calibrate the drop |
 | Sound from item centres, 2D barrier test, no diffraction over barriers, no explicit reflections (folded into γ) | local levels near barriers approximate | image-source model or measured transfer functions |
 | Lombard effect uses the previous minute's level | avoids an implicit equation; lags by one minute | fixed-point iteration per minute |
+| A group bothered by noise tries another seat once, and sees at once which free seats are quiet enough | may overstate how well people avoid noise | ask or observe; `MAX_NOISE_MOVES = 0` switches it off |
 | Persona numbers, emission levels, service times are estimates | absolute KPIs uncertain | calibration plan in §17 |
 | Dish popularity from keywords and defaults; halal / kosher = vegan, vegetarian or fish; no dish sells out | sales split approximate; no sold-out effects | till data per dish; sold-out rule |
 | Menu import depends on the studierendenWERK page format | import breaks if they redesign | built-in weeks and manual editing keep working |
@@ -790,13 +880,13 @@ Default personas and settings, 20 replications, base seed 42; BHT with the built
 Choosing between layout and service options for a Mensa that should also work as a study and co-creation space: where to put quiet zones, how many cashiers, which counter serves what, how many seats of which type. Success means a layout that keeps balking and waits low at the lunch peak *and* keeps studiers from leaving because of noise, at similar seat counts and cost. The tool makes those trade-offs visible before anything is moved.
 
 **How do you know the results are right?**
-We separate three questions. *Verification:* 34 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
+We separate three questions. *Verification:* 62 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
 
 **What exactly is random, and could a lucky draw make layout A look better than B?**
-§15 lists every random draw. Each replication uses its own seed, and two layouts run with the same base seed get **identical visitors** (common random numbers), so arrival luck cancels out. Remaining randomness (service times, choices) is averaged over 20+ replications and shown as 95 % confidence intervals. If two intervals overlap heavily, the difference isn't meaningful; run more replications.
+§15 lists every random draw. Each replication uses its own seed, and two layouts run with the same base seed get **identical visitors** (common random numbers), so arrival luck cancels out. Remaining randomness (service times, choices) is averaged over 20+ replications and shown as 95 % confidence intervals. To compare two layouts use the paired difference in Compare, not the two separate intervals: it is taken day by day and says whether the difference is larger than chance.
 
 **How many replications are enough?**
-Enough that the CI of the KPI you care about is smaller than the difference you want to detect. With 20, balking and room level are tight (±0.1–1.6 pp, ±0.1–0.3 dB); peak overflow is noisier (±10–25 % of its value). The CI shrinks with √n.
+Enough that the CI of the KPI you care about is smaller than the difference you want to detect. With 20, finding a seat and noise exits are known to about ±1–3 percentage points; peak overflow is noisier (about ±20 % of its value). If Compare says *no real difference* where you expected one, run 50 or 100 days. The CI shrinks with √n.
 
 **Why minute ticks instead of discrete events?**
 Sound depends on everyone at once, and the KPIs, heatmaps and replay are per minute anyway. Service times are still drawn in seconds and accumulated, so short services aren't rounded up to a minute.
@@ -808,10 +898,10 @@ By type and explicit rules, not by drawing: items vs features (§4), the seating
 No. The engine moves people between positions minute by minute; walking only exists in the animation and in the traffic heatmap. In a 36 × 25 m hall a trip is 10–30 seconds, small against queue waits of several minutes, but listed as a limitation (§22) with a clear fix.
 
 **How sensitive are the results to the assumptions?**
-There is no automated sensitivity analysis yet. You can test the main levers directly: the demand slider (± visitors), ceiling panels (γ), persona edits (noise limits, patience, budgets), cashier profiles, menu prices. A one-at-a-time sweep over these with fixed seeds would be the next step.
+Very sensitive to noise tolerance, which is why every run repeats itself at ±5 dB (§16.3a). §21.4 lists one-at-a-time tests of the main assumptions and design levers. Others can be tested directly: the demand slider, ceiling panels (γ), persona edits (noise limits, patience, budgets), cashier profiles, menu prices.
 
 **What if the personas are wrong?**
-Then absolute numbers shift, but rankings between layouts are often robust, because both layouts see the same visitors. The survey and a door count would replace the estimates; the persona editor and JSON import make that a data task, not a code change.
+Then absolute numbers shift. Rankings between layouts are often steadier, because both layouts see the same visitors, but that has to be checked: §21.4 does it for noise tolerance. The survey and a door count would replace the estimates; the persona editor and JSON import make that a data task, not a code change.
 
 **Where are the biggest risks in the model?**
 (1) Arrival curves and visitor counts (they drive everything); (2) emission levels and noise tolerances (they drive early exits, the largest effect in the real layouts); (3) cashier service rates. These are exactly what §17 proposes to measure first.
@@ -823,7 +913,7 @@ Yes. Every run stores its inputs (layout, personas, staff, menu snapshots) and s
 The import returns a clear error; the built-in menu weeks, saved menus and manual editing keep working. The parser reads a structured data block (schema.org JSON-LD), which is more stable than scraping visible HTML.
 
 **How does it scale to a bigger Mensa or a whole campus?**
-Run time grows roughly with visitors × tables per minute; 5,000 visitors would take a few seconds per day. Replications are independent and could run in parallel. Multi-floor or multi-building flows would need connections between layouts (not implemented).
+Run time grows roughly with visitors × tables per minute; 5,000 visitors would take a few seconds per day. Replications already run in parallel. Multi-floor or multi-building flows would need connections between layouts (not implemented).
 
 **Why build it yourself instead of using AnyLogic or a pedestrian simulator?**
 None of them combines queues, seat choice, a room-acoustics model and menu-driven food choice, and they are heavy or licensed. The custom engine is small, fast, fully inspectable and tailored to the questions asked (§19).
@@ -832,7 +922,7 @@ None of them combines queues, seat choice, a room-acoustics model and menu-drive
 The app stores no personal data: personas are aggregated types. The survey asks about diet, which can indicate religion (special-category data under GDPR); it should stay anonymous, with that question optional.
 
 **What would you do next with more time?**
-Calibrate with door counts, till data and a few sound measurements; add walking time to the engine; one-at-a-time sensitivity sweeps; table joining for large groups; sold-out dishes; parallel replications; compare more than two layouts side by side.
+Calibrate with door counts, till data and a few sound measurements; add walking time to the engine; reroute people around modular chairs laid down as tables; observe how people react to noise (move, stay, leave); sold-out dishes.
 
 
 ## Speed

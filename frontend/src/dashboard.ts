@@ -9,7 +9,8 @@ export interface HourBar {
   label: string;
   people: number;
   capacity_pct: number;
-  comfort: number;
+  /** % of seated time within people's own noise limit (null: nobody seated) */
+  comfort: number | null;
   status: Status;
 }
 
@@ -25,7 +26,8 @@ export interface Dashboard {
   open_to_min: number;
   capacity_peak_pct: Metric;
   seat_availability_pct: Metric;
-  comfort_score: Metric & { mean_db: number };
+  /** left_pct is missing in runs made before December 22, 2026, whose value was a 0-100 score of the room level */
+  comfort_score: Metric & { mean_db: number | null; left_pct?: number };
   space_utilization_pct: Metric;
   wait_min: Metric;
   turned_away_pct: Metric;
@@ -34,5 +36,7 @@ export interface Dashboard {
   hourly: HourBar[];
   people_inside: number[];
   free_seats: number[];
+  /** seats offered each minute (they change with a furniture plan by time of day) */
+  seats_by_minute?: number[];
   advice: string[];
 }

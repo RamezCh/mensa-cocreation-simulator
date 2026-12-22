@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
 import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
-import Floorplan, { LiveDotsSource, type LiveDot } from "./Floorplan";
+import Floorplan, { LiveDotsSource, type LiveDot, type PlanMark } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
-import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, type Pt } from "../movement";
+import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, type NavGrid, type Pt } from "../movement";
+import { describeChanges, itemsAt, slotIndex, storageSummary } from "../furniturePlan";
 import { Icon } from "../icons";
 
 interface Props {
@@ -26,6 +27,9 @@ type Heat = "none" | "traffic" | "noise" | "both";
 const TRAFFIC_WINDOW_MIN = 15;
 /** Simulated minutes a carried chair takes on screen, and a modular chair to turn. */
 const CARRY_MIN = 1.5;
+const PLAN_CARRY_MIN = 4;     // staff carrying furniture to its place in the next time slot, on screen
+const PLAN_SOON_MIN = 15;     // furniture about to be moved is kept free this long (SLOT_CLEAR_MIN in the backend)
+const PLAN_MOVED_MIN = 20;    // how long moved furniture stays marked
 const TURN_MIN = 0.8;
 
 const JUMPS = [
@@ -104,6 +108,23 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     };
   }, [layout, pb]);
   const finder = useMemo(() => (nav ? new PathFinder(nav) : null), [nav]);
+  // furniture plan by time of day: each slot has its own walking grid (stored furniture blocks the storage room)
+  const slotNavs = useMemo(() => (pb?.slots?.length ? pb.slots.map((sl) => makeNav(sl.nav)) : null), [pb]);
+  const slotFinders = useMemo(() => slotNavs?.map((g) => new PathFinder(g)) ?? null, [slotNavs]);
+  const navAt = useCallback((m: number): NavGrid | null => (slotNavs ? slotNavs[slotIndex(pb, m)] : nav), [slotNavs, pb, nav]);
+  const finderAt = useCallback((m: number): PathFinder | null => (slotFinders ? slotFinders[slotIndex(pb, m)] : finder), [slotFinders, pb, finder]);
+  // the furniture as it stands at a minute: the plan's slot and the modular chairs people laid down or stood up
+  const itemsCache = useRef(new Map<number, Item[]>());
+  useEffect(() => { itemsCache.current = new Map(); }, [pb, layout]);
+  const itemsFor = useCallback((m: number): Item[] => {
+    if (!pb?.slots?.length && !pb?.module_forms?.length) return layout.items;
+    const hit = itemsCache.current.get(m);
+    if (hit) return hit;
+    const its = itemsAt(pb, layout.items, m);
+    if (itemsCache.current.size > 30) itemsCache.current.delete(itemsCache.current.keys().next().value as number);
+    itemsCache.current.set(m, its);
+    return its;
+  }, [pb, layout]);
   const targetCache = useRef(new Map<number, Map<string, Target>>());
   useEffect(() => { targetCache.current = new Map(); }, [pb, layout]);
 
@@ -162,8 +183,9 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     for (const [t0, t1, , ...its] of pb?.table_joins ?? []) {
       if (t0 > mNow || mNow >= t1) continue;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const now = itemsFor(mNow);
       for (const i of its) {
-        const it = layout.items[i];
+        const it = now[i];
         if (!it) continue;
         const a = (it.rotation_deg * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
         const hw = (it.dimensions_m.width * c + it.dimensions_m.depth * s) / 2;
@@ -174,12 +196,13 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       if (Number.isFinite(x0)) out.push([x0, y0, x1, y1]);
     }
     return out;
-  }, [pb, mNow, layout]);
+  }, [pb, mNow, layout, itemsFor]);
   const room = layout.room.vertices_m;
   // Traffic heat map: each minute's walking is routed once and kept, and the window adds up the kept grids.
   const trafficGrid = useMemo(() => {
     const xs = room.map((v) => v[0]), ys = room.map((v) => v[1]);
-    const cell = 0.5, x0 = Math.min(...xs), y0 = Math.min(...ys);
+    // finer cells in a small room (walking doesn't smear through the walls), coarser ones in a big hall
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), cell = (Math.max(...xs) - x0) * (Math.max(...ys) - y0) > 400 ? 0.5 : 0.25;
     const nx = Math.ceil((Math.max(...xs) - x0) / cell), ny = Math.ceil((Math.max(...ys) - y0) / cell);
     return { cell, x0, y0, nx, ny, byMinute: new Map<number, Float32Array>() };
   }, [pb, frames, layout, finder]);
@@ -198,24 +221,27 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
         if (i >= 0 && i < nx && j >= 0 && j < ny) acc[j * nx + i] += w;
       }
     };
-    const add = (a: Pt, b: Pt, n: number) => {
+    const add = (a: Pt, b: Pt, n: number, gi: number) => {
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) return;
-      const p = finder ? finder.path(a, b) : [a, b];
+      const f = finderAt(m);
+      const g = navAt(m);
+      const p = f && g ? varyPath(g, f.path(a, b), routeVariant(gi)) : [a, b];   // the routes the dots walk
       for (let q = 1; q < p.length; q++) seg(p[q - 1], p[q], n);
     };
-    const center = (e: Entry): [number, number] => (e.item >= 0 && layout.items[e.item] ? [layout.items[e.item].x_m, layout.items[e.item].y_m] : [e.x, e.y]);
+    const its = itemsFor(m);
+    const center = (e: Entry): [number, number] => (e.item >= 0 && its[e.item] ? [its[e.item].x_m, its[e.item].y_m] : [e.x, e.y]);
     if (pb && m >= 1 && frames[m]) {
       const A = frames[m - 1], B = frames[m];
       for (const [gi, e] of B) {
         const [, size, ent] = pb.groups[gi];
         const prev = A.get(gi);
-        add(prev ? center(prev) : pb.entrances[ent] ?? pb.entrances[0], center(e), size);
+        add(prev ? center(prev) : pb.entrances[ent] ?? pb.entrances[0], center(e), size, gi);
       }
       for (const [gi, e] of A) {
         if (B.has(gi)) continue;
         const par = pb.groups[gi][5] ?? -1;
         const toward = par >= 0 && B.has(par) ? center(B.get(par)!) : (pb.exits[pb.groups[gi][3]] ?? pb.exits[0]);
-        add(center(e), toward, pb.groups[gi][1]);
+        add(center(e), toward, pb.groups[gi][1], gi);
       }
     }
     if (G.byMinute.size > 4 * TRAFFIC_WINDOW_MIN) G.byMinute.delete(G.byMinute.keys().next().value as number);
@@ -259,11 +285,12 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     if (!pb || !T) return null;
     const A = frames[m0];
     const B = frames[m1];
-    const items = layout.items;
     const states = pb.states;
     const targetsAt = (m: number): Map<string, Target> => {
       const hit = targetCache.current.get(m);
       if (hit) return hit;
+      const items = itemsFor(m);
+      const nav = navAt(m);
       const out = new Map<string, Target>();
       const F = frames[m];
       const taken = new Set<number>();
@@ -368,14 +395,15 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       }
       const v = (g[4] ?? 130) / 100;
       const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
-      const path = moved && finder && nav ? varyPath(nav, finder.path(start, end), routeVariant(gi)) : [start, end];
+      const fm = finderAt(m0), nm = navAt(m0);
+      const path = moved && fm && nm ? varyPath(nm, fm.path(start, end), routeVariant(gi)) : [start, end];
       const L = moved ? pathLength(path) : 0;
       const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
       const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
       movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
     }
     return { counts, movers };
-  }, [pb, T, frames, m0, m1, layout, nav, finder, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
+  }, [pb, T, frames, m0, m1, layout, navAt, finderAt, itemsFor, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
 
   // Per frame: only move the dots along their routes.
   const dotSource = useMemo(() => new LiveDotsSource(), []);
@@ -390,27 +418,56 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const [x, y] = mv.L > 0 ? pointAlong(mv.path, d) : mv.path[0];
       placed.push({ k: mv.key, x, y, c: mv.color, moving: mv.L > 0 && d > 0 && d < mv.L });
     }
-    if (nav) separate(placed, nav);
+    const nm = navAt(m0);
+    if (nm) separate(placed, nm);
     return placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
-  }, [minuteState, tau, nav]);
+  }, [minuteState, tau, navAt, m0]);
   // Chairs being carried: from a nearby table or the storage room to a group's table, and back when it leaves.
   // Each carry walks the real route and takes CARRY_MIN simulated minutes on screen.
   const carryPaths = useMemo(() => {
     const out: { m: number; c: number; path: Pt[]; L: number }[] = [];
     if (!pb?.chair_carries?.length) return out;
-    let store: Pt | null = pb.storage_xy ?? null;
-    if (store && nav) store = cellCenter(nav, nearestFree(nav, cellOf(nav, store[0], store[1])));   // just outside its door
-    const at = (i: number): Pt | null => (i >= 0 ? (layout.items[i] ? [layout.items[i].x_m, layout.items[i].y_m] : null) : store);
     for (const [m, from, to, c] of pb.chair_carries) {
+      const g = navAt(m), f = finderAt(m), its = itemsFor(m);
+      let store: Pt | null = pb.storage_xy ?? null;
+      if (store && g) store = cellCenter(g, nearestFree(g, cellOf(g, store[0], store[1])));   // just outside its door
+      const at = (i: number): Pt | null => (i >= 0 ? (its[i] ? [its[i].x_m, its[i].y_m] : null) : store);
       const a = at(from), b = at(to);
       if (!a || !b) continue;
-      const path = finder ? finder.path(a, b) : [a, b];
+      const path = f ? f.path(a, b) : [a, b];
       out.push({ m, c, path, L: pathLength(path) });
     }
     return out;
-  }, [pb, layout, nav, finder]);
+  }, [pb, navAt, finderAt, itemsFor]);
+  // Furniture plan: the arrangement of each time slot, what staff change at its start, and their walks.
+  const planSlots = useMemo(() => (pb?.slots ?? []).map((sl, k) => {
+    const items = layout.items.map((it, i) => sl.items[String(i)] ?? it);
+    return { k, start: sl.start, label: sl.label, note: layout.schedule?.[k]?.note, items };
+  }), [pb, layout]);
+  const planChanges = useMemo(() => planSlots.map((sl, k) => describeChanges(k ? planSlots[k - 1].items : layout.items, sl.items)), [planSlots, layout]);
+  const planCarries = useMemo(() => {
+    const out: { m: number; path: Pt[]; L: number }[] = [];
+    for (let k = 1; k < planSlots.length; k++) {
+      const a = planSlots[k - 1].items, b = planSlots[k].items, f = finderAt(planSlots[k].start);
+      let n = 0;
+      for (let i = 0; i < b.length; i++) {
+        if (!a[i] || Math.hypot(a[i].x_m - b[i].x_m, a[i].y_m - b[i].y_m) < 0.3) continue;
+        const from: Pt = [a[i].x_m, a[i].y_m], to: Pt = [b[i].x_m, b[i].y_m];
+        const path = f ? f.path(from, to) : [from, to];
+        out.push({ m: planSlots[k].start + (n++ % 6) * 0.5, path, L: pathLength(path) });
+      }
+    }
+    return out;
+  }, [planSlots, finderAt]);
   const carryDots = useMemo(() => {
     const out: LiveDot[] = [];
+    for (let n = 0; n < planCarries.length; n++) {
+      const cp = planCarries[n];
+      if (cp.m > t || t - cp.m >= PLAN_CARRY_MIN) continue;
+      const p = (t - cp.m) / PLAN_CARRY_MIN, e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      const [x, y] = pointAlong(cp.path, e * cp.L);
+      out.push({ k: `plan_${n}`, x, y, c: "#8b6b4a", shape: "chair" });
+    }
     for (let n = 0; n < carryPaths.length; n++) {
       const cp = carryPaths[n];
       if (cp.m > t) break;
@@ -421,7 +478,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       for (let k = 0; k < cp.c; k++) out.push({ k: `carry_${n}_${k}`, x: x + 0.3 * k, y: y + 0.12 * k, c: "#e8843c", shape: "chair" });
     }
     return out;
-  }, [carryPaths, t]);
+  }, [carryPaths, planCarries, t]);
   useLayoutEffect(() => { dotSource.set(carryDots.length ? [...dots, ...carryDots] : dots); }, [dots, carryDots, dotSource]);
   // Modular chairs a group takes together turn so their open corner faces the middle of the group, and turn back
   // when the group leaves (the high back is the L on two sides; the seat opens towards the other two).
@@ -445,6 +502,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   }, [pb, layout]);
   const tq = Math.round(t * 40) / 40;
   const shownLayout = useMemo(() => {
+    const base = { ...liveLayout, items: itemsFor(mNow) };
     let turned: Map<number, number> | null = null;
     const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
     for (const r of turnPlans) {
@@ -453,10 +511,46 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const f = ease(pin) * (1 - ease(pout));
       if (f > 0.001) (turned ??= new Map()).set(r.i, r.from + (r.to - r.from) * f);
     }
-    if (!turned) return liveLayout;
+    if (!turned) return base;
     const tm = turned;
-    return { ...liveLayout, items: liveLayout.items.map((it, i) => (tm.has(i) ? { ...it, rotation_deg: tm.get(i)! } : it)) };
-  }, [liveLayout, turnPlans, tq]);
+    return { ...base, items: base.items.map((it, i) => (tm.has(i) && it.decor === "modular_chair" ? { ...it, rotation_deg: tm.get(i)! } : it)) };
+  }, [liveLayout, turnPlans, tq, itemsFor, mNow]);
+  const planMarks = useMemo<PlanMark[] | null>(() => {
+    if (!planSlots.length) return null;
+    const k = slotIndex(pb, mNow);
+    const out: PlanMark[] = [];
+    const labelled: [number, number][] = [];
+    const label = (x: number, y: number, text: string) => {     // one label per cluster of marks
+      if (labelled.some(([a, b]) => Math.hypot(a - x, b - y) < 3.5)) return undefined;
+      labelled.push([x, y]);
+      return text;
+    };
+    const now = itemsFor(mNow);
+    const nxt = planSlots[k + 1];
+    if (nxt && mNow >= nxt.start - PLAN_SOON_MIN) {
+      const cur = planSlots[k].items;
+      cur.forEach((it, i) => {
+        const b = nxt.items[i];
+        if (!b || (Math.hypot(it.x_m - b.x_m, it.y_m - b.y_m) < 0.05 && it.decor === b.decor && !!it.stored === !!b.stored)) return;
+        out.push({ x: it.x_m, y: it.y_m, w: it.dimensions_m.width, d: it.dimensions_m.depth, rot: it.rotation_deg, tone: "soon",
+          label: label(it.x_m, it.y_m, `moves at ${minToClock(nxt.start)}`) });
+      });
+    }
+    const cur = planSlots[k];
+    if (k > 0 && mNow < cur.start + PLAN_MOVED_MIN) {
+      const prev = planSlots[k - 1].items;
+      cur.items.forEach((it, i) => {
+        const a = prev[i];
+        if (!a || (Math.hypot(it.x_m - a.x_m, it.y_m - a.y_m) < 0.05 && it.decor === a.decor && !!it.stored === !!a.stored)) return;
+        if (it.stored) return;
+        out.push({ x: it.x_m, y: it.y_m, w: it.dimensions_m.width, d: it.dimensions_m.depth, rot: it.rotation_deg, tone: "moved",
+          label: label(it.x_m, it.y_m, "set up by staff") });
+      });
+    }
+    for (const st of storageSummary(now).stacks)
+      if (st.n > 1) out.push({ x: st.x, y: st.y, w: 0.5, d: 0.5, rot: 0, tone: "stack", label: `×${st.n}` });
+    return out;
+  }, [planSlots, pb, mNow, itemsFor]);
   const heatLayers = useMemo(() => [noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l), [noiseLayer, trafficLayer]);
   const noSelect = useCallback(() => {}, []);
 
@@ -464,6 +558,17 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     return <div className="empty">This run has no live recording. Run the simulation again (live recording is on by default).</div>;
 
   const { counts } = minuteState;
+  const planSlot = pb.slots?.length ? pb.slots[slotIndex(pb, mNow)].label : null;
+  const modularNow = (() => {
+    if (!pb.module_specs) return null;
+    let chairs = 0, tables = 0;
+    for (const it of shownLayout.items) {
+      if ((it as Item & { stored?: boolean }).stored) continue;
+      if (it.decor === "modular_chair") chairs++;
+      else if (it.decor === "modular_table" && !it.modes.some((m) => m.seat_capacity > 0)) tables++;
+    }
+    return chairs + tables ? { chairs, tables } : null;
+  })();
   const inside = Object.values(counts).reduce((s, v) => s + v, 0);
   const stairWait = pb.stair_wait?.[m0]?.length
     ? pb.stair_wait[m0].reduce<[number, number]>((a, w) => [a[0] + w[0], a[1] + w[1]], [0, 0]) : null;
@@ -530,7 +635,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           )}
           <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
-            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} />
+            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} marks={planMarks} />
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
@@ -541,9 +646,15 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       <aside className="live-side">
         <div className="now-card">
           <div className="now-row"><span>People inside</span><b>{inside}</b></div>
-          <div className="now-row"><span>Room sound level</span><b className={roomDb > 70 ? "bad" : ""}>{roomDb?.toFixed(0)} dB</b></div>
+          <div className="now-row"><span>Noise at the seats</span><b className={roomDb > 70 ? "bad" : ""}>{roomDb?.toFixed(0)} dB</b></div>
+          {planSlot && <div className="now-row"><span>Furniture plan</span><b className="words">{planSlot.replace(/\s*\(\d\d:\d\d\)$/, "")}</b></div>}
+          {modularNow && (
+            <div className="now-row" title="Modular high-back chairs: visitors lay a free one down as a table when they need a surface, and stand one up when they need a seat">
+              <span>Modular chairs</span><b className="words">{modularNow.chairs} up · {modularNow.tables} as tables</b>
+            </div>
+          )}
           {stairWait && (
-            <div className="now-row"><span>Waiting at the spiral stairs</span><b className={stairWait[0] + stairWait[1] >= 8 ? "bad" : ""}>{stairWait[0]} up · {stairWait[1]} down</b></div>
+            <div className="now-row"><span>Waiting at the stairs</span><b className={`words ${stairWait[0] + stairWait[1] >= 8 ? "bad" : ""}`}>{stairWait[0]} up · {stairWait[1]} down</b></div>
           )}
           {machinesOnly ? (
             <div className="now-food bakery">No food counter: coffee, snacks and water from the machines (cash, coins or card)</div>
@@ -553,6 +664,31 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
             </div>
           )}
         </div>
+
+        {planSlots.length > 0 && (() => {
+          const k = slotIndex(pb, mNow);
+          const store = storageSummary(itemsFor(mNow)).text;
+          return (
+            <div className="plan-card">
+              <h3>Furniture plan by time of day</h3>
+              <div className="muted small">Staff rearrange at these times. Click one to watch it happen.</div>
+              {planSlots.map((sl, j) => (
+                <button key={j} className={`slot${j === k ? " on" : ""}`} onClick={() => jump(Math.max(0, sl.start - (j ? 16 : 0)))}
+                  title={j ? "Jumps to 16 minutes before: the furniture that will move is marked, then staff carry it over" : "The set-up at opening"}>
+                  <b>{minToClock(sl.start)} · {sl.label.replace(/\s*\(\d\d:\d\d\)$/, "")}</b>
+                  {sl.note && <span className="muted small">{sl.note}</span>}
+                  {planChanges[j].length > 0 && (
+                    <ul>{(j ? planChanges[j] : planChanges[j].map((c) => `${c} (before opening)`)).map((c) => <li key={c}>{c}</li>)}</ul>
+                  )}
+                </button>
+              ))}
+              <div className="store">
+                <b>In the storage room now:</b> {store.length ? store.join(", ") : "nothing (all furniture is out)"}
+              </div>
+              <div className="muted small">On the plan: dashed orange = moves at the next change, green = just set up by staff, ×n = a stack.</div>
+            </div>
+          );
+        })()}
 
         {pb.menu && (
           <>

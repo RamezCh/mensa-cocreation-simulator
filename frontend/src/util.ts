@@ -146,42 +146,63 @@ export function download(filename: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export const KPI_DEFS: { key: string; label: string; unit: string; better: "low" | "high"; digits: number }[] = [
-  { key: "balking_rate_pct", label: "Balking rate", unit: "%", better: "low", digits: 1 },
-  { key: "noise_exit_rate_pct", label: "Noise early-exit rate", unit: "%", better: "low", digits: 1 },
-  { key: "study_cocreation_hours", label: "Co-creation & study hours", unit: "h", better: "high", digits: 1 },
-  { key: "peak_lunch_throughput_per_h", label: "Peak lunch throughput", unit: "/h", better: "high", digits: 0 },
-  { key: "circularity_pct", label: "Circularity score", unit: "%", better: "high", digits: 0 },
-  { key: "mean_food_wait_min", label: "Mean meal wait (queue → cashier)", unit: "min", better: "low", digits: 1 },
-  { key: "mean_purchase_wait_min", label: "Wait at the machines", unit: "min", better: "low", digits: 1 },
-  { key: "snacks_sold", label: "Coffee & snack purchases", unit: "", better: "high", digits: 0 },
-  { key: "p90_food_wait_min", label: "P90 meal wait", unit: "min", better: "low", digits: 1 },
-  { key: "peak_queue_overflow_people", label: "Peak queue overflow (outside lanes)", unit: "people", better: "low", digits: 0 },
-  { key: "queue_balk_rate_pct", label: "Left because queue too long", unit: "%", better: "low", digits: 1 },
-  { key: "call_hours", label: "Call hours", unit: "h", better: "high", digits: 1 },
-  { key: "breakfasts_sold", label: "Croissant breakfasts (before 11:00)", unit: "", better: "high", digits: 0 },
-  { key: "meals_sold", label: "Hot meals sold", unit: "", better: "high", digits: 0 },
-  { key: "brought_own_food", label: "Brought own lunch", unit: "people", better: "high", digits: 0 },
-  { key: "groups_joining_tables", label: "Groups pushing tables together", unit: "groups", better: "high", digits: 0 },
-  { key: "chairs_borrowed", label: "Chairs pulled up to other tables", unit: "chairs", better: "high", digits: 0 },
-  { key: "chairs_from_storage", label: "Chairs fetched from the storage room", unit: "chairs", better: "high", digits: 0 },
-  { key: "card_topups", label: "Card top-ups", unit: "people", better: "low", digits: 0 },
-  { key: "sent_back_to_top_up", label: "Sent back from the cashier to top up", unit: "people", better: "low", digits: 0 },
-  { key: "turned_away_no_cash", label: "Left: balance too low, no banknotes", unit: "people", better: "low", digits: 0 },
-  { key: "left_nothing_suitable_pct", label: "Left: nothing on the menu for them", unit: "%", better: "low", digits: 1 },
-  { key: "left_nothing_suitable", label: "Left: nothing on the menu for them", unit: "people", better: "low", digits: 0 },
-  { key: "no_dish_for_diet", label: "Found no dish for their diet", unit: "people", better: "low", digits: 0 },
-  { key: "no_dish_in_budget", label: "Found no dish within budget", unit: "people", better: "low", digits: 0 },
-  { key: "nothing_appealing", label: "Didn't fancy any dish", unit: "people", better: "low", digits: 0 },
-  { key: "snack_instead_of_meal", label: "Bought a snack instead of a meal", unit: "people", better: "low", digits: 0 },
-  { key: "came_along_without_food", label: "Came along with friends, no food", unit: "people", better: "low", digits: 0 },
-  { key: "groups_split_up", label: "Groups that split up to buy food", unit: "groups", better: "low", digits: 0 },
-  { key: "regroup_delay_min", label: "Time until a split group is together again", unit: "min", better: "low", digits: 1 },
-  { key: "revenue_eur", label: "Turnover", unit: "€", better: "high", digits: 0 },
-  { key: "lunch_covers", label: "Lunch covers served", unit: "", better: "high", digits: 0 },
-  { key: "mean_lunch_room_db", label: "Mean lunch room level", unit: "dB", better: "low", digits: 1 },
-  { key: "peak_room_db", label: "Peak room level", unit: "dB", better: "low", digits: 1 },
-];
+export interface KpiDef { key: string; label: string; unit: string; better: "low" | "high" | "none"; digits: number; group: string }
+/** Every number of a run, in plain words and grouped by the question it answers. better "none": it just describes. */
+export const KPI_DEFS: KpiDef[] = ([
+  ["Do people find a place?", [
+    ["served_rate_pct", "Found a seat", "%", "high", 1],
+    ["balking_rate_pct", "Gave up: no seat or queue too long", "%", "low", 1],
+    ["queue_balk_rate_pct", "… of these: queue too long", "%", "low", 1],
+    ["seat_utilization_morning_pct", "Seats taken, morning", "%", "none", 0],
+    ["seat_utilization_lunch_pct", "Seats taken, 11:00–14:30", "%", "none", 0]]],
+  ["Is it quiet enough?", [
+    ["noise_exit_rate_pct", "Left because it was too loud", "%", "low", 1],
+    ["quiet_enough_pct", "Seated time within people's own noise limit", "%", "high", 1],
+    ["moved_to_quieter_seat", "Moved to a quieter seat", "people", "none", 0],
+    ["mean_experienced_db", "Noise people sit in", "dB", "low", 1],
+    ["mean_room_db", "Room level at the seats, whole day", "dB", "low", 1],
+    ["mean_lunch_room_db", "Room level at the seats, 11:00–14:30", "dB", "low", 1],
+    ["peak_room_db", "Room level, loudest minute", "dB", "low", 1]]],
+  ["How is the space used?", [
+    ["hours_of_use", "Hours of use (all seated time)", "h", "high", 0],
+    ["study_cocreation_hours", "Study & group-work hours", "h", "high", 1],
+    ["call_hours", "Call hours", "h", "none", 1],
+    ["peak_lunch_throughput_per_h", "Peak lunch throughput", "/h", "high", 0],
+    ["lunch_covers", "Lunch covers served", "", "high", 0],
+    ["circularity_pct", "Circularity score", "%", "high", 0]]],
+  ["Waiting", [
+    ["mean_food_wait_min", "Mean meal wait (queue → cashier)", "min", "low", 1],
+    ["p90_food_wait_min", "Longest waits for a meal (1 in 10 waits longer)", "min", "low", 1],
+    ["mean_purchase_wait_min", "Wait at the machines", "min", "low", 1],
+    ["peak_queue_overflow_people", "Most people queueing outside the marked areas", "people", "low", 0],
+    ["stairs_peak_waiting", "Most people waiting at the spiral stairs", "people", "low", 0],
+    ["stairs_mean_delay_min", "Delay at the spiral stairs", "min", "low", 2]]],
+  ["Furniture", [
+    ["groups_joining_tables", "Groups pushing tables or chairs together", "groups", "none", 0],
+    ["chairs_borrowed", "Chairs pulled up to other tables", "chairs", "none", 0],
+    ["chairs_from_storage", "Chairs fetched from the storage room", "chairs", "none", 0],
+    ["modular_chairs_laid_down", "Modular chairs laid down as tables", "times", "none", 0],
+    ["modular_tables_stood_up", "Modular tables stood up as chairs", "times", "none", 0],
+    ["people_moved_by_rearranging", "People asked to move when staff rearranged", "people", "low", 0]]],
+  ["Food and paying", [
+    ["snacks_sold", "Coffee & snack purchases", "", "high", 0],
+    ["meals_sold", "Hot meals sold", "", "high", 0],
+    ["breakfasts_sold", "Croissant breakfasts (before 11:00)", "", "high", 0],
+    ["revenue_eur", "Turnover", "€", "high", 0],
+    ["brought_own_food", "Brought own lunch", "people", "none", 0],
+    ["card_topups", "Card top-ups", "people", "none", 0],
+    ["sent_back_to_top_up", "Sent back from the cashier to top up", "people", "low", 0],
+    ["turned_away_no_cash", "Left: balance too low, no banknotes", "people", "low", 0],
+    ["left_nothing_suitable_pct", "Left: nothing on the menu for them", "%", "low", 1],
+    ["no_dish_for_diet", "Found no dish for their diet", "people", "low", 0],
+    ["no_dish_in_budget", "Found no dish within budget", "people", "low", 0],
+    ["nothing_appealing", "Didn't fancy any dish", "people", "low", 0],
+    ["snack_instead_of_meal", "Bought a snack instead of a meal", "people", "low", 0],
+    ["came_along_without_food", "Came along with friends, no food", "people", "none", 0],
+    ["groups_split_up", "Groups that split up to buy food", "groups", "none", 0],
+    ["regroup_delay_min", "Time until a split group is together again", "min", "low", 1]]],
+] as [string, [string, string, string, KpiDef["better"], number][]][])
+  .flatMap(([group, rows]) => rows.map(([key, label, unit, better, digits]) => ({ key, label, unit, better, digits, group })));
 
 export const STATION_KINDS = ["bakery", "cutlery", "topup", "yoghurt", "cake", "dessert", "coffee", "fruit", "salad", "soup", "water", "vending"] as const;
 export const STATION_LABEL: Record<string, string> = {
@@ -450,3 +471,35 @@ export function purples(t: number): string {
   const col = p.map((v, k) => Math.round(v + (q[k] - v) * f));
   return `rgb(${col[0]},${col[1]},${col[2]})`;
 }
+
+
+/** 97.5 % quantile of Student's t for df degrees of freedom (two-sided 95 % interval). */
+export function tQuantile(df: number): number {
+  const t = [12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131,
+    2.12, 2.11, 2.101, 2.093, 2.086, 2.08, 2.074, 2.069, 2.064, 2.06, 2.056, 2.052, 2.048, 2.045, 2.042];
+  return df >= 1 && df <= 30 ? t[df - 1] : 1.96;
+}
+
+/**
+ * Two runs of the same days (same seeds, same visitors) compared day by day: the mean difference and its 95 %
+ * interval. Much tighter than comparing two means with their own intervals, because the day-to-day ups and downs
+ * cancel. null when the runs are not paired.
+ */
+export function pairedDiff(a: RunLike, b: RunLike, key: string): { mean: number; ci: number; sig: boolean } | null {
+  const A = a.per_seed_kpis, B = b.per_seed_kpis;
+  if (!A?.length || !B?.length || A.length !== B.length || a.params?.base_seed !== b.params?.base_seed) return null;
+  if (A.some((r, i) => r.visitors !== B[i].visitors)) return null;
+  const d: number[] = [];
+  for (let i = 0; i < A.length; i++) {
+    const x = A[i][key], y = B[i][key];
+    if (x == null || y == null) return null;
+    d.push(x - y);
+  }
+  const n = d.length;
+  if (n < 2) return null;
+  const mean = d.reduce((s, v) => s + v, 0) / n;
+  const sd = Math.sqrt(d.reduce((s, v) => s + (v - mean) ** 2, 0) / (n - 1));
+  const ci = (tQuantile(n - 1) * sd) / Math.sqrt(n);
+  return { mean, ci, sig: Math.abs(mean) > ci + 1e-9 };
+}
+type RunLike = { per_seed_kpis?: Record<string, number | null>[]; params?: Record<string, any> };

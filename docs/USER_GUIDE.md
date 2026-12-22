@@ -2,7 +2,7 @@
 
 This guide is for everyone: architects, students, Mensa staff, decision makers. No programming knowledge needed.
 
-**Contents:** [1 What is this](#1-what-is-this-in-one-paragraph) · [2 Starting the app](#2-starting-the-app) · [3 How a visit works](#3-how-a-visit-works) · [4 Design](#4-design-drawing-your-mensa) · [5 Running a simulation](#5-running-a-simulation-simulate-a-day-right-panel) · [6 Live view](#6-live-view-watch-and-replay-the-day) · [7 Results](#7-results-the-numbers) · [8 Compare](#8-compare-which-layout-is-better) · [9 Personas](#9-personas-who-visits-the-mensa) · [10 Menu](#10-menu-what-the-counters-serve) · [11 Good questions to try](#11-good-questions-to-try) · [12 Good to know](#12-good-to-know)
+**Contents:** [1 What is this](#1-what-is-this-in-one-paragraph) · [2 Starting the app](#2-starting-the-app) ([2.1 Setups](#21-the-setups) · [2.2 TU hub](#22-the-tu-hub-a-co-working-space-not-a-canteen) · [2.3 Modular chair](#23-the-modular-high-back-chair) · [2.4 Plan by time of day](#24-furniture-plan-by-time-of-day)) · [3 How a visit works](#3-how-a-visit-works) · [4 Design](#4-design-drawing-your-mensa) · [5 Running a simulation](#5-running-a-simulation-right-panel-simulation-tab) · [6 Live view](#6-live-view-watch-and-replay-the-day) · [7 Results](#7-results-the-numbers) · [8 Compare](#8-compare-which-layout-is-better) · [9 Personas](#9-personas-who-visits-the-mensa) · [10 Menu](#10-menu-what-the-counters-serve) · [11 Good questions to try](#11-good-questions-to-try) · [12 Good to know](#12-good-to-know)
 
 ---
 
@@ -16,22 +16,91 @@ You draw a Mensa (the room, the counters, the tables) and the app plays a normal
 
 1. Run the start script once (see the README): `start.ps1` on Windows, `bash start.sh` on Mac/Linux.
 2. Open **http://127.0.0.1:8000** in your browser.
-3. The app opens in **Architect** with the TU Co-Creation Hub:
-   - **Pick a setup** in the list at the top: *Co-working*, *Empty room*, one of the five **architect's scenarios** (quiet and active, live music, group and focused work, games and recreation, talks and presentations), the comparisons *Co-working (modular chairs)*, *Quiet and active (modular chairs)*, *Quiet and active (modular sofa and cross)*, *Quiet and active (modular desks)* and *Live music (modular sofas)*, the BHT Mensa or one of your own plans. With nothing selected, the right panel shows the architect's description of the setup. The architect's drawings for the five scenarios, which the setups follow:
-
-     | Quiet and active | Live music | Group and focused work | Games and recreation | Talks and presentations |
-     |---|---|---|---|---|
-     | ![Quiet and active](architect_visuals/web/layout_quiet_active.jpg) | ![Live music](architect_visuals/web/layout_live_music.jpg) | ![Group and focused work](architect_visuals/web/layout_collab_work.jpg) | ![Games and recreation](architect_visuals/web/layout_games.jpg) | ![Talks and presentations](architect_visuals/web/layout_talks.jpg) |
-
-   - **Areas:** in the same panel, switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit. Areas the setup is meant to have are on already.
-   - **Simulate** runs 20 simulated days and opens the **Live** tab: the replay of one day, and under it a summary of how full it gets, whether people find a seat, how calm it feels, how well the space is used, the wait for food, who gave up and whether the spiral stairs become a bottleneck, with an hour-by-hour chart. **Results** has the detailed numbers and maps.
-   - The floor plan zooms with the mouse wheel, by pinching or with **+ / − / Fit**; drag the floor to move around. A scale bar shows the real size. Labels that don't fit their box at the current zoom are hidden and appear when you zoom in (hover shows the full name).
+3. The app opens in **Architect** with the TU Co-Creation Hub. **Pick a setup** in the list at the top (section 2.1).
+4. Press **Simulate** (above the plan, or **Run simulation** in the right panel's *Simulation* tab). The app plays 20 days and opens the **Live** tab: the replay of one day, and under it a summary of how full it gets, whether there is still a free seat, whether it is quiet enough, how well the space is used, the wait for food, who gave up and whether the spiral stairs become a bottleneck, with an hour-by-hour chart. **Results** has the detailed numbers and maps.
 
 The tabs at the top follow the order you work in: **Architect → Live → Results**, plus **Compare**, **Menu** and **Personas**. For BHT, this week's menu is loaded automatically.
 
-**The TU hub is a co-creation and co-working space, not a canteen.** There is no food counter, no cashier and no menu. The old steel serving counter stays (it can't be removed) as a low wall, with a curtain on the lounge side against the noise of the hall. Behind it is a **lounge** with two snack machines, a free water fountain and a coffee machine; snack and coffee machines take cash, coins or card, so people pay at the machine and nobody needs a card top-up. A second machine corner stands in the hall by the main entrance, against the outside of the lounge wall: two coffee machines and a snack machine (coffee is what people buy most). In total: 3 coffee machines, 3 snack machines, 1 water fountain. The storage room cannot be walked through, but it holds 16 spare stacking chairs (an assumption): a group that finds no table with enough chairs, and no free chair nearby to pull up, fetches chairs from there (*Chairs fetched from the storage room* in *All numbers*); they go back when the group leaves. The lounge furniture depends on the setup (sofas for co-working, table soccer for games, table tennis for the hackathon). The **storage room** behind the lounge, with its two doors, stays empty. All TU setups share this base room; each setup only adds its own furniture. **Opening hours and visitors:** the hub is open **08:00–20:00** (TU setups pick *Closes at 20:00* automatically). It has its own visitors, built from the Sustain.ALL Hub student survey (20 answers, December 2026) instead of the Mensa personas: *Solo studier* (quiet work and calls, needs a socket, sits by the wall or in a quiet spot), *Project team* (groups of 3–4), *Break between classes* (eat, coffee, talk), *Lounge time* (own food, reading, the sofas) and *Evening meetup* (language café, game night, after 17:30). Their share of visitors, arrival times, group sizes, time per activity, seat preferences and patience come from the survey; the number of visitors per day (about 230) and noise tolerance are assumptions. To change them, open **Personas**, load the set **tu_hub**, edit and save it under the same name: TU runs then use your version. In the live view the visitor journey is shorter (*At the machines → Finding a seat → Eating / Studying / Talking*), and the Results cards show *Coffee & snack purchases* and *Wait at the machines* instead of meal waits.
+**Getting around the plan:** zoom with the mouse wheel, by pinching or with **+ / − / Fit**; drag the floor to move around. A scale bar shows the real size. Labels that don't fit their box at the current zoom are hidden and appear when you zoom in (hover shows the full name).
 
-**Modular high-back chair:** one seat, 60 × 60 cm, seat height 40 cm, with a 2 m high back that closes two sides like an L (the other two stay open) and a socket in the armrest. Groups turn and pull neighbouring modular chairs together (a pair, a cross of four, a circle of up to six), so a group of 3 or 4 can sit together on modular chairs that stand close to each other; the live view outlines them like tables pushed together and turns the chairs towards each other. Chairs borrowed from a nearby table or fetched from the storage room are shown being carried over (orange), and back when the group leaves. The high back blocks about 6 dB of sound (an assumption: less than a 10 dB curtain, because two sides stay open). *Quiet and active* is shown as the architect drew it; *Quiet and active (modular chairs)* is the same plan with its 3 nook desks and 6 informal chairs as modular chairs. In *Group and focused work* (study nooks, each with a small side table), *Games and recreation* (lounge chairs) and *Live music* (the two groups of four far from the stage; the chairs near the stage stay low so people behind can see) the single seats are modular chairs. In the library (*Furniture*) you find the single chair and two ready-made arrangements: **Modular sofa (2 chairs)**, two chairs with their L sides together, so the backs form one long back with closed ends and two people sit side by side; and **Modular cross (4 single seats)**, four chairs with all the L backs meeting in the middle and the seats facing outwards, four separate private seats that a group does not take together. A modular chair can also be **laid down as a table**: the small L side rests on the floor and the big L side is the desk top (2.0 × 0.6 m, 60 cm high), for 1 or 2 people. One long side is closed by the panel on the floor (drawn as a dark strip), so chairs only go on the open side where the legs fit. Joined tables are in the library too: **back to back** (closed sides in the middle, 4 people facing each other), **in a row** (4 people on the open side, closed side against a wall) and **big table** (4 chairs, 8 people). The pieces of an arrangement move and turn together; in the live view they keep their shape. **Modular desk (1 table + 2 chairs)** is made only of modular chairs: one laid down as a table (a surface, no seats of its own) and two chairs on its open side, so 3 modules give 2 seats at a desk instead of 3 seats without one. The top is low for a desk (60 cm, with 40 cm seats). *Quiet and active (modular desks)* turns each group of three informal chairs of the modular version into such a desk (same 9 modules, 7 seats instead of 9). People who study or work in a group prefer a seat with a surface within reach (at a table, or a side table, desk or laid-down chair next to the seat; a low coffee table counts half); eating, talking and calls don't need one.
+### 2.1 The setups
+
+| Group | Setups |
+|---|---|
+| TU hub, basic | *Co-working*, *Empty room* |
+| TU hub, the architect's five scenarios | *Quiet and active*, *Live music*, *Group and focused work*, *Games and recreation*, *Talks and presentations* |
+| TU hub, modular-chair comparisons | *Co-working (modular chairs)*, *Quiet and active (modular chairs)*, *Quiet and active (modular sofa and cross)*, *Quiet and active (modular desks)*, *Live music (modular sofas)* |
+| TU hub, test of a furniture plan by time of day | *Quiet and active (furniture plan by time of day)* (section 2.4) |
+| BHT | *BHT Mensa* |
+
+Your own saved plans appear in the same list. With nothing selected, the right panel shows the architect's description of the setup. The architect's drawings for the five scenarios, which the setups follow:
+
+| Quiet and active | Live music | Group and focused work | Games and recreation | Talks and presentations |
+|---|---|---|---|---|
+| ![Quiet and active](architect_visuals/web/layout_quiet_active.jpg) | ![Live music](architect_visuals/web/layout_live_music.jpg) | ![Group and focused work](architect_visuals/web/layout_collab_work.jpg) | ![Games and recreation](architect_visuals/web/layout_games.jpg) | ![Talks and presentations](architect_visuals/web/layout_talks.jpg) |
+
+**Areas:** in the same panel, switch loud and calm areas on or off. In a calm area nobody makes calls or talks in groups and people speak more quietly; in a loud area teams and talkers prefer to sit. Areas the setup is meant to have are on already.
+
+### 2.2 The TU hub: a co-working space, not a canteen
+
+- **No food service:** no food counter, no cashier, no menu. The old steel serving counter stays (it can't be removed) as a low wall, with a curtain on the lounge side against the noise of the hall.
+- **Machines:** behind the counter is a **lounge** with two snack machines, a free water fountain and a coffee machine. A second machine corner stands in the hall by the main entrance: two coffee machines and a snack machine (coffee is what people buy most). In total 3 coffee machines, 3 snack machines and 1 water fountain. Snack and coffee machines take cash, coins or card, so nobody needs a card top-up.
+- **Storage room** (behind the lounge, two staff doors): visitors cannot walk through it. It holds 16 spare stacking chairs (an assumption): a group that finds no table with enough chairs, and no free chair nearby to pull up, fetches chairs from there (*Chairs fetched from the storage room* in *All numbers*); they go back when the group leaves. In the setup with a furniture plan by time of day it also stores furniture (section 2.4).
+- **Shared base room:** all TU setups share the room; each only adds its own furniture (sofas for co-working, table soccer for games, table tennis for the hackathon).
+- **Opening hours:** **08:00–20:00** (TU setups pick *Closes at 20:00* automatically).
+- **Visitors**, built from the Sustain.ALL Hub student survey (20 answers, December 2026) instead of the Mensa personas:
+
+  | Visitor type | What they do |
+  |---|---|
+  | *Solo studier* | quiet work and calls, needs a socket, sits by the wall or in a quiet spot |
+  | *Project team* | groups of 3–4 working together |
+  | *Break between classes* | eat, coffee, talk |
+  | *Lounge time* | own food, reading, the sofas |
+  | *Evening meetup* | language café, game night, after 17:30 |
+
+  Their share, arrival times, group sizes, time per activity, seat preferences and patience come from the survey; the number of visitors per day (about 230) and noise tolerance are assumptions. To change them, open **Personas**, load the set **tu_hub**, edit and save it under the same name: TU runs then use your version.
+- **In the live view** the visitor journey is shorter (*At the machines → Finding a seat → Eating / Studying / Talking*), and the Results cards show *Coffee & snack purchases* and *Wait at the machines* instead of meal waits.
+
+### 2.3 The modular high-back chair
+
+One seat, 60 × 60 cm, seat height 40 cm, with a 2 m high back that closes two sides like an L (the other two stay open) and a socket in the armrest. The high back blocks about 6 dB of sound (an assumption: less than a 10 dB curtain, because two sides stay open).
+
+**How it can be set up** (all in the library, under *Furniture*; the pieces of an arrangement move and turn together):
+
+| Arrangement | Pieces | What it gives |
+|---|---|---|
+| Single chair | 1 | one seat |
+| **Modular sofa** | 2 chairs, L sides together | one long back with closed ends, two people side by side |
+| **Modular cross** | 4 chairs, backs meeting in the middle | four separate private seats facing outwards (a group does not take them together) |
+| **Laid down as a table** | 1 | the small L side rests on the floor, the big L side is the top (2.0 × 0.6 m, 60 cm high); one long side is closed by the panel on the floor (drawn dark), so chairs only go on the open side |
+| **Modular desk** | 1 laid down + 2 chairs at its open side | 2 seats at a desk instead of 3 seats without one; the top is low for a desk (60 cm, with 40 cm seats) |
+| Joined tables: **back to back**, **in a row**, **big table** | 2–4 laid down, with ordinary chairs | 4 people facing each other; 4 on the open side (closed side to a wall); 8 people |
+
+**Where the setups use it:** *Quiet and active* is shown as the architect drew it; *Quiet and active (modular chairs)* is the same plan with its 3 nook desks and 6 informal chairs as modular chairs. *Quiet and active (modular desks)* turns each group of three informal chairs into a desk (same 9 modules, 7 seats instead of 9). In *Group and focused work* (study nooks, each with a small side table), *Games and recreation* (lounge chairs) and *Live music* (the two groups of four far from the stage; the chairs near the stage stay low so people behind can see) the single seats are modular chairs.
+
+**What people do with it, in every layout:**
+- **Pull chairs together:** groups turn and pull neighbouring modular chairs together (a pair, a cross of four, a circle of up to six). The live view outlines them like tables pushed together and turns the chairs towards each other.
+- **Stand one up when seats are short:** a group with too few seats stands up a modular chair that lies as a table. A group of 3 at a desk for 2 uses the table as the third chair.
+- **Lay one down for a desk:** people who study or work together lay a free modular chair next to them down as their table, where it fits and they sit at its open side. It never overlaps furniture, walls or doors, and keeps a way past one end.
+- **Put it back:** when they leave, they put it back as they found it (unless someone sitting at it still uses it).
+- **Surfaces:** people who study or work in a group prefer a seat with a surface within reach (at a table, or a side table, desk or laid-down chair next to the seat; a low coffee table counts half). Eating, talking and calls don't need one.
+- The live view redraws each piece as it changes and shows how many modular chairs stand as chairs and lie as tables right now. Chairs borrowed from a nearby table or fetched from the storage room are shown being carried over (orange), and back when the group leaves.
+
+### 2.4 Furniture plan by time of day
+
+Staff can arrange the furniture differently over the day. The test setup *Quiet and active (furniture plan by time of day)* does this:
+
+| From | Plan | What staff do |
+|---|---|---|
+| 08:00 | Morning: quiet study | put the back two rows of event chairs in the storage room (3 stacks of 4 along its north wall, keeping an aisle between its two doors) and turn the two groups of informal modular chairs into desks |
+| 11:30 | Lunch: breaks and talking | turn the desks back into groups of chairs for people taking a break |
+| 15:00 | Afternoon and evening: event | bring all 24 event chairs back out for the evening event |
+
+- Furniture in the storage room has no seats and takes up room there; furniture on the floor takes up room on the floor.
+- Furniture that is about to be moved takes no new guests for the last 15 minutes; anyone still sitting on it moves on to find another seat (*People asked to move when staff rearranged*).
+- **In the live view** the card *Furniture plan by time of day* lists each time, what staff change and what is in the storage room right now. Click a time to watch it: furniture that will move is outlined in dashed orange, staff carry it over, and what they set up is outlined in green; stacks show ×4.
+- **To make or change a plan**, see *Planning the furniture by time of day* in section 4.
+- In this test setup, storing the event chairs from 08:00 to 15:00 costs seats at the busiest time (10:00–14:00), so fewer visitors find a seat than without the plan. That is the kind of trade-off the plan makes visible.
 
 ---
 
@@ -52,7 +121,7 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Opening hours:** the Mensa opens at 08:00. **Before 11:00 there is no hot food**: people pick up croissants, pastries and coffee instead (tray → croissant counter → cashier → napkins). Hot food is served from 11:00. Coffee-only visitors skip the tray and the food queue.
 
-**Real menus and choosing a dish:** with a menu (see section 9b), every person picks their own dish. It has to fit their diet (vegan, vegetarian, halal / kosher, no pork or anything) and their budget, and it should be something they like. Friends who want dishes from different counters **split up**, each queues at their own counter and pays, and then they **meet again at a table**. The first one back finds a table big enough for everyone, the others walk over (some wander around for a minute looking for their friends). If someone finds nothing they want or can afford: alone, they leave the Mensa or buy a snack instead; in a group, they come along and sit with their friends without food. Soup is served at a counter, alone or next to a dish.
+**Real menus and choosing a dish:** with a menu (see section 10), every person picks their own dish. It has to fit their diet (vegan, vegetarian, halal / kosher, no pork or anything) and their budget, and it should be something they like. Friends who want dishes from different counters **split up**, each queues at their own counter and pays, and then they **meet again at a table**. The first one back finds a table big enough for everyone, the others walk over (some wander around for a minute looking for their friends). If someone finds nothing they want or can afford: alone, they leave the Mensa or buy a snack instead; in a group, they come along and sit with their friends without food. Soup is served at a counter, alone or next to a dish.
 
 **Self-service food counters:** people fill their own plates, so how long a counter takes depends on the visitor: how much they put on the plate (*plate size*) and how quickly they scoop (*scooping speed*). Hungry Bachelor students pile it high, staff know exactly what they want, and external guests take their time.
 
@@ -62,9 +131,9 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Cashiers** differ only in speed (see *Cashier staff* in section 9): a fast cashier shortens the queue, a trainee makes it grow.
 
-**Where people sit:** each group picks a preference for this visit: near the exit, near the entrance, near the food, a quiet spot at the back, along a wall, the sofas, or just anywhere. Each persona has its own mix (professors prefer quiet corners, external guests stay near the entrance, the coffee crowd likes the sofas), so the whole hall gets used.
+**Where people sit:** each group picks a preference for this visit: near the exit, near the entrance, near the food, a quiet spot at the back, along a wall, the sofas, or just anywhere. Each persona has its own mix (professors prefer quiet corners, external guests stay near the entrance, the coffee crowd likes the sofas), so the whole hall gets used. People who study or work in groups also prefer a seat with something to put a laptop on. And not everyone takes the single best seat: a group sometimes sits in the second or third best place, as real people do who don't know the room or follow a friend.
 
-**Movement:** no furniture can be walked on: tables, chairs, stools, benches, sofas, counters, columns and stairs all block the floor. In the live view people walk along real paths through the aisles, keeping a little distance from table edges, at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
+**Movement:** people don't all walk the exact shortest line: some keep a little to the left or right of it, some make a small detour; the heatmaps count the same walks the live view shows. No furniture can be walked on: tables, chairs, stools, benches, sofas, counters, columns and stairs all block the floor. In the live view people walk along real paths through the aisles, keeping a little distance from table edges, at their own walking speed, groups walk in single file, everyone stands in a line when queueing, and nobody shares a spot: every seated person has their own chair.
 
 **Who sits where:** tables get chairs around them (or benches on their long sides, or stools at a high table), and people sit on the chairs, never on the table. Sofas, armchairs, benches and phone pods are seats themselves: they are drawn with a backrest and one cushion per seat, and people sit on the cushions. The app guesses the type from the name; select an item and use **Seating** in the right panel to set it yourself.
 
@@ -72,7 +141,7 @@ Every visitor who buys food follows the same journey. The live view counts peopl
 
 **Tables are pushed together:** small tables marked **Joinable** (the TU cafeteria's 2-seat tables) are used one by one by people alone or in pairs. A party that does not fit one table takes the free tables that touch it (up to six) and sits together. The live view draws a dashed blue outline around tables that are pushed together right now. Select a table and tick **Joinable** in the right panel to allow this; tick **All chairs on one side** for a table with its chairs along one long side only (turn it 180° for the other side).
 
-People give up and leave if the queue looks too long, if they find no seat within a few minutes, or if it stays too loud for them at their table.
+People give up and leave if the queue looks too long or if they find no seat within a few minutes. If it stays too loud for them at their table, they first look around for a free seat that is quiet enough and move there (once per visit); if there is none, they leave.
 
 ---
 
@@ -113,9 +182,22 @@ Open the plan in **Architect**. Above the plan there are two modes:
 **Saving:** **Save** keeps your changes under the same name. **Reset to original** brings the original back. **Save as…** stores it as a new plan, which appears in the setup list at the top.
 
 ### Adding furniture (left panel)
-Click a piece of furniture in the **Furniture palette** to drop it in the middle of the room, then drag it where you want: standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers and phone pods.
+Click a piece of furniture in the **Library** to drop it in the middle of the room (or drag it onto the plan), then drag it where you want: standard, square (6-seat), round, two-seat and long tables, sofas, armchairs, whiteboard tables, acoustic dividers, phone pods, and the modular chair with its arrangements (section 2.3).
 
 Want something special? Open **Create custom furniture**, type the size, tick what it offers (power socket, whiteboard, …) and choose its **time-based modes**, for example "2 laptop seats until 11:00, then 4 lunch seats".
+
+### Planning the furniture by time of day
+The **Furniture plan** bar above the canvas shows **Layout** (the furniture as drawn) and one button per time slot.
+
+1. **+ Time slot** adds a slot, as a copy of the one shown. Set the time it starts (**from**) and its name; **Delete slot** removes it.
+2. Pick a slot: the plan shows the furniture as it stands then. **Drag or turn** a piece (mouse, arrow keys, `R`, or the fields on the right) to place it for this slot only; the layout and the other slots stay as they are.
+3. **Select a piece** and use the panel above its settings:
+   - **In the storage room**: no seats in this slot; drag it into the storage room (it still takes up the floor where it stands, so keep an aisle free).
+   - **Chair / Laid down as a table** for a modular chair.
+   - **Same as in the layout** undoes the slot's changes to this piece.
+4. With nothing selected the panel shows a **note** for the live view and the list of what staff change at that time.
+
+Adding or deleting furniture, resizing it and changing the room are only possible in **Layout**. The plan is saved with the layout.
 
 ### Adding the fixed parts of the room (right panel, when nothing is selected)
 Click an empty spot on the plan, then use the buttons:
@@ -161,18 +243,18 @@ Click a message in the list under the plan to jump to the problem.
 
 ---
 
-## 5. Running a simulation ("Simulate a day", right panel)
+## 5. Running a simulation (right panel, *Simulation* tab)
 
 | Setting | Meaning | Tip |
 |---|---|---|
 | **How busy?** | visitor volume (the sample layouts come with a realistic value) | +25 % ≈ a busy exam week |
 | **repetitions (days)** | how many virtual days to play | 20 gives steady numbers; 4 is enough for a quick look |
-| **closes at** | 14:30 or 18:00 (open for study in the afternoon) | |
+| **closes at** | 14:30, 18:00 or 20:00 | TU setups pick 20:00 automatically |
 | **food served / day** | a real menu and the weekday to simulate, or *fixed offering per counter* | BHT and TU load their own menu automatically (TU: the cafeteria chalkboard); compare a meat-heavy day with a vegan day |
 | **Sound-absorbing ceiling panels** | makes the room less echoey | switch on/off and compare |
-| *Advanced settings* | random seed, absorption γ, telemetry file, live recording | usually leave as is |
+| *Advanced settings* | random seed, absorption γ, telemetry file, live recording, the noise-tolerance check | usually leave as is |
 
-Press **▶ Run simulation**. A run takes a few seconds, then the app opens the **Live view**.
+Press **Run simulation** (or **Simulate** above the plan). A run takes a few seconds, then the app opens the **Live** tab.
 
 ---
 
@@ -182,30 +264,56 @@ Press **▶ Run simulation**. A run takes a few seconds, then the app opens the 
 - **Speed:** *Real time* (one simulated second per second, the clock shows seconds), *10×*, *1 min/s*, *5 min/s* or *15 min/s* (the whole day in under 30 seconds).
 - **Replay any moment:** drag the timeline, type a time into **Go to** (for example 12:47), step with **−10 min / −1 min / +1 min / +10 min**, or use the quick buttons (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30). You can pause, jump and play again as often as you like.
 - **Heatmap** (under the controls):
-  - **Traffic (last 15 min)**: where people walked and queued in the 15 minutes before the clock time. Pale yellow = a few people, red/purple = many.
+  - **Traffic (last 15 min)**: where people walked and queued in the 15 minutes before the clock time, along the same paths the dots take. Pale yellow = a few people, red/purple = many.
   - **Noise right now**: a sound map of the whole room at that moment, in four bands: quiet (up to 55 dB, like a library), conversation (55–62), busy (62–68, like a busy restaurant) and loud (above 68). Tables use the same colours.
   - **Traffic + noise**: both at once: the noise colours underneath, busy walkways shaded purple on top.
   - **None**: just the people.
 - **Dot colours** show the journey step (tray, food queue, cashier, eating, …). Switch to **Who (persona)** to colour by visitor type instead.
-- **Table colours** show how loud it is at each table right now: pale green is quiet, yellow is lively, red is loud.
-- The panel on the right shows the clock, people inside, the room sound level, whether hot food or only croissants are served, and a live headcount for every journey step.
+- **Table and seat colours** show how loud it is there right now, in the same four bands (modular chairs too).
+- The panel on the right shows the clock, people inside, the noise at the seats (average over all seats), whether hot food or only croissants are served, and a live headcount for every journey step.
+- **Modular chairs**: how many stand as chairs and lie as tables right now (section 2.3).
+- **Furniture plan by time of day** (setups with a plan): each time, what staff change, what is in the storage room; click a time to watch the rearrangement (section 2.4).
 
-The live view shows one simulated day. The numbers on **Results** are averages over all repetitions.
+### The summary under the plan
+
+It answers the main questions with a traffic-light status, averaged over all simulated days:
+
+| Card | What it says | Good | OK |
+|---|---|---|---|
+| **How full does it get?** | seats taken at the busiest moment | up to 80 % | up to 95 % |
+| **Is there still a free seat?** | share of the day with at least 1 in 10 seats free, anywhere in the room | 90 % or more | 70 % or more |
+| **Is it quiet enough?** | share of seated time in which the noise stays within what the people sitting there put up with | 90 % or more | 75 % or more |
+| **Is the space well used?** | share of all seat time that is used | 40–85 % | 25–95 % |
+| **How long is the wait …?** | minutes until served | up to 3 | up to 6 |
+| **Did anyone give up and leave?** | visitors who found no seat, or for whom the queue was too long | up to 3 % | up to 10 % |
+| **Is the staircase a bottleneck?** | people waiting at the worst moment | up to 3 | up to 8 |
+
+*Free seats* and *giving up* can both be high: a free seat that is too loud, does not allow the activity or is too small for the group helps nobody.
+
+The chart below shows, hour by hour, how full it is (bars) and which share of the seated time is quiet enough (the row under the bars).
+
+The plan shows one simulated day. The summary and the numbers on **Results** are averages over all repetitions.
 
 ---
 
 ## 7. Results: the numbers
 
 ### The headline numbers (top row)
-- **Balking rate**: share of visitors who gave up (no seat, or the queue was too long). *Lower is better.*
-- **Noise early-exit rate**: share of visitors who left early because it was too loud for them. *Lower is better.*
-- **Co-creation & study hours**: total hours people spent studying or working in groups. *Higher is better.*
-- **Peak lunch throughput**: the most diners seated within one hour.
-- **Circularity score**: share of furniture marked as reused.
-- **Mean meal wait**: average time from joining the queue until paying.
-- **Peak queue overflow**: the most people standing outside the marked queue areas, in walkways.
+- **Found a seat**: share of visitors who got a seat. The others gave up: no suitable seat, or the queue was too long. *Higher is better.*
+- **Left because it was too loud**: share of visitors who sat down but left early because of the noise. *Lower is better.*
+- **Seated time within people's own noise limit**: how much of all the time people sat there was quiet enough for them. *Higher is better.*
+- **Hours of use**: all the time people spent seated. It is the fairest single number, because it goes down both when people are turned away and when they leave early. *Higher is better.*
+- **Study & group-work hours**: the part of it spent studying or working together. *Higher is better.*
+- **Wait**: at the machines (TU hub) or from joining the queue until paying (BHT). *Lower is better.*
 
-Each number shows "± …": the range you can expect, because every simulated day is a bit different.
+The other numbers (queues, furniture, reused material, food) are under **All numbers** and in **Compare**.
+
+"±" is the 95 % interval: how far the average could still be off because only a limited number of days were simulated. It does not cover wrong assumptions; for those see the next section.
+
+### How much the results rest on assumptions
+Under the plan:
+- **Warnings** name visitor types who come but (almost) never find a seat, and why. For example, in a set-up where no seat allows group work, every project team is turned away; that is a rule of the layout, not a lack of seats.
+- **How sure is this?** How much noise visitors put up with was never measured. Every run is repeated (6 days) with all visitors standing 5 dB less and 5 dB more, and the chart shows the range for the main numbers: one dot for *stand less noise*, one *as assumed*, one *stand more*. A wide range means the number depends on that assumption. A layout that beats another at both ends most likely does so whatever the true value is. (Switch it off under *Advanced settings* for a faster run.)
 
 ### What people ate (below the chart, when a menu was used)
 - **Dish table**: how many of each dish were sold per day, its share, its diet and which counter served it.
@@ -221,20 +329,34 @@ Pick a time of day next to the questions: *Morning*, *Lunch*, *Afternoon* or *Wh
 - **How full are the seats?** Table colour and the number on it = share of seats used (morning or lunch).
 - **Where do people walk?** A traffic heatmap: how many people pass through each square metre per hour, averaged over all simulated days (morning or lunch). Purple shows the busiest walkways and queue areas.
 - **Walking + noise**: the noise map with the traffic shaded purple on top, to see where busy walkways run through loud areas.
-- **How loud is it?** A noise map in the same four bands as the live view (quiet, conversation, busy, loud); the number on each table is the average level there, and dark dots mark where people left because of noise.
+- **How loud is it?** A noise map in the same four bands as the live view (quiet, conversation, busy, loud); the number on each table is the average level there (for a furniture plan by time of day, with the furniture where it stood at each time), and dark dots mark where people left because of noise.
 - **How long are the queues?** Every point that had a queue, with a label *longest queue / people the marked area holds*. A red label means the queue spills into the walkway.
 - **Where did people give up?** Tables shaded purple by how many people per day wanted a seat there but found it full or too loud; the number is people per day.
 
-Click a table to see its numbers on the right. The right panel lists every service point (longest queue, how busy, people served) and, under **Who had a good day?**, every persona: visitors, how many gave up, how many left because it was too loud, the average level they heard against the most they put up with, and their wait.
+Click a table to see its numbers on the right. The right panel lists every service point (longest queue, how busy, people served) and, under **Who had a good day?**, every persona: a bar with the share that stayed as planned (green), left because it was too loud (orange) and gave up (purple), then the numbers: visitors, how many gave up, how many left because it was too loud, the average level they heard against the most they put up with, and their wait.
 
 ### The chart
-It shows how many people are doing what through the day, plus the room sound level (dark red line). **By persona** shows who is in the room when, for example whether the master students studying in the morning leave when the 12:15 lecture-break rush arrives. **Queues** shows queue lengths over time.
+It shows how many people are doing what through the day, plus the noise at the seats (dark red line). **By persona** shows who is in the room when, for example whether the master students studying in the morning leave when the 12:15 lecture-break rush arrives. **Queues** shows queue lengths over time.
 
 ---
 
 ## 8. Compare: which layout is better?
 
-Every run is saved. **Compare layouts** shows the runs side by side, by default the latest run of each layout. The best value in each row is highlighted green. Tick or untick runs at the bottom to choose what to compare, download the minute-by-minute log, or delete old runs.
+Every run is saved. **Compare** shows the runs side by side, by default the latest run of each layout.
+
+![Compare: the trade-off chart and the table](screenshots/compare.png)
+
+**The trade-off chart** on top puts the two ways of losing visitors against each other: to the right, people who gave up (no seat); upwards, people who left because it was too loud. The best corner is bottom left. A bigger circle means more hours of use, and the crosses show the 95 % interval. Layouts that only swap one problem for the other move from the top left to the bottom right.
+
+**The table** groups the numbers by question: *Do people find a place? · Is it quiet enough? · How is the space used? · Waiting · Furniture · Food and paying*. Rows in which nothing happens are left out.
+- Under each value is its difference to **the column you compare against** (the first one; press **Compare against this** to choose another).
+- The difference is taken **day by day**: runs with the same seed play the same visitors on the same days, so most of the day-to-day ups and downs cancel out.
+- Green is better and red is worse, but only when the difference is larger than chance. *no real difference* means the simulated days cannot tell the two apart.
+- **best** appears only when a layout leads all the others by more than chance.
+
+With many rows, about 1 in 20 differences looks real by luck alone, so look for a pattern rather than a single coloured number. Runs made before 22 December 2026 use older noise measures: run those layouts again first.
+
+ Tick or untick runs at the bottom to choose what to compare, download the minute-by-minute log, or delete old runs. To delete several at once, tick them in the first column (the box in its header selects all) and press **Delete selected**.
 
 ---
 
@@ -318,7 +440,7 @@ Below the personas is the **Cashier staff** table. Each row is a type of cashier
   - One counter along the kitchen, walked from east to west: trays & plates, the warm counter (chalkboard dishes), the cold display (salads & snacks), the coffee machine, the cashier at the west end.
   - Cutlery at the west end of the counter next to the cashier, tray trolleys in the passage east of the counter.
   - 24 small blue-frame tables, each with two chairs on one side, set face to face in pairs and pushed into two rows parallel to the counter (48 seats). People alone or in pairs take one table; bigger parties take the touching tables next to it. One concrete column at the north glass.
-  - Seven setups share the same room: **Co-working** (the tables above), **Empty room**, and the architect's five scenarios, measured from the drawings: **1 Quiet and active** (a small stage with 24 event chairs, three curtained study nooks, informal chairs), **2 Live music** (a 6 × 5 module stage, two social circles, audience chairs), **3 Group and focused work** (a 6-seat and a 12-seat table, five curtained study nooks), **4 Games and recreation** (table tennis, a curtained small-group corner, lounge chairs) and **5 Talks and presentations** (a 5 × 6 module stage with 23 audience chairs). Wavy lines on the plans are curtains: people can push through them but prefer to walk around, and they take about 10 dB off the sound passing through (an acoustic curtain; about half as loud). In the curtain's properties you can switch between light (5 dB), acoustic (10 dB) and heavy (20 dB) curtains. People in a group sit on neighbouring chairs.
+  - All TU setups share the same room (section 2.1); the original seven are: **Co-working** (the tables above), **Empty room**, and the architect's five scenarios, measured from the drawings: **1 Quiet and active** (a small stage with 24 event chairs, three curtained study nooks, informal chairs), **2 Live music** (a 6 × 5 module stage, two social circles, audience chairs), **3 Group and focused work** (a 6-seat and a 12-seat table, five curtained study nooks), **4 Games and recreation** (table tennis, a curtained small-group corner, lounge chairs) and **5 Talks and presentations** (a 5 × 6 module stage with 23 audience chairs). Wavy lines on the plans are curtains: people can push through them but prefer to walk around, and they take about 10 dB off the sound passing through (an acoustic curtain; about half as loud). In the curtain's properties you can switch between light (5 dB), acoustic (10 dB) and heavy (20 dB) curtains. People in a group sit on neighbouring chairs.
   - The menu: Currywurst and Curry-Boulette with potato salad (5 €), Kentucky rib steak roll (4 €), big mixed salads (6 €). The boards show one price, so it is used for everyone. Whether the meat dishes contain pork is assumed (yes).
 
   Kitchen depth, counter order and table positions are estimated from the photos.

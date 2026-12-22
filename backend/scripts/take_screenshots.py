@@ -43,10 +43,11 @@ def go_live(page, clock: str):
 def shot(page, name: str, **kw):
     path = OUT / name
     page.screenshot(path=str(path), **kw)
-    print("saved", path.relative_to(ROOT))
+    print("saved", path)
 
 
 LAYOUT = "tu_quiet_active_modular"   # TU hub, Quiet and active (modular chairs): event, study nooks and lounge
+COMPARE = ("tu_day_plan", "tu_quiet_active_desks", "tu_quiet_active")   # also simulated, for the Compare page
 PEAK = "12:30"                        # busiest time of the day in the hub
 
 
@@ -79,6 +80,17 @@ def main():
         nav(page, "Personas")
         page.wait_for_timeout(1200)
         shot(page, "personas.png")
+
+        nav(page, "Live")
+        page.wait_for_timeout(800)
+        page.locator(".live-summary").screenshot(path=str(OUT / "day_summary.png"))
+        print("saved", OUT / "day_summary.png")
+
+        for other in COMPARE:
+            run_simulation(page, other)
+        nav(page, "Compare")
+        page.wait_for_timeout(7000)   # until the "finished" message is gone
+        shot(page, "compare.png")
 
         browser.close()
 

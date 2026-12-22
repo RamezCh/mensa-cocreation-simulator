@@ -28,7 +28,11 @@ const ANNOTATIONS = [
   { m: 315, label: "13:15 lecture break" },
 ];
 
-export default function TimeSeriesChart({ result, personas }: { result: SimResult; personas: Persona[] }) {
+export default function TimeSeriesChart({ result, personas, food = true }: { result: SimResult; personas: Persona[]; food?: boolean }) {
+  // what happens at set times: lecture breaks, hot food where there is any, and when staff rearrange the furniture
+  const slots = result.playback?.slots?.filter((s) => s.start > 0) ?? [];
+  const annotations = slots.length ? slots.map((s) => ({ m: s.start, label: `${minToClock(s.start)} staff rearrange` }))
+    : ANNOTATIONS.filter((a) => food || a.m !== 180);
   const [view, setView] = useState<View>("task");
   const [hover, setHover] = useState<number | null>(null);
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -46,11 +50,12 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
     if (view === "task")
       return ["WORKING", "CO_CREATING", "CALL", "EATING", "SOCIALIZING", "QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES", "SEARCHING"]
         .filter((s) => ts.states[s])
-        .map((s) => ({ key: s, label: STATE_LABEL[s], color: STATE_COLORS[s], values: ts.states[s] }));
+        .map((s) => ({ key: s, label: STATE_LABEL[s], color: STATE_COLORS[s], values: ts.states[s] }))
+        .filter((s) => s.values.some((v) => v >= 0.05));      // no "Cashier lane" for a hub without one
     if (view === "queues") {
       const q = ts.queue_people_by_kind ?? {};
       const lab: Record<string, [string, string]> = { tray: ["Tray carts", "#8d99ae"], food: ["Food-line queues", "#e9a400"], station: ["Self-service stations", "#c38d2c"], cashier: ["Cashier lanes", "#b5651d"], return: ["Dish return", "#566573"] };
-      const out = Object.keys(q).map((k) => ({ key: k, label: lab[k]?.[0] ?? k, color: lab[k]?.[1] ?? "#888", values: q[k] }));
+      const out = Object.keys(q).filter((k) => q[k].some((v) => v >= 0.05)).map((k) => ({ key: k, label: lab[k]?.[0] ?? k, color: lab[k]?.[1] ?? "#888", values: q[k] }));
       if (ts.queue_overflow) out.push({ key: "overflow", label: "Overflow outside marked queue areas", color: "#C62828", values: ts.queue_overflow });
       return out;
     }
@@ -111,10 +116,10 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
   };
 
   const title =
-    view === "task" ? "Active occupants by task (people, mean over seeds)"
-      : view === "persona" ? "People present by persona (mean over seeds)"
-      : view === "queues" ? "People queueing by service point type (mean over seeds)"
-      : "Cumulative noise early-exits by persona (people)";
+    view === "task" ? "What people are doing through the day"
+      : view === "persona" ? "Who is in the room through the day"
+      : view === "queues" ? "People queueing through the day"
+      : "People who left because it was too loud, added up over the day";
 
   return (
     <div className="chart-card" ref={ref}>
@@ -146,7 +151,7 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
         {ticks.map((t) => (
           <text key={t} x={x(t)} y={H - 10} className="axis" textAnchor="middle">{minToClock(t)}</text>
         ))}
-        {ANNOTATIONS.filter((a) => a.m < T).map((a, i, all) => {
+        {annotations.filter((a) => a.m < T).map((a, i, all) => {
           // labels sit in the strip above the plot; a label too close to the previous one moves up a row
           const prev = all[i - 1];
           const row = prev && x(a.m) - x(prev.m) < 130 && i % 2 === 1 ? 0 : 1;
@@ -175,12 +180,12 @@ export default function TimeSeriesChart({ result, personas }: { result: SimResul
         {cum.map((c) => (
           <span key={c.key}><i style={{ background: c.color }} />{c.label}</span>
         ))}
-        <span><i className="line-swatch" />Room level (dB, right axis; shaded: 8 in 10 simulated days)</span>
+        <span><i className="line-swatch" />Noise at the seats (dB, right axis; shaded: 8 in 10 simulated days)</span>
       </div>
       <div className="tooltip-box" aria-live="off">
         {hover != null ? (
           <>
-            <b>{minToClock(hover)}</b> · room {ts.room_db_mean[hover]} dB
+            <b>{minToClock(hover)}</b> · noise at the seats {ts.room_db_mean[hover].toFixed(0)} dB
             {cum.filter((c) => (c.values[hover] ?? 0) >= 0.05).map((c) => (
               <span key={c.key}> · <i style={{ background: c.color }} />{c.label}: {(c.values[hover] ?? 0).toFixed(1)}</span>
             ))}

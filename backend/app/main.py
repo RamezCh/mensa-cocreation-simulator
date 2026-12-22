@@ -360,6 +360,8 @@ def _run_summary(res: dict) -> dict:
         "run_id": res["run_id"], "layout_id": res["layout_id"], "layout_name": res["layout_name"],
         "created_at": res["created_at"], "params": res["params"], "n_seeds": res["n_seeds"],
         "kpis": res["kpis"], "persona_kpis": res["persona_kpis"], "telemetry_file": res.get("telemetry_file"),
+        # for comparing runs day by day (paired): runs with the same seeds share their visitors
+        "per_seed_kpis": res.get("per_seed_kpis"), "robustness": res.get("robustness"), "warnings": res.get("warnings"),
     }
 
 

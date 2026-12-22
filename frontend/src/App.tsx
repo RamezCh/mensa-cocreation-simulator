@@ -20,6 +20,9 @@ import type { FurniturePreset, Item, StaffProfile, Layout, Menu, MenuSummary, Ov
 import { clone, download, greens, purples, KPI_DEFS, noiseCss, minToClock, nextFeatureId, nextId, p95, PERSONA_FALLBACK, rgbCss, round, trafficOverlayRgba, trafficRgb } from "./util";
 import { servesFood as foodCounters } from "./util";
 import { DialogProvider, useDialog } from "./components/Dialog";
+import { PlanBar, PlanPanel } from "./components/PlanEditor";
+import RunNotes from "./components/RunNotes";
+import { slotView, viewEditToPlan } from "./furniturePlan";
 
 type Tab = "design" | "live" | "results" | "compare" | "menu" | "personas";
 const TAB_LABEL: Record<Tab, string> = { design: "Architect", live: "Live", results: "Results", compare: "Compare", menu: "Menu", personas: "Personas" };
@@ -216,6 +219,30 @@ function AdvancedApp() {
     setLayout(l);
   }, []);
   const beginEdit = useCallback(() => pushHistory(), []);
+
+  // Furniture plan by time of day: with a time slot picked, the Architect view shows the furniture as it stands then,
+  // and moving or turning a piece changes only that slot (furniturePlan.viewEditToPlan).
+  const [planSlot, setPlanSlot] = useState<number | null>(null);
+  useEffect(() => setPlanSlot(null), [layout?.layout_id]);
+  const planOn = planSlot != null && !!layout?.schedule?.[planSlot];
+  const view = useMemo(() => (layout && planOn ? slotView(layout, planSlot!) : layout), [layout, planOn, planSlot]);
+  const viewRef = useRef<Layout | null>(null);
+  viewRef.current = view;
+  const planRef = useRef<number | null>(null);
+  planRef.current = planOn ? planSlot : null;
+  /** An edit made on what the canvas shows: in a time slot it becomes that slot's placements, else the layout. */
+  const toBase = useCallback((l: Layout): Layout | null => {
+    const k = planRef.current, base = layoutRef.current;
+    if (k == null || !base) return l;
+    const out = viewEditToPlan(base, k, l);
+    if (!out) notify("In a time slot you can move, turn, store, lay down or stand up furniture. To add or delete it, or change the room, pick Layout.", "error");
+    return out;
+  }, []);
+  const commit = useCallback((l: Layout) => { const b = toBase(l); if (b) update(b); }, [toBase, update]);
+  const preview = useCallback((l: Layout) => {
+    const b = toBase(l);
+    if (b) { layoutRef.current = b; setLayout(b); }
+  }, [toBase]);
   const undo = useCallback(() => {
     if (!history.length || !layout) return;
     setFuture((f) => [layout, ...f].slice(0, 80));
@@ -300,7 +327,9 @@ function AdvancedApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const layout = viewRef.current;
       if (tab !== "design" || !layout) return;
+      const update = commit;
       const tag = (e.target as HTMLElement).tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
       const mod = e.ctrlKey || e.metaKey;
@@ -381,7 +410,7 @@ function AdvancedApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, layout, selection, update, undo, redo, tool]);
+  }, [tab, layout, selection, update, commit, undo, redo, tool]);
 
   const save = async (asNew = false) => {
     if (!layout) return;
@@ -416,6 +445,7 @@ function AdvancedApp() {
       const r = await api.simulate(simulated, { ...params, menu_day: menuDay }, menu);
       const total = (performance.now() - t0) / 1000;
       setResult(r);
+      if (!r.food) setPeriod("day");      // without a lunch rush the whole day is the interesting period
       setResultLayout(simulated);
       setResultSel(null);
       setTab(r.playback ? "live" : "results");
@@ -437,6 +467,7 @@ function AdvancedApp() {
       let l: Layout | null = null;
       try { l = await fetch(`/api/runs/${id}/layout`).then((x) => (x.ok ? x.json() : null)); } catch {}
       setResult(r);
+      if (!r.food) setPeriod("day");      // without a lunch rush the whole day is the interesting period
       setResultLayout(l ?? (layout && layout.layout_id === r.layout_id ? layout : null));
       setResultSel(null);
       setTab("results");
@@ -512,18 +543,18 @@ function AdvancedApp() {
 
   const kpiCards = result && (
     <div className="kpis">
-      {KPI_DEFS.filter((k) => ["balking_rate_pct", "noise_exit_rate_pct", "study_cocreation_hours", "circularity_pct",
-        ...(!result.flow_enabled ? ["peak_lunch_throughput_per_h", "call_hours"]
-          : servesFood(resultLayout ?? layout) ? ["peak_lunch_throughput_per_h", "mean_food_wait_min", "peak_queue_overflow_people"]
-          : ["snacks_sold", "mean_purchase_wait_min", "call_hours"])].includes(k.key)).map((k) => {
+      {["served_rate_pct", "noise_exit_rate_pct", "quiet_enough_pct", "hours_of_use", "study_cocreation_hours",
+        ...(!result.flow_enabled ? ["call_hours"]
+          : servesFood(resultLayout ?? layout) ? ["mean_food_wait_min", "peak_queue_overflow_people"]
+          : ["mean_purchase_wait_min"])].map((key) => KPI_DEFS.find((d) => d.key === key)!).filter((k) => result.kpis[k.key]).map((k) => {
         const s = result.kpis[k.key];
         return (
-          <div key={k.key} className="kpi" title={`${k.label}: ${k.better === "low" ? "lower" : "higher"} is better. ± is the 95 % confidence interval across simulated days.`}>
+          <div key={k.key} className="kpi" title={`${k.label}${k.better === "none" ? "." : `: ${k.better === "low" ? "lower" : "higher"} is better.`} ± is the 95 % confidence interval across simulated days.`}>
             <div className="kpi-label">{k.label}</div>
             <div className="kpi-val">{s?.mean == null ? "–" : s.mean.toFixed(k.digits)}<span>{k.unit}</span></div>
             <div className="kpi-foot">
               {s?.ci95 ? <span>± {s.ci95.toFixed(k.digits)}</span> : <span>&nbsp;</span>}
-              <span className="kpi-better" aria-label={k.better === "low" ? "lower is better" : "higher is better"}>{k.better === "low" ? "↓ better" : "↑ better"}</span>
+              {k.better !== "none" && <span className="kpi-better" aria-label={k.better === "low" ? "lower is better" : "higher is better"}>{k.better === "low" ? "↓ better" : "↑ better"}</span>}
             </div>
           </div>
         );
@@ -651,6 +682,7 @@ function AdvancedApp() {
                 </button>
               </div>
             </div>
+            <PlanBar layout={layout} slot={planOn ? planSlot : null} onSlot={setPlanSlot} onChange={update} />
             <div className="canvas">
               <div className="toolrail" role="toolbar" aria-label="Tools" aria-orientation="vertical">
                 {TOOLS.map((x, i) => (
@@ -663,7 +695,7 @@ function AdvancedApp() {
                   </span>
                 ))}
               </div>
-              <Floorplan layout={layout} selection={selection} onSelect={setSelection} onBeginEdit={beginEdit} onPreview={setLayout}
+              <Floorplan layout={view!} selection={selection} onSelect={setSelection} onBeginEdit={beginEdit} onPreview={preview}
                 editable tool={tool} onDrawShape={drawShape} centerRef={centerRef}
                 onDropEntry={(id, x, y) => { const e = library.find((q) => q.id === id); if (e) placeEntry(e, x, y); }}
                 overlay={("none" as OverlayMode)} period={period} validation={validation} result={null} minute={minute} />
@@ -696,8 +728,11 @@ function AdvancedApp() {
               <button role="tab" aria-selected={rightTab === "sim"} className={rightTab === "sim" ? "on" : ""} onClick={() => setRightTab("sim")}>Simulation</button>
             </div>
             {rightTab === "props" ? (
-              <Inspector layout={layout} selection={selection} validation={validation} templates={templates}
-                onChange={update} onSelect={setSelection} onTool={chooseTool} />
+              <>
+                {planOn && <PlanPanel layout={layout} slot={planSlot!} selection={selection} onChange={update} />}
+                <Inspector layout={view!} selection={selection} validation={planOn ? null : validation} templates={templates}
+                  onChange={commit} onSelect={setSelection} onTool={chooseTool} />
+              </>
             ) : (
             <div className="sim-panel">
               <p className="insp-note">
@@ -759,6 +794,9 @@ function AdvancedApp() {
                 <label className="check">
                   <input type="checkbox" checked={params.playback ?? true} onChange={(e) => setParams({ ...params, playback: e.target.checked })} /> Record the first day for the live view
                 </label>
+                <label className="check" title="How much noise visitors put up with was not measured: the same days are run again with every visitor type tolerating 5 dB less and more, and Results shows the range">
+                  <input type="checkbox" checked={params.robustness ?? true} onChange={(e) => setParams({ ...params, robustness: e.target.checked })} /> Check how much the results depend on noise tolerance (±5 dB)
+                </label>
               </details>
               <button className="btn primary wide big" onClick={runSim} disabled={running || !layout.items.length}>
                 <Icon name="play" size={14} />{running ? `Simulating… ${runSecs} s` : "Run simulation"}
@@ -811,7 +849,8 @@ function AdvancedApp() {
                       overlay={resultOverlay} period={period} validation={null} result={result} minute={period === "morning" ? 60 : period === "lunch" ? 240 : 450} />
                   ) : <div className="empty">Layout snapshot for this run is not available.</div>}
                 </div>
-                <TimeSeriesChart result={result} personas={colourPersonas} />
+                <RunNotes result={result} />
+                <TimeSeriesChart result={result} personas={colourPersonas} food={servesFood(resultLayout ?? layout)} />
                 {result.food && <FoodResults food={result.food} personas={colourPersonas} personaKpis={result.persona_kpis} />}
               </section>
               <aside className="right">
@@ -831,7 +870,8 @@ function AdvancedApp() {
                     <h3>Service points <span className="muted small">lunch 11:00–14:30</span></h3>
                     <ul className="stat-list">
                       {Object.entries(result.servers).map(([fid, sv]) => {
-                        const over = sv.peak_queue > sv.queue_capacity;
+                        // a queue that is too long for a minute is no problem; one that stays too long is
+                        const over = (sv.minutes_over_capacity ?? 0) >= 10;
                         return (
                           <li key={fid}>
                             <div className="stat-name" title={sv.label}>{sv.label}{sv.slot && result.food ? <span className="muted"> · counter {sv.slot}</span> : null}</div>
@@ -839,6 +879,7 @@ function AdvancedApp() {
                               <span className={over ? "bad" : ""} title="Longest queue / people the marked queue area holds"><b>{Math.round(sv.peak_queue)}</b> / {sv.queue_capacity} longest queue</span>
                               <span><b>{Math.round(sv.utilization_lunch_pct)}</b>% busy</span>
                               <span><b>{Math.round(sv.served_people)}</b> served</span>
+                              {over && <span className="bad"><b>{Math.round(sv.minutes_over_capacity)}</b> min a day too long</span>}
                             </div>
                           </li>
                         );
@@ -847,6 +888,7 @@ function AdvancedApp() {
                   </>
                 )}
                 <h3>Who had a good day? <span className="muted small">per persona</span></h3>
+                <div className="outcome-key small muted"><i className="oc-stay" />stayed as planned <i className="oc-loud" />left: too loud <i className="oc-gave" />gave up</div>
                 <ul className="stat-list">
                   {result.persona_kpis.map((pk, i) => {
                     const db = pk.mean_experienced_db;
@@ -855,6 +897,11 @@ function AdvancedApp() {
                       <li key={pk.persona_id}>
                         <div className="stat-name" title={pk.name}>
                           <i className="dot" style={{ background: colourPersonas.find((p) => p.persona_id === pk.persona_id)?.color ?? PERSONA_FALLBACK[i % 8] }} /> {pk.name}
+                        </div>
+                        <div className="outcome" role="img" aria-label={`${(100 - pk.balk_pct - pk.noise_exit_pct).toFixed(0)} % stayed as planned, ${pk.noise_exit_pct.toFixed(0)} % left because it was too loud, ${pk.balk_pct.toFixed(0)} % gave up`}>
+                          <i className="oc-stay" style={{ width: `${Math.max(0, 100 - pk.balk_pct - pk.noise_exit_pct)}%` }} />
+                          <i className="oc-loud" style={{ width: `${pk.noise_exit_pct}%` }} />
+                          <i className="oc-gave" style={{ width: `${pk.balk_pct}%` }} />
                         </div>
                         <div className="stat-chips">
                           <span><b>{pk.visitors.toFixed(0)}</b> visitors</span>
@@ -906,7 +953,8 @@ function AdvancedApp() {
               </div>
             </div>
             <LiveView result={result} layout={resultLayout} personas={colourPersonas} onMinute={setLiveMinute} />
-            {result.dashboard && <div className="live-summary"><DaySummary dashboard={result.dashboard} minute={liveMinute} /></div>}
+            {result.dashboard && <div className="live-summary"><DaySummary dashboard={result.dashboard} minute={liveMinute} />
+              {(result.warnings ?? []).map((x) => <div key={x.persona_id} className="issue warning" role="note">{x.message}</div>)}</div>}
           </main>
         ) : (
           <div className="empty">Nothing to show yet. Open <b>Architect</b> and press <b>Simulate</b>.</div>

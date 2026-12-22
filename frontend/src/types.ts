@@ -106,6 +106,8 @@ export interface Item {
   /** modular chairs set as a ready-made arrangement: "sofa" (pair), "cross" (four single seats), "table" (laid down)
    *  or "desk" (chairs at a laid-down chair); they keep their angle */
   arrangement?: "sofa" | "cross" | "table" | "desk";
+  /** in the storage room in this time slot of the furniture plan */
+  stored?: boolean;
   modules?: [number, number];
 }
 
@@ -124,6 +126,28 @@ export interface Layout {
   preset_tags?: string;
   preset_source?: "architect";
   zone_presets?: ZonePreset[];
+  /** furniture plan by time of day: from each slot's start, staff move, store or change these pieces */
+  schedule?: PlanSlot[];
+  close_minute?: number;
+}
+
+/** Where one piece stands in a time slot of the furniture plan (only what differs from the layout). */
+export interface Placement {
+  x_m?: number;
+  y_m?: number;
+  rotation_deg?: number;
+  /** a modular chair stood up or laid down as a table */
+  form?: "chair" | "table";
+  /** in the storage room: no seats, still blocks the floor where it stands */
+  stored?: boolean;
+}
+
+export interface PlanSlot {
+  /** minutes after opening (0 = 08:00) */
+  start_min: number;
+  label: string;
+  note?: string;
+  placements: Record<string, Placement>;
 }
 
 export interface ZonePreset {
@@ -238,6 +262,10 @@ export interface SimResult {
   dashboard?: Dashboard | null;
   flow_enabled?: boolean;
   items: Record<string, Record<string, number | null>>;
+  /** KPIs of each simulated day, in seed order: runs with the same seeds can be compared day by day */
+  per_seed_kpis?: Record<string, number | null>[];
+  robustness?: Robustness | null;
+  warnings?: RunWarning[];
   door_balks: number;
   grid: { x0: number; y0: number; cell: number; nx: number; ny: number; layers: Record<string, (number | null)[][]>; traffic?: Record<string, (number | null)[][]>; traffic_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number } };
   validation: Validation;
@@ -247,7 +275,25 @@ export interface SimResult {
 export type RunSummary = Pick<
   SimResult,
   "run_id" | "layout_id" | "layout_name" | "created_at" | "params" | "n_seeds" | "kpis" | "persona_kpis" | "telemetry_file"
+  | "per_seed_kpis" | "robustness" | "warnings"
 >;
+
+/** The same days run with visitors tolerating less and more noise (an unmeasured assumption). */
+export interface Robustness {
+  delta_db: number;
+  n_seeds: number;
+  kpis: Record<string, { base: number; less_tolerant: number; more_tolerant: number }>;
+}
+
+/** A visitor type that comes but (almost) never gets a seat, and why. */
+export interface RunWarning {
+  persona_id: string;
+  name: string;
+  task: string;
+  visitors_per_day: number;
+  seated_pct?: number;
+  message: string;
+}
 
 export interface ActivityStep {
   task: string;
@@ -372,6 +418,12 @@ export interface Playback {
   stair_wait?: [number, number][][];
   staff?: Record<string, { name: string; time_factor: number; color?: string }>;
   noise_grid?: { x0: number; y0: number; cell: number; nx: number; ny: number; inside: string[]; every_min: number; frames: number[][] };
+  /** modular chairs changing form: [minute, item, 0 chair / 1 laid down as a table, x, y, rotation] */
+  module_forms?: [number, number, number, number, number, number][];
+  /** what a modular chair looks like and offers in each form */
+  module_specs?: { chair: Partial<Item>; table: Partial<Item> };
+  /** furniture plan by time of day: from each slot's start, every item as it stands then, and the walking grid */
+  slots?: { start: number; label: string; nav: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] }; items: Record<string, Item> }[];
 }
 
 export interface HeatLayer {
