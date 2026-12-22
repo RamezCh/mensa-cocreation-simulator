@@ -261,7 +261,7 @@ Press **Run simulation** (or **Simulate** above the plan). A run takes a few sec
 ## 6. Live view: watch and replay the day
 
 - Press **▶ Play**. Each dot is one person.
-- **Speed:** *Real time* (one simulated second per second, the clock shows seconds), *10×*, *1 min/s*, *5 min/s* or *15 min/s* (the whole day in under 30 seconds).
+- **Speed:** *Real time* (one simulated second per second, the clock shows seconds), *3×*, *10×*, *1 min/s*, *5 min/s* or *15 min/s* (the whole day in under 30 seconds).
 - **Replay any moment:** drag the timeline, type a time into **Go to** (for example 12:47), step with **−10 min / −1 min / +1 min / +10 min**, or use the quick buttons (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30). You can pause, jump and play again as often as you like.
 - **Heatmap** (under the controls):
   - **Traffic (last 15 min)**: where people walked and queued in the 15 minutes before the clock time, along the same paths the dots take. Pale yellow = a few people, red/purple = many.
@@ -273,6 +273,27 @@ Press **Run simulation** (or **Simulate** above the plan). A run takes a few sec
 - The panel on the right shows the clock, people inside, the noise at the seats (average over all seats), whether hot food or only croissants are served, and a live headcount for every journey step.
 - **Modular chairs**: how many stand as chairs and lie as tables right now (section 2.3).
 - **Furniture plan by time of day** (setups with a plan): each time, what staff change, what is in the storage room; click a time to watch the rearrangement (section 2.4).
+
+### The room in 3D
+
+![The hub in 3D](screenshots/live_3d.png)
+
+Press **3D room** next to *2D plan*. It shows the same day, minute and heatmaps as the plan, with one figure per person. The app slows down to 3× so you can follow people; your choice of view is remembered.
+
+| You want to | Do this |
+|---|---|
+| Turn, move, zoom | drag · right-drag (or two fingers) · mouse wheel |
+| Jump to a view | **Overview**, **From above** or **Eye level** (standing in the room) |
+| Follow someone | click them: the camera goes along, and a card says who they are, what they are doing and whether it is too loud for them. Click the floor or ✕ to stop |
+| See the real walls | untick **Cut walls away** (otherwise walls between you and the room are lowered) |
+
+**What you can watch:** people come up the stairs or through the doors, queue, carry trays, sit down with a laptop or food, talk, phone, play table tennis or table soccer. Someone in a big group fetches a chair from another table or the storage room and brings it back later. A modular chair is tipped over into a desk and stood up again. In the setup with a furniture plan, staff (dark shirts) carry the furniture at 11:30 and 15:00.
+
+**Colours** are the same as in the plan: shirts show the journey step (or the persona), tables and seats the noise. Untick *Colour tables by how loud it is there* for natural colours.
+
+**What is decided and what is staged:** where everyone is each minute, what they do and which furniture moves comes from the simulation. Which person of a group carries the chair, the exact second, gestures, faces and clothes are illustration.
+
+If *3D room* is greyed out, the browser has no 3D graphics (WebGL) switched on. The BHT Mensa with 300 people needs a reasonably modern computer.
 
 ### The summary under the plan
 
@@ -362,7 +383,7 @@ With many rows, about 1 in 20 differences looks real by luck alone, so look for 
 
 ## 9. Personas: who visits the Mensa?
 
-**The BHT Mensa and the TU hub use visitors built from student surveys** (sets *bht_mensa* and *tu_hub*). For the BHT Mensa (22 answers): *Student – lunch, then study or group work*, *Bachelor student – lunch with friends*, *Master student – lunch* and *Staff / faculty – lunch break*, with arrival times, group sizes, time per activity, diets, what they buy, budgets and patience taken from the answers. The number of visitors and the noise limits are assumptions. To change them, open **Personas**, load the set, edit and save it under the same name. The ten personas below are the original seed set, used by your own plans.
+**The BHT Mensa and the TU hub use visitors built from student surveys** (sets *bht_mensa* and *tu_hub*). For the BHT Mensa (22 answers): *Student – lunch, then study or group work*, *Bachelor student – lunch with friends*, *Master student – lunch* and *Staff / faculty – lunch break*, with arrival times, group sizes, time per activity, diets, what they buy, budgets and patience taken from the answers. The number of visitors is an assumption. The noise limits are set so that about as many people leave because of noise as the survey suggests (27 %). To change them, open **Personas**, load the set, edit and save it under the same name. The ten personas below are the original seed set, used by your own plans.
 
 A **persona** is a type of visitor. The app comes with ten:
 

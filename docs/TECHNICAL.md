@@ -58,7 +58,7 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 | **Outputs** | Waiting times, balking, seat use, noise levels, early exits due to noise, sales per dish and counter, outcomes per persona and diet, traffic and noise heatmaps, a minute-by-minute replay. |
 | **Built with** | Python (FastAPI, NumPy, SciPy, Pydantic) and TypeScript (React, Vite, SVG). No database, no external services needed at run time. |
 | **Speed** | About 0.15–0.25 s per simulated day for a TU hub setup and 0.6 s for the 1,100-visitor BHT Mensa on one core; days run in parallel (§18). |
-| **Trust level** | Verified (62 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
+| **Trust level** | Verified (63 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
 
 ## 2. System architecture
 
@@ -105,6 +105,7 @@ flowchart LR
 | `backend/app/runner.py` | ~390 | Runs n replications, aggregates KPIs (mean, sd, 95 % CI), heatmaps, food results, telemetry. |
 | `backend/app/main.py` | ~400 | REST API, file storage, serves the built frontend. |
 | `frontend/src/movement.ts` | ~290 | Walkable grid in the browser, A* path finding, smoothing, separation. |
+| `frontend/src/live3d/`, `components/LiveView3D.tsx` | ~1,150 | The 3D view of the live replay (§14.1): people, furniture, room, director, scene. |
 | `frontend/src/components/Dialog.tsx` | ~120 | In-app confirm and text-input dialogs (no browser pop-ups). |
 | `frontend/src/App.tsx`, `components/*` | ~3,400 | Editor, live view, results, menu editor, persona and staff editors. |
 
@@ -115,7 +116,7 @@ backend/
   scripts/        build_samples.py regenerates presets, templates and sample layouts;
                   check_ts_parity.py compares the frontend's seating and routing with the backend's
   storage/        created at run time: saved layouts, personas, menus, runs (not in git)
-  tests/          test_core.py (62 tests)
+  tests/          test_core.py (63 tests)
 frontend/
   src/            App.tsx, api.ts, types.ts, util.ts, movement.ts, components/
 start.ps1 / start.sh   one-command setup, rebuild on change, run
@@ -468,7 +469,7 @@ No random number is drawn. The replay lists every join in `table_joins` (`[start
 
 `chairs_one_side` on an item puts all its chairs on the item's "top" long side (local −y); rotate by 180° for the other side. The TU cafeteria's 1.2 × 0.6 m tables use it: two face to face form a 4-seat block, as in the photos.
 
-**Moving to a quieter seat** (`SeatingMixin.move_to_quieter_seat`): when a seated group's stress runs out (§13), it first looks for a free seat for the whole group that allows what it is doing and is at least 1 dB below its noise limit (`NOISE_MOVE_MARGIN_DB`), and takes one by the same utility and choice rule. This happens once per visit (`MAX_NOISE_MOVES`), and the activity goes on with its remaining time. Only if there is no such seat does the group leave. In the TU hub about 20 people a day move, because the quiet seats are usually taken; at BHT about 150. KPI: *moved to a quieter seat*. That people try this before leaving is an assumption; how often they do was not surveyed.
+**Moving to a quieter seat** (`SeatingMixin.move_to_quieter_seat`): when a seated group's stress runs out (§13), it first looks for a free seat for the whole group that allows what it is doing and is at least 1 dB below its noise limit (`NOISE_MOVE_MARGIN_DB`), and takes one by the same utility and choice rule. This happens once per visit (`MAX_NOISE_MOVES`), and the activity goes on with its remaining time. Only if there is no such seat does the group leave. In the TU hub about 20 people a day move, because the quiet seats are usually taken; at BHT about 110. KPI: *moved to a quieter seat*. That people try this before leaving is an assumption; how often they do was not surveyed.
 
 ### 12.1 Modular chairs that change form
 
@@ -552,6 +553,21 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 - The **traffic heatmap (last 15 min)** routes every move with the same path finder, including each group's own variation of the route (`varyPath`, `routeVariant`), so it shows the paths the dots take; the cells are 0.25 m in rooms up to 400 m² and 0.5 m in larger halls; the **noise heatmap** shows the recorded sound field.
 - **Work per frame is kept small:** routes, positions and colours are worked out once per simulated minute; each frame only moves the dots along their routes. The dots are drawn in their own layer (`LiveDotsSource` in `Floorplan.tsx`), so the rest of the plan is not redrawn every frame, and each minute's traffic grid is kept, so the 15-minute heatmap adds up stored grids instead of routing everyone again.
 - Replay speed goes from real time to 15 simulated minutes per second; you can jump to any minute.
+
+### 14.1 The 3D view
+
+The 3D view replays the same `playback`; the engine knows nothing about it, and no result depends on it. `LiveView` works out each minute once (who stands or sits where at its start and end, and the route between) and hands it to either the plan or the 3D view.
+
+| File in `frontend/src/live3d/` | Job |
+|---|---|
+| `director.ts` | Turns a recorded minute into what each person does second by second. For a `chair_carries` entry it sends a member of the arriving (or leaving) group past the other table or the storage room; for a `module_forms` entry the nearest person tips the chair, as one rigid piece. `Staff` plans the walks of 2–5 helpers for each time slot of the furniture plan. Everything recorded for a minute is finished within it; if the way is too long, people walk faster. |
+| `people.ts` | The figures: hips, spine, head, arms and legs with joint angles per activity, blended over time; steps follow the distance walked. One instanced mesh per body part, so 300 people need about 25 draw calls. |
+| `furniture.ts` | A model per piece of furniture, seat positions and which way people face. The seat positions are the plan's (`chairSpots`, `sitOnSpots`). |
+| `room.ts` | Floor, walls, windows, curtains, doors that open, stairs, counters and machines from the layout's features. |
+| `scene.ts` | Camera, light by time of day, wall cutaway, labels, following a person. |
+
+- **Not in the recording, so staged:** which member of a group carries a chair, the second within the minute, gestures, looks. Single chairs have no direction in the layout; they face the nearest stage or table tennis table.
+- **Cost:** three.js and the 3D code are a separate file (about 160 kB compressed), loaded on first use. With 313 people in the BHT hall a frame takes about 5 ms of computing and 1.4 million triangles including shadows (measured in Chromium, 22 December 2026; the time on the graphics card depends on the device). When paused, it only draws after a change.
 
 ---
 
@@ -674,13 +690,13 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 ## 17. Verification, validation and calibration status
 
-**Verification (does the code do what the model says?)** – 62 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
+**Verification (does the code do what the model says?)** – 63 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
 
 | Area | What is tested |
 |---|---|
 | Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, round-table collisions, sample layouts valid |
 | Engine invariants | **determinism** (same seed → same result) and **conservation of people** (everyone who arrives ends in exactly one final state) |
-| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups, study seats want a surface, varied walking routes stay walkable and short, seat choice is not always the single best but reproducible, modular chairs are only laid down where they fit and someone sits at their open side and are put back, a desk table becomes the third chair for a group of three, the furniture plan stores and moves furniture and keeps the storage aisle free, several runs are deleted at once, runs report robustness and unservable visitors, the room level is the average over seats, people look for a quieter seat before leaving, the summary follows the furniture plan and does not call a loud room calm, the noise map follows furniture that moves, intervals use Student's t |
+| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups, study seats want a surface, varied walking routes stay walkable and short, seat choice is not always the single best but reproducible, modular chairs are only laid down where they fit and someone sits at their open side and are put back, a desk table becomes the third chair for a group of three, the furniture plan stores and moves furniture and keeps the storage aisle free, several runs are deleted at once, runs report robustness and unservable visitors, the room level is the average over seats, people look for a quieter seat before leaving, the summary follows the furniture plan and does not call a loud room calm, the noise map follows furniture that moves, intervals use Student's t, no queue starts behind an inner wall |
 | Menus | parser on real JSON-LD structure, diet / pork / fish / half portions, counter placement, groups split and regroup, vegans without a vegan dish find nothing, budgets limit purchases, menu API |
 | Output | playback frames consistent, heatmap grids, seating style rules, no furniture on walkable floor, API round-trip |
 
@@ -691,7 +707,7 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 **Calibration (are the numbers right?)** – **partly.** From the two student surveys (§7): arrival times, group sizes, time per activity, diet mix, budgets, patience and seat preferences. Still not measured: arrival counts, service times, emission levels and noise tolerance in dB.
 
-**The one check on noise tolerance** comes from the BHT survey: 6 of 22 answers (27 %) name "too loud" as what most often makes them leave early. The model has about 50 % of BHT visitors leave for noise, and about 27 % when every visitor tolerates 5 dB more. That suggests the assumed BHT limits are about 5 dB too strict. The two shares are not the same thing (a reason people name against a share of visits) and 22 answers are few, so the limits were **not** changed; `calibrate_bht_noise.py` fits them once the hall has been measured. The TU survey has no such question.
+**Noise tolerance at the BHT is fitted to the survey, not measured.** 6 of 22 answers (27 %) name "too loud" as what most often makes them leave early. With the first estimate of the limits the model had 50 % of BHT visitors leave for noise. Since 22 December 2026 all BHT limits are 5 dB higher (`SURVEY_SHIFT_DB` in `build_bht_personas.py`), which gives 27 % (+4 dB: 31 %, +6 dB: 21 %). The two shares are not the same thing (a reason people name against a share of visits), 22 answers are few, and the fit rests on the assumed loudness of the hall. `calibrate_bht_noise.py` replaces the value once the hall has been measured. Because it is fitted, the 27 % is no evidence that the model is right. The TU survey has no such question, so the hub's limits are unchanged.
 
 Next steps:
 1. a door or turnstile count per 15 minutes (arrival curve),
@@ -740,6 +756,7 @@ Measured on one core of a cloud machine, 22 December 2026; with parallel days (b
 | Python standard library | `dataclasses` (agents), `deque` (queues), `re` / `json` / `urllib` (menu import) | no extra dependencies |
 | **React 18 + TypeScript** | the whole UI; `types.ts` mirrors the Pydantic schemas | type safety for a data-heavy UI |
 | **Vite** | dev server, production build | ~1 s builds |
+| **three.js** | the 3D view (WebGL) | instanced meshes, shadows and camera control ready-made; loaded only when the 3D view is opened |
 | **SVG** | floor plan, people, heatmaps, charts; the `viewBox` is in metres | no coordinate conversions, crisp at any zoom |
 | own `movement.ts` | A*, smoothing, separation | works directly on the grid the backend records |
 
@@ -813,24 +830,24 @@ All shipped setups with their own visitors, 20 replications, base seed 42, 22 De
 |---|---|---|---|---|---|---|---|
 | Quiet and active | 37 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 173 ± 12 | 282 ± 8 | 60.6 ± 0.7 |
 | … modular chairs | 37 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 171 ± 11 | 279 ± 7 | 60.6 ± 0.7 |
-| … modular sofa and cross | 35 | 70 ± 3 | 36 ± 3 | 73 ± 2 | 157 ± 9 | 267 ± 7 | 61.1 ± 0.7 |
+| … modular sofa and cross | 35 | 70 ± 3 | 36 ± 3 | 73 ± 2 | 157 ± 9 | 267 ± 7 | 61.2 ± 0.7 |
 | … modular desks | 35 | 72 ± 3 | 37 ± 3 | 73 ± 2 | 160 ± 11 | 270 ± 5 | 61.3 ± 0.7 |
 | … furniture plan by time of day | 23 / 25 / 37 | 52 ± 2 | 22 ± 2 | 80 ± 1 | 163 ± 7 | 250 ± 6 | 57.5 ± 0.7 |
 | Co-working | 52 | 88 ± 2 | 53 ± 1 | 64 ± 1 | 146 ± 5 | 279 ± 8 | 67.1 ± 0.5 |
-| Co-working, modular chairs | 52 | 93 ± 1 | 52 ± 1 | 69 ± 1 | 199 ± 6 | 339 ± 9 | 64.8 ± 0.5 |
+| Co-working, modular chairs | 52 | 93 ± 1 | 52 ± 1 | 69 ± 1 | 199 ± 6 | 339 ± 9 | 64.9 ± 0.5 |
 | Group and focused work | 27 | 60 ± 1 | 40 ± 1 | 63 ± 1 | 185 ± 5 | 261 ± 3 | 61.6 ± 0.4 |
-| Live music | 31 | 57 ± 2 | 16 ± 1 | 84 ± 1 | 107 ± 6 | 232 ± 5 | 60.9 ± 0.4 |
-| Live music, modular sofas | 31 | 55 ± 2 | 16 ± 1 | 84 ± 1 | 109 ± 6 | 223 ± 4 | 60.5 ± 0.5 |
-| Games and recreation | 26 | 40 ± 2 | 9 ± 1 | 88 ± 1 | 82 ± 4 | 176 ± 4 | 57.7 ± 0.5 |
+| Live music | 31 | 57 ± 2 | 16 ± 1 | 85 ± 1 | 106 ± 6 | 232 ± 5 | 61.0 ± 0.5 |
+| Live music, modular sofas | 31 | 55 ± 2 | 16 ± 1 | 84 ± 1 | 109 ± 6 | 223 ± 4 | 60.6 ± 0.5 |
+| Games and recreation | 26 | 40 ± 2 | 9 ± 1 | 88 ± 1 | 82 ± 4 | 176 ± 5 | 57.7 ± 0.5 |
 | Talks and presentations | 27 | 39 ± 2 | 2 ± 0 | 97 ± 0 | 166 ± 5 | 200 ± 5 | 50.2 ± 0.3 |
-| BHT Mensa | 274 | 94 ± 1 | 50 ± 2 | 61 ± 1 | 61 ± 4 | 556 ± 8 | 60.4 ± 0.2 |
+| BHT Mensa | 274 | 85 ± 2 | 27 ± 2 | 76 ± 1 | 128 ± 7 | 645 ± 11 | 61.9 ± 0.2 |
 
 *Quiet enough* is the share of seated time within the person's own noise limit. *Empty room* has no seats and is left out.
 
 **Reading the results:**
 - **Compare setups made for the same purpose.** The architect's scenarios have different numbers of seats, allow different activities and get a different mix of visitors. *Talks and presentations* is quiet because its audience area is a calm area where nobody talks, and for the same reason it turns away most people who come for a break or a meetup.
 - **Modular chairs** do as well as the drawn furniture in *Quiet and active* (no difference larger than chance). In *Co-working* the modular version has the same 52 seats and does better: more people find a seat, and there are more hours of use.
-- **BHT:** noise is the main loss, not seats. Waits are short on average (3.8 min, 90 % under 6.5 min), with about 21 ± 5 people standing outside the marked queue areas at the worst moment. Its noise exits are probably too high (§17).
+- **BHT:** noise (27 % leave) and seats (15 % give up) both cost visitors. The noise share is fitted to the survey (§17); with 5 dB stricter limits it was 50 %, and 6 % gave up. Waits are short on average (3.7 min, 90 % under 6.5 min), with about 15 ± 4 people standing outside the marked queue areas at the worst moment.
 
 ### 21.4 What the results depend on: one-at-a-time tests
 
@@ -839,18 +856,18 @@ All shipped setups with their own visitors, 20 replications, base seed 42, 22 De
 | Change | Found a seat (points) | Left: too loud (points) | Study h | Hours of use |
 |---|---|---|---|---|
 | Visitors tolerate 5 dB more noise (assumption) | **−13.0 ± 2.2** | **−21.2 ± 2.7** | **+44.5 ± 6.9** | **+33.5 ± 5.2** |
-| Visitors tolerate 5 dB less noise (assumption) | −2.5 ± 2.7 | **+3.5 ± 3.0** | **−26.8 ± 7.4** | **−30.3 ± 4.3** |
+| Visitors tolerate 5 dB less noise (assumption) | −2.2 ± 2.7 | **+3.9 ± 3.3** | **−26.4 ± 6.8** | **−30.7 ± 4.4** |
 | Visitors put up with noise twice as long (assumption) | **−13.4 ± 2.4** | **−19.4 ± 2.9** | **+39.1 ± 9.8** | **+29.2 ± 6.1** |
-| 25 % fewer visitors (assumption) | **+7.4 ± 3.4** | −1.9 ± 4.1 | **−19.9 ± 12.8** | **−28.1 ± 7.9** |
-| No evening meetups | +1.3 ± 2.3 | **−3.5 ± 1.9** | **+11.1 ± 5.1** | **−28.8 ± 4.7** |
+| 25 % fewer visitors (assumption) | **+7.4 ± 3.4** | −1.7 ± 4.1 | **−19.9 ± 12.8** | **−28.3 ± 7.9** |
+| No evening meetups | +1.2 ± 2.3 | **−3.6 ± 1.9** | **+10.6 ± 5.2** | **−29.3 ± 4.7** |
 | Zoned event chairs + ceiling panels | **−9.3 ± 2.1** | **−12.5 ± 2.6** | **+25.0 ± 8.4** | +0.4 ± 5.9 |
-| Ceiling panels | **−2.2 ± 1.9** | **−5.3 ± 2.1** | **+12.9 ± 6.4** | **+16.0 ± 4.4** |
+| Ceiling panels | **−2.3 ± 2.0** | **−5.3 ± 2.1** | **+13.3 ± 6.3** | **+15.6 ± 4.4** |
 | Event chairs zoned: front rows loud, back rows calm | **−6.2 ± 2.7** | **−7.7 ± 3.6** | **+8.4 ± 7.5** | **−12.3 ± 5.6** |
 | Group work allowed on event chairs | +1.0 ± 1.5 | +1.6 ± 1.7 | **+5.3 ± 4.9** | **+5.5 ± 4.8** |
 | Whole event area marked loud | −0.2 ± 1.9 | −0.6 ± 2.4 | −1.2 ± 5.0 | +2.1 ± 4.0 |
 | High backs block no sound | +0.3 ± 0.6 | +0.6 ± 1.0 | −0.8 ± 1.8 | −0.1 ± 0.9 |
 
-- **Assumptions move the results more than any design change.** Noise tolerance and patience shift study time by 27 to 44 hours a day, the strongest design change (zoning with ceiling panels) by 25.
+- **Assumptions move the results more than any design change.** Noise tolerance and patience shift study time by 26 to 44 hours a day, the strongest design change (zoning with ceiling panels) by 25.
 - **Ceiling panels** add study time and hours of use, and do so with visitors 5 dB more or less tolerant too (+10 to +15 h and +9 to +16 h).
 - **Zoning** (event chairs: front rows loud, back rows calm) adds study time at all three tolerances (+8 to +23 h), but fewer visitors find a seat and hours of use fall (−7 to −12 h): it shifts use from socialising to study.
 - **The high backs** of the modular chairs have no measurable effect on noise: two sides stay open.
@@ -880,7 +897,7 @@ All shipped setups with their own visitors, 20 replications, base seed 42, 22 De
 Choosing between layout and service options for a Mensa that should also work as a study and co-creation space: where to put quiet zones, how many cashiers, which counter serves what, how many seats of which type. Success means a layout that keeps balking and waits low at the lunch peak *and* keeps studiers from leaving because of noise, at similar seat counts and cost. The tool makes those trade-offs visible before anything is moved.
 
 **How do you know the results are right?**
-We separate three questions. *Verification:* 62 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
+We separate three questions. *Verification:* 63 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
 
 **What exactly is random, and could a lucky draw make layout A look better than B?**
 §15 lists every random draw. Each replication uses its own seed, and two layouts run with the same base seed get **identical visitors** (common random numbers), so arrival luck cancels out. Remaining randomness (service times, choices) is averaged over 20+ replications and shown as 95 % confidence intervals. To compare two layouts use the paired difference in Compare, not the two separate intervals: it is taken day by day and says whether the difference is larger than chance.

@@ -52,7 +52,7 @@ It does three things and repeats the last two once, because they affect each oth
 
 1. **Background level** of the room = your `empty` readings.
 2. **How quickly sound fades with distance** (`absorption_gamma`, lower = louder hall) is tuned until the simulated level (average over all seats) at your measured times matches your readings on average.
-3. **The visitors' noise limits** are shifted up or down together until as many people leave because of noise as in the survey (6 of 22 answers name "too loud" as a reason to leave early, 27 %). With today's estimates the model has about 50 % leave, and 27 % when visitors tolerate about 5 dB more, so expect the limits to go up.
+3. **The visitors' noise limits** are shifted up or down together until as many people leave because of noise as in the survey (6 of 22 answers name "too loud" as a reason to leave early, 27 %). Until then the limits are 5 dB above the first estimate, which gives that 27 % with the assumed loudness of the hall; the measurement replaces this value.
 
 The result is saved in `backend/app/data/calibration_bht_mensa.json` (with a table of measured vs simulated level per time) and the BHT Mensa layout and visitors are rebuilt with it. Commit that file and the measurement CSV together.
 

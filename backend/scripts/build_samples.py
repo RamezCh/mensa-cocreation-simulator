@@ -391,7 +391,7 @@ def tu_room():
         {"id": "M7", "type": "station", "station_kind": "vending", "label": "Snack machine (entrance)",
          "x": 9.82, "y": 7.45, "rotation_deg": 90, "width_m": 0.9, "depth_m": 0.8, "queue_dir_deg": 0, "queue_capacity": 4},  # the line still leaves over 1 m free in front of the main door
         {"id": "M4", "type": "station", "station_kind": "coffee", "label": "Coffee machine",
-         "x": 8.4, "y": 8.37, "rotation_deg": 0, "width_m": 0.65, "depth_m": 0.6,   # back against the storage wall "queue_dir_deg": 270,
+         "x": 8.4, "y": 8.37, "rotation_deg": 0, "width_m": 0.65, "depth_m": 0.6, "queue_dir_deg": 270,   # back against the storage wall, people stand in the lounge
          "service_s_per_person": 40, "queue_capacity": 5},
         {"id": "C1", "type": "column", "label": "Concrete column", "x": 5.17, "y": 0.42, "radius_m": 0.31, "width_m": 0.625},
         {"id": "W1", "type": "window_wall", "label": "Glass facade (north)", "x1": TU_R, "y1": 0.0, "x2": round(TU_W - TU_R, 2), "y2": 0.0},

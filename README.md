@@ -6,7 +6,7 @@ Draw a university Mensa (the room, the counters, the tables) and the simulator p
 
 It ships with the **BHT Mensa** and the **TU Co-Creation Hub (the former TU Mensa Cafeteria, room 070)**, traced from their floor plans, photos and the architect's drawings, and uses **real menus** from the studierendenWERK BERLIN website for BHT. The TU hub has no food service; it tests co-working set-ups, including **modular high-back chairs** that visitors turn into desks or extra seats, and a **furniture plan by time of day** with a storage room.
 
-![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20Vite-0f6fde) ![tests](https://img.shields.io/badge/tests-62%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
+![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20three.js-0f6fde) ![tests](https://img.shields.io/badge/tests-63%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
 
 ![Live view of the TU Co-Creation Hub (Quiet and active, modular chairs) at 12:30](docs/screenshots/live_view.png)
 
@@ -41,6 +41,7 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
 | **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups for whom it stays too loud first look for a quieter seat, then leave. |
 | **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles (not everyone takes the exact shortest line), traffic and noise heatmaps. |
+| **3D room** | The same day in 3D: people walk in, sit down, work, eat, talk, queue and carry trays; they fetch chairs and tip modular chairs into desks, and staff rearrange the furniture. Turn, zoom, stand in the room at eye level, or click a person to follow them. |
 | **Modular furniture** | Modular high-back chairs as single seats, sofas, crosses, desks or joined tables. In every layout visitors stand a laid-down chair up when seats are short and lay a free one down as a desk where it fits, and put it back when they leave. |
 | **Furniture plan by time of day** | Staff rearrange the furniture at set times (for example study desks in the morning, event rows in the evening), with a storage room that keeps an aisle free. Edit the plan in the Architect view; watch staff carry the furniture in the live view. |
 | **Results** | Who finds a seat, who gives up, who leaves because it is too loud, how much of the seated time is quiet enough, hours of use, waits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Every run also shows how much it rests on visitors' noise tolerance (±5 dB) and flags visitor types who can never find a seat. |
@@ -68,6 +69,8 @@ All screenshots show the TU Co-Creation Hub, *Quiet and active (modular chairs)*
 |---|---|
 | ![Layout editor](docs/screenshots/design.png) | ![Traffic and noise heatmap](docs/screenshots/live_heatmap.png) |
 | **Architect:** event seating, curtained study nooks and the lounge | **Live heatmap:** walking routes and noise at 12:30 |
+| ![The hub in 3D](docs/screenshots/live_3d.png) | ![In the room at eye level](docs/screenshots/live_3d_eye_level.png) |
+| **3D room:** the same minute as in the plan, one figure per person | **3D at eye level:** standing in the room |
 | ![Where people walk](docs/screenshots/results_traffic.png) | ![Personas](docs/screenshots/personas.png) |
 | **Results:** where people walk, averaged over the simulated days | **Personas:** the hub's visitor types, their arrival times, tasks and seat preferences |
 | ![Compare layouts](docs/screenshots/compare.png) | ![Summary of the day](docs/screenshots/day_summary.png) |
@@ -174,9 +177,10 @@ npm run dev
 
 ## Status and limitations
 
-- The model is **verified** by automated tests but **not yet calibrated** against counts from the real Mensas. Persona numbers, service times and noise levels are informed estimates. Use it to **compare options under the same assumptions**; absolute numbers will improve with door-count and till data. The visitor types now come from two student surveys (22 BHT Mensa and 20 TU hub answers); visitor numbers and noise tolerance are still assumptions. For the BHT Mensa the noise limits look about 5 dB too strict ([TECHNICAL.md §17](docs/TECHNICAL.md#17-verification-validation-and-calibration-status)), so read its share of people leaving for noise as an upper estimate.
+- The model is **verified** by automated tests but **not yet calibrated** against counts from the real Mensas. Persona numbers, service times and noise levels are informed estimates. Use it to **compare options under the same assumptions**; absolute numbers will improve with door-count and till data. The visitor types now come from two student surveys (22 BHT Mensa and 20 TU hub answers); visitor numbers and noise tolerance are still assumptions. For the BHT Mensa the noise limits are set so that as many people leave because of noise as the survey suggests ([TECHNICAL.md §17](docs/TECHNICAL.md#17-verification-validation-and-calibration-status)); they are not measured.
 - Walking time between counters doesn't delay anyone in the simulation (it is shown in the replay only), and queues don't physically block aisles.
 - Results saved before 22 December 2026 use older noise measures. Run a layout again before comparing it with new runs.
+- The 3D view stages what the simulation decided minute by minute: who of a group fetches a chair, gestures and the seconds in between are illustration, not results.
 - A modular chair laid down as a table is placed only where it fits and leaves a way past, but walking routes are not recalculated around it.
 - The furniture plan by time of day is a test feature, used in one setup (*Quiet and active (furniture plan by time of day)*).
 - Layout details marked as estimated (exact counter positions, number of lifts, service times) can be corrected in the editor.

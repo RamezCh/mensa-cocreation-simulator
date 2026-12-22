@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
 import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource, type LiveDot, type PlanMark } from "./Floorplan";
@@ -6,6 +6,11 @@ import { NoiseLegend, RampLegend } from "./Legends";
 import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, type NavGrid, type Pt } from "../movement";
 import { describeChanges, itemsAt, slotIndex, storageSummary } from "../furniturePlan";
 import { Icon } from "../icons";
+import type { MinuteInput, Spot } from "../live3d/director";
+import type { PersonInfo } from "./LiveView3D";
+
+// three.js is only loaded when someone opens the 3D view
+const LiveView3D = lazy(() => import("./LiveView3D"));
 
 interface Props {
   result: SimResult;
@@ -18,11 +23,13 @@ type Entry = { state: number; x: number; y: number; item: number; extra: number 
 
 const SPEEDS = [
   { v: 1 / 60, label: "Real time", hint: "1 simulated second per second" },
+  { v: 1 / 20, label: "3×", hint: "3 simulated seconds per second: good for following people in 3D" },
   { v: 1 / 6, label: "10×", hint: "10 simulated seconds per second" },
   { v: 1, label: "1 min/s", hint: "1 simulated minute per second" },
   { v: 5, label: "5 min/s", hint: "the whole day in about 80 seconds" },
   { v: 15, label: "15 min/s", hint: "the whole day in under 30 seconds" },
 ];
+const prefers3d = () => { try { return localStorage.getItem("live-view") === "3d"; } catch { return false; } };
 type Heat = "none" | "traffic" | "noise" | "both";
 const TRAFFIC_WINDOW_MIN = 15;
 /** Simulated minutes a carried chair takes on screen, and a modular chair to turn. */
@@ -53,8 +60,8 @@ function seatBits(mask: number): number[] {
   return out;
 }
 
-type Target = { p: Pt; gi: number; k: number };
-type Mover = { key: string; gi: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string };
+type Target = Spot & { gi: number; k: number };
+type Mover = { key: string; gi: number; k: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string; a?: Target; b?: Target };
 const frac = (x: number) => x - Math.floor(x);
 
 export default function LiveView({ result, layout, personas, onMinute }: Props) {
@@ -64,13 +71,32 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(!!pb);
   useEffect(() => { setT(0); setPlaying(!!result.playback); }, [result.run_id]);
-  const [speed, setSpeed] = useState(5);
+  const [speed, setSpeed] = useState(() => (prefers3d() ? 1 / 20 : 5));
   const machinesOnly = useMemo(() => !servesFood(layout.room.features), [layout]);
   const [heatMode, setHeatMode] = useState<Heat>("traffic");
   const [colorBy, setColorBy] = useState<"step" | "persona">("step");
   const [showNoise, setShowNoise] = useState(true);
   const tRef = useRef(t);
   tRef.current = t;
+  // 2D plan or 3D room; the choice is remembered in this browser
+  const [mode3d, setMode3d] = useState(prefers3d);
+  const [no3d, setNo3d] = useState(false);
+  const is3d = mode3d && !no3d;
+  const speed2d = useRef<number | null>(mode3d ? 5 : null);
+  const show3d = (on: boolean) => {
+    setMode3d(on);
+    try { localStorage.setItem("live-view", on ? "3d" : "2d"); } catch { /* private window */ }
+    // at 5 minutes a second nobody can be seen walking: slow down for 3D, and go back to the old speed after
+    if (on && !is3d && speed > 1 / 6) { speed2d.current = speed; setSpeed(1 / 20); }
+    if (!on && speed2d.current != null) { setSpeed(speed2d.current); speed2d.current = null; }
+  };
+  // the 3D view draws more often than this component renders: it asks for the time in between
+  const stamp = useRef({ t, at: 0, playing: false, speed });
+  if (stamp.current.t !== t || stamp.current.playing !== playing || stamp.current.speed !== speed) stamp.current = { t, at: performance.now(), playing, speed };
+  const timeNow = useCallback(() => {
+    const s = stamp.current;
+    return { t: s.playing ? s.t + ((performance.now() - s.at) / 1000) * s.speed : s.t, playing: s.playing };
+  }, []);
 
   const frames = useMemo(() => {
     if (!pb) return [] as Map<number, Entry>[];
@@ -294,10 +320,10 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const out = new Map<string, Target>();
       const F = frames[m];
       const taken = new Set<number>();
-      const standing: { key: string; gi: number; k: number; p: Pt }[] = [];
+      const standing: { key: string; gi: number; k: number; p: Pt; q?: Pt; state: string }[] = [];
       let ex: number[] | null = null;
       for (const [gi, e] of F) {
-        const size = pb.groups[gi][1];
+        const size = pb.groups[gi][1], state = states[e.state];
         if (e.item >= 0 && items[e.item]) {
           if (!ex) {
             ex = new Array<number>(items.length).fill(0);
@@ -307,18 +333,17 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           const it = items[e.item];
           const cluster = joinedAt(gi, m);
           const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
-          const spots = cluster
-            ? cluster.flatMap((i) => {
-              const ci = items[i];
-              if (!ci) return [];
-              const nI = Math.max(1, seatsNow(ci, m, ex?.[i] ?? 0));
-              return seatingStyle(ci) === "none" ? sitOnSpots(ci, nI) : chairSpots(ci, nI);   // a seat itself: sit on it
-            })
-            : seatingStyle(it) === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
+          const spots = (cluster ?? [e.item]).flatMap((i) => {
+            const ci = items[i];
+            if (!ci) return [];
+            const nI = cluster ? Math.max(1, seatsNow(ci, m, ex?.[i] ?? 0)) : n;
+            const ps = seatingStyle(ci) === "none" ? sitOnSpots(ci, nI) : chairSpots(ci, nI);   // a seat itself: sit on it
+            return ps.map((p, b) => ({ p: p as Pt, item: i, b, n: nI }));
+          });
           const here = bits.length ? bits.length : size;
           for (let k = 0; k < here; k++) {
             const b = bits[k] ?? k;
-            out.set(`${gi}_${k}`, { p: spots[b % spots.length], gi, k });
+            out.set(`${gi}_${k}`, { ...spots[b % spots.length], gi, k, state });
           }
           continue;
         }
@@ -332,13 +357,13 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           for (let k = 0; k < size; k++) {
             const s1 = Math.max(0, s0 + 0.6 * (k - (size - 1) / 2));
             const a1 = Math.min(s1, bend), b1 = Math.max(0, s1 - bend);
-            standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1] });
+            standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1], q: s1 <= bend ? q : t, state });
           }
           continue;
         }
         for (let k = 0; k < size; k++) {
           const off = 0.6 * (k - (size - 1) / 2);
-          standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off] });
+          standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off], q: sv?.qdir, state });
         }
       }
       for (const s of standing) {
@@ -349,7 +374,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           taken.add(c);
           taken.add(c + 1); taken.add(c - 1); taken.add(c + nav.nx); taken.add(c - nav.nx);
         }
-        out.set(s.key, { p, gi: s.gi, k: s.k });
+        out.set(s.key, { p, gi: s.gi, k: s.k, item: -1, b: 0, n: 1, q: s.q, state: s.state });
       }
       if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
       targetCache.current.set(m, out);
@@ -400,7 +425,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const L = moved ? pathLength(path) : 0;
       const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
       const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
-      movers.push({ key, gi, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888" });
+      movers.push({ key, gi, k, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888", a, b });
     }
     return { counts, movers };
   }, [pb, T, frames, m0, m1, layout, navAt, finderAt, itemsFor, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
@@ -409,7 +434,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   const dotSource = useMemo(() => new LiveDotsSource(), []);
   const tau = (t - m0) * 60;
   const dots = useMemo(() => {
-    if (!minuteState) return [];
+    if (!minuteState || is3d) return [];
     const placed: { k: string; x: number; y: number; c: string; moving: boolean }[] = [];
     for (const mv of minuteState.movers) {
       const d = Math.min(mv.L, Math.max(0, (tau - mv.delay) * mv.v));
@@ -421,7 +446,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const nm = navAt(m0);
     if (nm) separate(placed, nm);
     return placed.map(({ k, x, y, c }) => ({ k, x, y, c }));
-  }, [minuteState, tau, navAt, m0]);
+  }, [minuteState, is3d, is3d ? 0 : tau, navAt, m0]);
   // Chairs being carried: from a nearby table or the storage room to a group's table, and back when it leaves.
   // Each carry walks the real route and takes CARRY_MIN simulated minutes on screen.
   const carryPaths = useMemo(() => {
@@ -552,6 +577,22 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     return out;
   }, [planSlots, pb, mNow, itemsFor]);
   const heatLayers = useMemo(() => [noiseLayer, trafficLayer].filter((l): l is HeatLayer => !!l), [noiseLayer, trafficLayer]);
+  // The 3D view: the same minute as the plan, plus who sits where and which chairs change hands.
+  const minute3d = useMemo<MinuteInput | null>(() => (!is3d || !pb || !minuteState ? null : {
+    m0, pb, layout, moves: minuteState.movers, itemsA: itemsFor(m0), itemsB: itemsFor(m1), extra: chairExtra, finder: finderAt(m0), nav: navAt(m0), mensa: !machinesOnly,
+    rotOf: (i, m) => turnPlans.find((r) => r.i === i && r.t0 <= m && m < r.t1)?.to,
+  }), [is3d, pb, layout, minuteState, m0, m1, itemsFor, chairExtra, finderAt, navAt, machinesOnly, turnPlans]);
+  const personInfo = useCallback((key: string): PersonInfo | null => {
+    const mv = minuteState?.movers.find((q) => q.key === key), gi = mv?.gi;
+    if (!pb || !mv || gi == null) return null;
+    const pk = result.persona_kpis[pb.groups[gi][0]], s = mv.a ?? mv.b, item = s?.item ?? -1, e = frames[m0].get(gi);
+    const server = e && e.item < 0 && e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
+    const step = s ? JOURNEY.find((j) => j.key === journeyStep(s.state, server, machinesOnly))?.label ?? "" : "";
+    return {
+      who: pk?.name ?? "Visitor", color: mv.color, group: pb.groups[gi][1], limit: pk?.noise_limit_db ?? null, db: item >= 0 ? pb.item_db[m0]?.[item] ?? null : null,
+      doing: !mv.a ? "Coming in" : !mv.b ? `${step}, then leaving` : step,
+    };
+  }, [minuteState, pb, result, frames, m0, machinesOnly]);
   const noSelect = useCallback(() => {}, []);
 
   if (!pb || !T || !minuteState)
@@ -615,6 +656,12 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           ))}
         </div>
         <div className="live-jumps">
+          <span className="muted small">View:</span>
+          <div className="seg" role="group" aria-label="View">
+            <button className={is3d ? "" : "on"} onClick={() => show3d(false)}>2D plan</button>
+            <button className={is3d ? "on" : ""} onClick={() => show3d(true)} disabled={no3d}
+              title={no3d ? "This browser can't show 3D (WebGL is off or not supported)" : "Walk through the same day in 3D"}>3D room</button>
+          </div>
           <span className="muted small">Heatmap:</span>
           <div className="seg" role="group" aria-label="Heatmap">
             <button className={heatMode === "none" ? "on" : ""} onClick={() => setHeatMode("none")}>None</button>
@@ -633,13 +680,18 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
               {heatMode === "both" && <RampLegend title="People walking (purple on top)" low="few" high="many" colors={[0.1, 0.4, 0.7, 1].map((v) => { const c = trafficOverlayRgba(v); return `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`; })} />}
             </div>
           )}
-          <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
+          {is3d && minute3d ? (
+            <Suspense fallback={<div className="live3d live3d-loading muted">Building the room…</div>}>
+              <LiveView3D key={result.run_id} layout={layout} pb={pb} minute={minute3d} items={shownLayout.items} liveDb={showNoise ? dbNow : null} heat={heatLayers}
+                slots={planSlots} itemsAt={itemsFor} finderAt={finderAt} time={timeNow} info={personInfo} onFail={() => setNo3d(true)} />
+            </Suspense>
+          ) : <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
-            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} marks={planMarks} />
+            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} marks={planMarks} />}
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
-          <span className="muted">Each dot is one person · one simulated day (seed {pb.seed})</span>
+          <span className="muted">{is3d ? "Each figure is one person; the shirt colour is the dot colour" : "Each dot is one person"} · one simulated day (seed {pb.seed})</span>
         </div>
       </div>
 
@@ -722,7 +774,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
         )}
 
         <h3>The visitor journey</h3>
-        <p className="muted small">Live headcount at every step. Dot colours on the map match.</p>
+        <p className="muted small">Live headcount at every step. {is3d ? "Shirt colours match." : "Dot colours on the map match."}</p>
         <ol className="journey">
           {steps.map((j, i) => (
             <li key={j.key}>
@@ -738,7 +790,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           ? "Steps 3–5 (eat, study, talk) are the time spent at a table or in the lounge. Many visitors skip the machines and go straight to a seat."
           : "Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue."}</p>
 
-        <h3>Dot colour</h3>
+        <h3>{is3d ? "Shirt colour" : "Dot colour"}</h3>
         <div className="seg">
           <button className={colorBy === "step" ? "on" : ""} onClick={() => setColorBy("step")}>Journey step</button>
           <button className={colorBy === "persona" ? "on" : ""} onClick={() => setColorBy("persona")}>Who (persona)</button>

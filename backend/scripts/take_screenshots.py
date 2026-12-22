@@ -53,7 +53,7 @@ PEAK = "12:30"                        # busiest time of the day in the hub
 
 def main():
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])   # 3D without a graphics card
         page = browser.new_page(viewport=VIEW)
 
         run_simulation(page, LAYOUT)
@@ -68,6 +68,17 @@ def main():
         page.get_by_role("button", name="Traffic + noise").click()
         page.wait_for_timeout(1500)
         shot(page, "live_heatmap.png")
+
+        page.get_by_role("button", name="None", exact=True).click()
+        page.get_by_role("button", name="3D room").click()
+        page.wait_for_selector(".live3d canvas")
+        page.wait_for_timeout(4000)
+        shot(page, "live_3d.png")
+        page.get_by_role("button", name="Eye level").click()
+        page.wait_for_timeout(5000)
+        page.locator(".live3d").screenshot(path=str(OUT / "live_3d_eye_level.png"))
+        print("saved", OUT / "live_3d_eye_level.png")
+        page.get_by_role("button", name="2D plan").click()
 
         nav(page, "Results")
         page.wait_for_timeout(1500)

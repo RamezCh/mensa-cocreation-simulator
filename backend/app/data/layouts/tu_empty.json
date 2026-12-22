@@ -560,6 +560,7 @@
         "rotation_deg": 0,
         "width_m": 0.65,
         "depth_m": 0.6,
+        "queue_dir_deg": 270,
         "service_s_per_person": 40,
         "queue_capacity": 5
       },

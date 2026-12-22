@@ -42,15 +42,18 @@ SEAT = {"A quiet area at the back": "quiet_back", "Along a wall or window": "by_
         "Anywhere, it doesn't matter": "anywhere", "Close to the food counters": "near_food",
         "Near the exit": "near_exit", "Near the entrance": "near_entrance"}
 # noise sensitivity 1 (not at all) .. 5 (very): the level at which a visit gets uncomfortable. The scale is not
-# in dB; these base values (around the old Mensa personas' 71-75 dB) are an assumption until a sound measurement
-# shifts them so that as many people leave because of noise as say so in the survey (6 of 22).
+# in dB; the base values (around the old Mensa personas' 71-75 dB) are an assumption, shifted so that as many people
+# leave because of noise as say so in the survey (6 of 22, 27 %).
 NOISE_DB_BASE = {1: 79, 2: 77, 3: 75, 4: 73, 5: 71}
-# a real sound measurement shifts all limits (scripts/calibrate_bht_noise.py writes the shift)
+# Until the hall is measured: +5 dB, which gives 27 % noise exits with the assumed loudness of the hall (22 Dec 2026;
+# +0 dB gives 50 %, +4 dB 31 %, +6 dB 21 %).
+SURVEY_SHIFT_DB = 5.0
+# a real sound measurement replaces it (scripts/calibrate_bht_noise.py writes the shift)
 CALIBRATION = DATA / "calibration_bht_mensa.json"
 
 
 def calibrated_shift() -> float:
-    return json.loads(CALIBRATION.read_text()).get("noise_limit_shift_db", 0.0) if CALIBRATION.exists() else 0.0
+    return json.loads(CALIBRATION.read_text()).get("noise_limit_shift_db", 0.0) if CALIBRATION.exists() else SURVEY_SHIFT_DB
 
 TYPES = {
     "P_BHT_WORK": ("Student – lunch, then study or group work", "Student", "#4C78A8", "student"),
@@ -210,7 +213,7 @@ def build(noise_shift: float | None = None) -> list:
 def main():
     out = build()
     OUT.write_text(json.dumps(out, indent=2, ensure_ascii=False))
-    print(f"noise limits shifted by {calibrated_shift():+.1f} dB" + (" (from the sound measurement)" if CALIBRATION.exists() else " (no measurement yet)"))
+    print(f"noise limits shifted by {calibrated_shift():+.1f} dB" + (" (from the sound measurement)" if CALIBRATION.exists() else " (fitted to the survey; no measurement yet)"))
     for p in out:
         print(f'{p["persona_id"]:16} {p["survey_answers"]:2} answers  {p["daily_group_count_mean"]:5} groups/day  '
               f'sizes {p["group_size_probs"]}  diet {p["diet_mix"]}')

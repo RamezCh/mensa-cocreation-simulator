@@ -1035,3 +1035,24 @@ def test_noise_map_follows_furniture_that_moves():
     r = run_seed(prep, HUB, 3)
     assert r["grid_E_mean"].shape == (3, prep.field.grid_coef.shape[1]) and (r["grid_E_mean"] >= 0).all()
     assert r["grid_E_mean"][2].max() > r["grid_E_mean"][0].max()     # the evening event is louder than the study morning
+
+
+def test_queues_stand_in_the_room_people_can_reach():
+    """Nobody queues behind a wall (the lounge coffee machine's line once ran through the storage room wall)."""
+    for path in sorted((Path(__file__).resolve().parents[1] / "app" / "data" / "layouts").glob("*.json")):
+        lay = Layout(**json.loads(path.read_text(encoding="utf-8")))
+        walls = [f for f in lay.room.features if f.type == "wall"]
+        for v in prepare(lay, 1.5, 720).servers:
+            f = next(q for q in lay.room.features if q.id == v["fid"])
+            if f.type != "station":
+                continue
+            a, b = (f.x, f.y), tuple(float(q) for q in v["front"])
+            for w in walls:
+                pts = w.vertices_m or w.outline["points"]
+                for p, q in zip(pts, pts[1:]):
+                    assert not _cross(a, b, p, q), f"{path.stem}: the line at {f.label} starts behind {w.label}"
+
+
+def _cross(a, b, c, d):
+    o = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
