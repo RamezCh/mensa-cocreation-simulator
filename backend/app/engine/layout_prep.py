@@ -55,6 +55,7 @@ class PreparedLayout:
     has_surface: np.ndarray = None
     seat_weight: np.ndarray = None   # share of the room's seats at each item (for the room's sound level)
     modules: "ModuleInfo" = None
+    lookouts: list = None        # places in the aisles where people looking for a seat walk past, in the order of a round
     plan: list = None            # time-of-day furniture plan: [(start_min, label, PreparedLayout, Layout)]
     slot_changed: list = None    # items staff move when this plan's slot starts
 
@@ -397,7 +398,49 @@ def _prepare_one(layout: Layout, gamma: float, end_minute: int) -> PreparedLayou
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
                           NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout),
                           has_surface=surface_within_reach(items, style), seat_weight=_seat_weight(cap),
-                          modules=module_info(layout, style, end_minute))
+                          modules=module_info(layout, style, end_minute), lookouts=_lookouts(layout, nav, pos, cap))
+
+
+def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, apart_m: float = 2.0) -> list:
+    """Places on free floor from where people look for a seat: near seats, `apart_m` from each other, reachable from an
+    entrance, ordered as a round through the room (nearest next)."""
+    from scipy import ndimage
+    seats = pos[cap.max(axis=1) > 0] if len(pos) else pos
+    if not len(seats):
+        return []
+    code, c = nav_codes(nav), nav["cell"]
+    open_ = (code == 1) | (code == 2)
+    X, Y = np.meshgrid(nav["x0"] + (np.arange(nav["nx"]) + 0.5) * c, nav["y0"] + (np.arange(nav["ny"]) + 0.5) * c)
+    for f in layout.room.features:       # visitors don't go through staff doors
+        if f.type == "entry_door" and getattr(f, "staff_only", None) and f.x is not None:
+            open_ &= np.hypot(X - f.x, Y - f.y) > (f.width_m or 0.9) / 2 + 0.1
+    lab, n = ndimage.label(open_)
+    if not n:
+        return []
+    main = lab == int(np.bincount(lab.ravel())[1:].argmax()) + 1
+    wide = ndimage.binary_erosion(code == 1, np.ones((3, 3)))          # a clear step around: not in a gap between chairs
+    js, is_ = np.nonzero(main & wide)
+    if not len(js):
+        return []
+    xy = np.stack([nav["x0"] + (is_ + 0.5) * c, nav["y0"] + (js + 0.5) * c], axis=1)
+    d = np.sqrt(((xy[:, None, :] - seats[None, :, :]) ** 2).sum(-1))
+    # how many seats are in view from there (within 3.5 m); not right at a door
+    doors = np.array([[f.x, f.y] for f in layout.room.features if f.type == "entry_door" and f.x is not None], dtype=float).reshape(-1, 2)
+    score = (d < 3.5).sum(1).astype(float)
+    if len(doors):
+        score[np.sqrt(((xy[:, None, :] - doors[None, :, :]) ** 2).sum(-1)).min(1) < 1.2] = 0
+    out = []
+    while score.max() > 0:
+        k = int(score.argmax())
+        out.append((float(xy[k, 0]), float(xy[k, 1])))
+        score[np.hypot(xy[:, 0] - xy[k, 0], xy[:, 1] - xy[k, 1]) < apart_m] = 0
+    start = access_points(layout)[0][0] if access_points(layout)[0] else out[0]
+    tour, here = [], start
+    while out:
+        here = min(out, key=lambda p: (p[0] - here[0]) ** 2 + (p[1] - here[1]) ** 2)
+        out.remove(here)
+        tour.append(here)
+    return tour
 
 
 def _seat_weight(cap: np.ndarray) -> Optional[np.ndarray]:

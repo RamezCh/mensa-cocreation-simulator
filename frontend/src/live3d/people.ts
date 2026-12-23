@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** What a person is doing with their body. */
 export type Pose =
   | "walk" | "stand" | "queue" | "use" | "sit" | "eat" | "work" | "team" | "talk" | "call"
-  | "carry" | "tray" | "push" | "tennis" | "soccer" | "cashier";
+  | "carry" | "grab" | "settle" | "tray" | "push" | "tennis" | "soccer" | "cashier";
 
 export interface Actor {
   key: string;
@@ -24,6 +24,15 @@ export interface Actor {
   gi: number;
   /** whose looks (hair, skin, clothes) they have, when that isn't gi and k: somebody who came on their own and joined friends */
   look?: [number, number];
+  /** getting up or sitting down: 1 = still standing, 0 or none = sitting */
+  rise?: number;
+  /** walking speed (m/s) and how fast it changes (m/s²): the body leans into it */
+  speed?: number; accel?: number;
+  /** looking around for a free seat */
+  search?: boolean;
+  /** direction on the plan of what they look at (worked out from who speaks) */
+  gaze?: number | null;
+  speaks?: boolean;
   /** on the way (false: standing still, for example in a queue with a tray) */
   moving?: boolean;
   staff?: boolean;
@@ -180,6 +189,7 @@ export class People {
       cnt[name] = i + 1;
     };
     const { parts, props, t, a, b } = this;
+    this.lookAtEachOther(actors, n, clock);
     for (let q = 0; q < n; q++) {
       const p = actors[q];
       const [lg, lk] = p.look ?? [p.gi, p.k], id = p.staff ? 100000 + lg : lg;
@@ -191,18 +201,19 @@ export class People {
       const moved = Math.hypot(p.x - mm.x, p.y - mm.y);
       mm.x = p.x; mm.y = p.y;
       // one stride (two steps) is 1.45 m; when time runs fast the legs don't go faster than a jog
-      if (moved < 3) mm.phase += Math.min((moved / 1.45) * 2 * Math.PI, dt * 13);
+      if (moved < 3 && p.moving !== false) mm.phase += Math.min((moved / 1.45) * 2 * Math.PI, dt * 13);
       let dh = p.heading - mm.heading;
       dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-      mm.heading += dh * (fresh ? 1 : 1 - Math.exp(-dt * 11));
+      // nobody spins on the spot: at most about one full turn in 1.4 s
+      { const step = dh * (fresh ? 1 : 1 - Math.exp(-dt * 11)), max = fresh ? 9 : Math.max(dt * 4.5, moved * 5); mm.heading += Math.max(-max, Math.min(max, step)); }
 
       const g = this.tgt;
-      this.pose(p, mm.phase, clock + h1 * 40, h2, g);
-      const f = fresh ? 1 : 1 - Math.exp(-dt * (p.pose === "walk" || p.pose === "tray" || p.pose === "carry" ? 22 : 9));
+      const s = 0.93 + 0.13 * h2;
+      this.pose(p, mm.phase, clock + h1 * 40, h2, g, s, mm.heading);
+      const f = fresh ? 1 : 1 - Math.exp(-dt * (p.pose === "walk" || p.pose === "tray" || p.pose === "carry" ? 22 : p.pose === "settle" ? 14 : 8));
       for (let i = 0; i < J; i++) mm.j[i] += (g[i] - mm.j[i]) * f;
       const j = mm.j;
 
-      const s = 0.93 + 0.13 * h2;
       this.root.makeRotationY(Math.PI / 2 - mm.heading);
       this.root.scale(_v.set(s, s, s));
       this.root.setPosition(p.x, p.z, p.y);
@@ -264,40 +275,65 @@ export class People {
     if (this.frame % 120 === 0) for (const [k, v] of this.mem) if (v.seen < this.frame - 60) this.mem.delete(k);
   }
 
-  private pose(p: Actor, ph: number, c: number, h: number, g: Float32Array) {
+  /** At a table one person speaks at a time; the others look at them, and the speaker looks round the group. */
+  private lookAtEachOther(actors: Actor[], n: number, clock: number) {
+    const groups = new Map<number, Actor[]>();
+    for (let i = 0; i < n; i++) { const q = actors[i]; q.gaze = null; q.speaks = false; if (q.n > 1 && !q.staff && (q.pose === "talk" || q.pose === "team" || q.pose === "eat")) { const l = groups.get(q.gi); if (l) l.push(q); else groups.set(q.gi, [q]); } }
+    for (const [gi, l] of groups) {
+      if (l.length < 2) continue;
+      l.sort((x, y) => x.k - y.k);
+      const turn = Math.floor(clock / (3 + 2 * hash(gi, 5)) + gi), who = l[Math.floor(hash(gi, turn) * l.length)];
+      for (const q of l) {
+        const to = q === who ? l[(l.indexOf(who) + 1 + (Math.floor(clock / 1.7) % (l.length - 1))) % l.length] : who;
+        q.speaks = q === who; q.gaze = Math.atan2(to.y - q.y, to.x - q.x);
+      }
+    }
+  }
+
+  private pose(p: Actor, ph: number, c: number, h: number, g: Float32Array, scale: number, heading: number) {
     const S = Math.sin;
+    // the head turns up to about 65 degrees towards something, the rest of the way is left
+    const toward = (a: number) => { const d = a - heading; return Math.max(-1.1, Math.min(1.1, -Math.atan2(S(d), Math.cos(d)))); };
     g.fill(0);
     g[0] = STAND_HIP;
     g[10] = g[11] = 0.09;
     if (p.seat != null) {
-      g[0] = p.seat + 0.1;
-      g[4] = g[5] = 1.5; g[6] = g[7] = 1.45 + 0.12 * S(h * 20);
-      if (p.seat > 0.6) g[6] = g[7] = 1.1;
-      g[1] = 0.05;
+      const up = p.rise ?? 0, sat = (p.seat + 0.075) / scale;
+      g[0] = sat + (STAND_HIP - sat) * up;
+      g[4] = g[5] = 1.5 * Math.sqrt(1 - up * up * 0.98);
+      // the feet stand on the floor (on the foot ring of a high stool): the knees bend as far as that takes
+      const foot = p.seat > 0.6 ? 0.36 : 0.06, plant = (th: number, x: number) => th - Math.acos(Math.max(-1, Math.min(1, (g[0] - foot / scale - THIGH * Math.cos(th)) / SHIN))) * x;
+      g[6] = plant(g[4], h > 0.5 ? 1 : 0.35); g[7] = plant(g[5], h > 0.25 ? 0.35 : 1);
+      if (up > 0) g[6] = g[7] = plant(g[4], -1);
+      g[1] = 0.05 + 0.75 * up * (1 - up) * 2;              // leans forward to get up or sit down
       g[8] = g[9] = 0.45; g[12] = g[13] = 0.95;
     }
     switch (p.pose) {
       case "walk": case "tray": case "carry": {
-        const A = p.pose === "carry" ? 0.36 : 0.46, on = p.moving !== false;
+        // longer steps at speed, short ones when creeping
+        const A = (p.pose === "carry" ? 0.36 : 0.46) * Math.max(0.35, Math.min(1.25, (p.speed ?? 1.3) / 1.3)), on = p.moving !== false;
         if (!on) ph = 0;
         if (on) {
           g[4] = A * S(ph); g[5] = -A * S(ph);
-          g[6] = 0.12 + 0.75 * Math.max(0, S(ph + 1.9)); g[7] = 0.12 + 0.75 * Math.max(0, S(ph + 1.9 + Math.PI));
+          const K = 1.6 * A; g[6] = 0.12 + K * Math.max(0, S(ph + 1.9)); g[7] = 0.12 + K * Math.max(0, S(ph + 1.9 + Math.PI));
           g[0] = STAND_HIP - 0.035 + 0.02 * Math.cos(2 * ph);
         }
-        g[1] = 0.05;
-        if (p.pose === "walk") { g[8] = -0.42 * S(ph); g[9] = 0.42 * S(ph); g[12] = g[13] = 0.4; }
+        g[1] = 0.04 + Math.max(-0.12, Math.min(0.16, 0.09 * (p.accel ?? 0)));
+        if (p.search) { g[2] = 0.75 * S(c * 1.1) + 0.2 * S(c * 2.7); g[3] = 0.05; }
+        if (p.pose === "walk") { g[8] = on ? -0.9 * A * S(ph) : 0.05; g[9] = on ? 0.9 * A * S(ph) : 0.05; g[12] = g[13] = on ? 0.4 : 0.2; }
         else if (p.pose === "tray") { g[8] = g[9] = 0.3; g[12] = g[13] = 1.25; }
         else { g[8] = g[9] = 0.75; g[12] = g[13] = 0.75; g[1] = -0.06; }
         break;
       }
+      case "grab": g[0] = STAND_HIP - 0.2; g[1] = 0.75; g[4] = g[5] = 0.55; g[6] = g[7] = 1.1; g[8] = g[9] = 1.25; g[12] = g[13] = 0.25; g[3] = 0.2; break;
+      case "settle": g[8] = g[9] = 0.35; g[12] = g[13] = 0.7; break;
       case "queue":
         g[2] = 0.35 * S(c * 0.37); g[4] = 0.03; g[5] = -0.02;
         g[9] = 0.15; g[13] = 0.3;
         if (hash(p.gi + 233, p.k) < 0.35) { g[9] = 0.55; g[13] = 1.7; g[3] = 0.38; g[2] = 0; }
         break;
       case "use": g[9] = 0.95 + 0.12 * S(c * 2.3); g[13] = 0.65; g[3] = 0.15; g[1] = 0.05; break;
-      case "stand": g[2] = 0.7 * S(c * 0.9); g[8] = 0.05; g[12] = g[13] = 0.2; break;
+      case "stand": g[2] = (p.search ? 0.95 : 0.6) * S(c * 0.8) + 0.15 * S(c * 2.1); g[4] = 0.05 + 0.04 * S(c * 0.4); g[6] = 0.1 + 0.08 * Math.max(0, S(c * 0.4)); g[8] = 0.05; g[12] = g[13] = 0.2; break;
       case "cashier": g[8] = 0.6 + 0.15 * S(c * 1.7); g[9] = 0.7 + 0.2 * S(c * 2.1); g[12] = g[13] = 1.05; g[3] = 0.2; break;
       case "work": {
         g[8] = 0.62; g[9] = 0.62; g[12] = 1.05 + 0.05 * S(c * 9); g[13] = 1.05 + 0.05 * S(c * 9 + 1.7);
@@ -309,13 +345,13 @@ export class People {
         const bite = Math.pow(Math.max(0, S(c * 1.15)), 3);
         g[8] = 0.55; g[12] = 1.0;
         g[9] = 0.55 + 0.45 * bite; g[13] = 1.0 + 1.0 * bite;
-        g[3] = 0.3 - 0.2 * bite; g[1] = 0.12; g[2] = 0.3 * S(c * 0.31) * (p.n > 1 ? 1 : 0.2);
+        g[3] = 0.3 - 0.2 * bite; g[1] = 0.12; g[2] = 0.06 * S(c * 0.31);
+        if (p.gaze != null && S(c * 0.35) > -0.2 && bite < 0.3) { g[2] = 0.85 * toward(p.gaze); g[3] = 0.05; }
         break;
       }
       case "team": case "talk": {
-        const speaking = Math.floor(performance.now() / 3500 + p.gi) % Math.max(1, p.n) === p.k;
-        const toOthers = p.n > 1 ? 0.45 * S(c * 0.45) : 0;
-        g[2] = toOthers;
+        const speaking = !!p.speaks;
+        g[2] = p.gaze != null ? 0.9 * toward(p.gaze) + 0.05 * S(c * 0.7) : 0.3 * S(c * 0.45);
         if (speaking) { g[8] = 0.6 + 0.25 * S(c * 2.6); g[9] = 0.7 + 0.3 * S(c * 3.1); g[12] = 1.25 + 0.3 * S(c * 2.2); g[13] = 1.3 + 0.35 * S(c * 2.9); g[3] = -0.04 + 0.06 * S(c * 3); g[1] = 0.1; }
         else { g[3] = 0.05 + 0.09 * Math.max(0, S(c * 1.6)); }
         if (p.pose === "team") g[1] += 0.12;

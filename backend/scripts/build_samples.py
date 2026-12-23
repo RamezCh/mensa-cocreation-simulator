@@ -487,17 +487,17 @@ def _chairs(b, preset, rows):
         b.add(preset, x, y, rot=r)
 
 
-def _modular_chairs(b, rows, power=True, face_group=True):
+def _modular_chairs(b, rows, power=True, step=5):
     """Seats the architect draws as single chairs, set as modular high-back chairs instead. Chairs drawn as a group
-    turn their open corner (the seat; the back is the L on the other two sides) towards the middle of the group."""
+    turn their open corner (the seat; the back is the L on the other two sides) towards the middle of the group, in
+    steps of `step` degrees."""
     rot_of = {}
-    if face_group:
-        for g in _groups([tuple(r) for r in rows]):
-            if len(g) < 2:
-                continue
-            gx, gy = sum(c[0] for c in g) / len(g), sum(c[1] for c in g) / len(g)
-            for c in g:
-                rot_of[c] = round((_m.degrees(_m.atan2(gy - c[1], gx - c[0])) - 45) / 5) * 5 % 360
+    for g in _groups([tuple(r) for r in rows]):
+        if len(g) < 2:
+            continue
+        gx, gy = sum(c[0] for c in g) / len(g), sum(c[1] for c in g) / len(g)
+        for c in g:
+            rot_of[c] = round((_m.degrees(_m.atan2(gy - c[1], gx - c[0])) - 45) / step) * step % 360
     for x, y, r in rows:
         r = rot_of.get((x, y, r), r)
         mc = b.add("modular_high_back_chair", x, y, rot=r, **({} if power else {"has_power": False}))
@@ -826,8 +826,9 @@ def tu_layout(preset, modular=False):
                             gap = (0.62 - abs(dx if k == 0 else dy)) / 2 * (1 if (dx if k == 0 else dy) >= 0 else -1)
                             pts[i][k] -= gap
                             pts[j][k] += gap
-            # square to the walls: turned to face their group they would reach into the curved corner
-            _modular_chairs(b, [(round(x, 2), round(y, 2), 0) for x, y in pts], face_group=False)
+            # square to the walls (at an angle they would reach into the curved corner), each with its open corner to
+            # the middle of the group
+            _modular_chairs(b, [(round(x, 2), round(y, 2), 0) for x, y in pts], step=90)
             feats = [_area(f"Z{k + 1}", "Social circle", x, y, r) for k, (x, y, r) in enumerate(p["circles"])]
             zones = [_zone("Z_LOUD_MUSIC", "loud", "Music and social area", 0.3, 0.05, 10.0, 4.6, on=True)]
         elif preset == "collab_work":

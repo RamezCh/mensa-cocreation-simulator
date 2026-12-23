@@ -70,13 +70,30 @@ class MovementMixin:
             if 0 <= i_ < self.rnx and 0 <= j_ < self.rny:
                 self.traffic[per, j_, i_] += w
 
+    def look_around(self, g):
+        """Who finds no seat walks on through the room and looks, from one lookout to the next, instead of standing at the
+        door. Only where they are shown and counted as walking changes: the choice of a seat doesn't depend on it."""
+        tour = self.prep.lookouts
+        if not tour:
+            return
+        if g.look is None or g.look >= len(tour):
+            order = sorted(range(len(tour)), key=lambda k: (tour[k][0] - g.pos[0]) ** 2 + (tour[k][1] - g.pos[1]) ** 2)
+            g.look = order[g.pb * 7 % min(3, len(order))]           # not everybody starts at the same corner
+        elif len(tour) > 1:
+            g.look = (g.look + (1 if g.pb % 2 else -1)) % len(tour)
+        g.look_pos = tour[g.look]
+
+    @staticmethod
+    def where(g):
+        return g.look_pos if g.look_pos is not None and g.state == "SEARCHING" else g.pos
+
     def track_traffic(self, t: int, per: int):
         now: Dict[int, tuple] = {}
         # everyone who is inside, also people who start looking for a seat next minute: left out for that minute, they
         # would be taken for people who left, and the map would show a walk to the exit and back in
         live = list(self.seated) + list(self.searching) + list(self.in_flow) + list(self.joiners)
         for g in live:
-            now[g.pb] = (g.pos, pres(g), g.ent)
+            now[g.pb] = (self.where(g), pres(g), g.ent)
         for gid, (pos, size, ent) in now.items():
             prev = self.last_xy.get(gid)
             start = prev[0] if prev else (self.ents[gid].came_from or self.entrances[ent])

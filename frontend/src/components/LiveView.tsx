@@ -3,7 +3,7 @@ import type { HeatLayer, Item, Layout, Persona, SimResult, Playback } from "../t
 import { clockToMin, footprintsTouch, inkOn, insidePoly, rectCorners, seatPlace, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource, type LiveDot, type PlanMark } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
-import { handOver, cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, withThings, type NavGrid, type Pt } from "../movement";
+import { handOver, lineOfSight, cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, withThings, type NavGrid, type Pt } from "../movement";
 import { describeChanges, itemsAt, slotIndex, storageSummary } from "../furniturePlan";
 import { Icon } from "../icons";
 import type { MinuteInput, Spot } from "../live3d/director";
@@ -405,6 +405,14 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           }
           continue;
         }
+        if (!sv) {
+          // a group on its way or looking around stays close together, everyone where the others can walk to as well
+          for (let k = 0; k < size; k++) {
+            const a = 0.7 + k * 2.4, r = size === 1 ? 0 : 0.24 + 0.2 * Math.sqrt(k), at: Pt = [e.x + r * Math.cos(a), e.y + r * Math.sin(a)];
+            standing.push({ key: `${gi}_${k}`, gi, k, p: !nav || lineOfSight(nav, [e.x, e.y], at) ? at : [e.x, e.y], state });
+          }
+          continue;
+        }
         for (let k = 0; k < size; k++) {
           const off = 0.6 * (k - (size - 1) / 2);
           standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off], q: sv?.qdir, state });
@@ -560,7 +568,9 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const cy = its.reduce((a, i) => a + (its0[i]?.y_m ?? 0), 0) / its.length;
       for (const i of ms) {
         const it = its0[i];
-        const want = (Math.atan2(cy - it.y_m, cx - it.x_m) * 180) / Math.PI - 45;   // open corner (local 45°) to the middle
+        const middle = (Math.atan2(cy - it.y_m, cx - it.x_m) * 180) / Math.PI;       // one of the two open sides to the middle,
+        const off = (a: number) => Math.abs(((((middle - a - it.rotation_deg) % 360) + 540) % 360) - 180);
+        const want = middle - (off(0) <= off(90) ? 0 : 90);                              // whichever takes less turning
         const d = ((((want - it.rotation_deg) % 360) + 540) % 360) - 180;              // the short way round
         // as far as there is room: a chair that stands close to another one can't swing through it
         const now = itemsFor(t0), near = now.filter((o, j) => j !== i && !o.stored && o.decor !== "stage" && Math.hypot(o.x_m - it.x_m, o.y_m - it.y_m) < 0.5 + Math.hypot(o.dimensions_m.width, o.dimensions_m.depth) / 2)

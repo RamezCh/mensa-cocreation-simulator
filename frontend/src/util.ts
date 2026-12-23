@@ -384,6 +384,34 @@ export function playSpots(it: Item, n: number): XY[] {
   });
 }
 
+/** Distance from a point to the nearest wall: the room's outline and the walls inside it. */
+export function wallDistance(room: { vertices_m: XY[]; features: Feature[] }, x: number, y: number): number {
+  let best = Infinity;
+  const seg = (a: XY, b: XY) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy));
+  };
+  room.vertices_m.forEach((a, k) => seg(a, room.vertices_m[(k + 1) % room.vertices_m.length]));
+  for (const f of room.features) if (f.type === "wall" && f.vertices_m) for (let k = 1; k < f.vertices_m.length; k++) seg(f.vertices_m[k - 1] as XY, f.vertices_m[k] as XY);
+  return best;
+}
+/** -1 when the back of a sofa is on its local "top" side, 1 when it is on the other: it faces the table in front of it
+ *  if there is one, and otherwise stands with its back to the nearest wall (also one inside the room). */
+export function sofaBack(it: Item, items: Item[], room: { vertices_m: XY[]; features: Feature[] }): -1 | 1 {
+  const { width: w, depth: d } = it.dimensions_m, horiz = w >= d, D = horiz ? d : w, t = (it.rotation_deg * Math.PI) / 180;
+  const n: XY = horiz ? [-Math.sin(t), Math.cos(t)] : [Math.cos(t), Math.sin(t)], side = (s: number, o: number): XY => [it.x_m + n[0] * s * (D / 2 + o), it.y_m + n[1] * s * (D / 2 + o)];
+  const a = wallDistance(room, ...side(-1, 0)), b = wallDistance(room, ...side(1, 0));
+  if (Math.min(a, b) > 0.6 || Math.abs(a - b) < 0.15) {        // not against a wall: look at the table
+    const table = (s: number) => {
+      const [x, y] = side(s, 0.5);
+      return items.some((o) => o !== it && !o.stored && o.dimensions_m.height < 1.2 && !o.modes.some((m) => m.seat_capacity > 0 && seatingStyle(o) === "none") && Math.hypot(o.x_m - x, o.y_m - y) < 0.4 + Math.max(o.dimensions_m.width, o.dimensions_m.depth) / 2);
+    };
+    const ta = table(-1), tb = table(1);
+    if (ta !== tb) return ta ? 1 : -1;
+  }
+  return a <= b ? -1 : 1;
+}
+
 const seatCache = new WeakMap<Item[], XY[][]>();
 /** Every seat of every item, in the order of the simulation's seat numbers. A table's own chairs keep their place all
  *  day; chairs pulled up go to the free places around it, clear of other furniture, walls and the neighbours' chairs. */

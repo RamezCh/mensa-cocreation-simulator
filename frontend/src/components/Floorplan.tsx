@@ -5,7 +5,7 @@ import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlin
 import { heatCanvas } from "../live3d/heat";
 import { AREA_TONES, LIB_MIME } from "../library";
 import { Icon } from "../icons";
-import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairsAt, chairSpots, seatPlace, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairsAt, chairSpots, seatPlace, sofaBack, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -1075,11 +1075,7 @@ function Floorplan(p: Props) {
     if (cap === 1 && Math.max(w, d) <= 0.6) return null;
     const horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w;
     const bench = (it.label || "").toLowerCase().includes("bench");
-    const t = (it.rotation_deg * Math.PI) / 180;
-    const nrm = horiz ? [-Math.sin(t), Math.cos(t)] : [Math.cos(t), Math.sin(t)];
-    const pa: [number, number] = [it.x_m - nrm[0] * D / 2, it.y_m - nrm[1] * D / 2];
-    const pb: [number, number] = [it.x_m + nrm[0] * D / 2, it.y_m + nrm[1] * D / 2];
-    const backSign = distToRoomEdge(pa) <= distToRoomEdge(pb) ? -1 : 1;
+    const backSign = sofaBack(it, p.layout.items, p.layout.room);
     const back = bench ? 0 : Math.min(0.2, D * 0.25);
     const arm = bench ? 0 : Math.min(0.14, L * 0.12);
     const seatY0 = backSign < 0 ? -D / 2 + back : -D / 2;
@@ -1156,18 +1152,6 @@ function Floorplan(p: Props) {
       );
     }
     return null;
-  }
-
-  function distToRoomEdge(pt: [number, number]) {
-    const poly = p.layout.room.vertices_m;
-    let best = Infinity;
-    for (let i = 0; i < poly.length; i++) {
-      const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
-      const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1;
-      const u = Math.max(0, Math.min(1, ((pt[0] - x1) * dx + (pt[1] - y1) * dy) / L2));
-      best = Math.min(best, Math.hypot(pt[0] - (x1 + u * dx), pt[1] - (y1 + u * dy)));
-    }
-    return best;
   }
 
   function renderItem(it: Item) {

@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { HeatLayer, Item, Layout, Playback } from "../types";
 import { noiseCss } from "../util";
 import { heatCanvas } from "./heat";
-import { buildPiece, chairFacing, chairGeometry, isSingleChair, itemMatrix, stoolGeometry, tableChairs, type Piece } from "./furniture";
+import { buildPiece, chairFacing, chairGeometry, isSingleChair, itemMatrix, stoolGeometry, tableChairs, type ChairSpot, type Piece } from "./furniture";
 import { Minute, Staff, stackOffsets, trayTimes, type Frame, type MinuteInput } from "./director";
 import { People, type Actor } from "./people";
 import { buildRoom, type Room3D } from "./room";
@@ -64,7 +64,7 @@ export class Scene3D {
     const inst = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, cm(), Math.max(1, n)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color("#fff")); this.scene.add(m); return m; };
     layout.items.forEach((it, i) => {
       if (isSingleChair(it)) { this.singleIdx.push(i); this.pieces.push(null); return; }
-      const p = buildPiece(it, poly); p.object.matrixAutoUpdate = false; this.scene.add(p.object); this.pieces.push(p);
+      const p = buildPiece(it, layout.items, layout.room); p.object.matrixAutoUpdate = false; this.scene.add(p.object); this.pieces.push(p);
     });
     const seats = layout.items.reduce((s, it) => s + Math.max(0, ...it.modes.map((m) => m.seat_capacity)), 0);
     this.single = inst(chairGeometry(), this.singleIdx.length); this.chairs = inst(chairGeometry(), seats + 160); this.stools = inst(stoolGeometry(), 80); this.hands = inst(chairGeometry(), 60);
@@ -243,16 +243,31 @@ export class Scene3D {
     }
     this.singleIdx.forEach((i, k) => {
       const it = this.items[i]; if (!it) return;
-      this.single.setMatrixAt(k, fr.poses.get(i) ?? new THREE.Matrix4().makeRotationY(Math.PI / 2 - chairFacing(this.items, it)).setPosition(it.x_m, st[i], it.y_m));
+      this.single.setMatrixAt(k, fr.poses.get(i) ?? new THREE.Matrix4().makeRotationY(Math.PI / 2 - chairFacing(this.items, it, this.layout.room)).setPosition(it.x_m, st[i], it.y_m));
     });
     this.single.count = this.singleIdx.length; this.single.instanceMatrix.needsUpdate = true;
   }
 
+  /** Chairs that someone is pulling out or pushing in at the moment. */
+  private spots = new Map<string, { i: number; s: ChairSpot }>();
+  private out = new Set<string>();
+  private slideChairs(fr: Frame) {
+    if (!fr.pulled.size && !this.out.size) return;
+    const m = new THREE.Matrix4();
+    for (const k of new Set([...this.out, ...fr.pulled.keys()])) {
+      const q = this.spots.get(k), d = fr.pulled.get(k) ?? 0;
+      if (q && q.i < this.chairs.instanceMatrix.count) this.chairs.setMatrixAt(q.i, m.makeRotationY(Math.PI / 2 - q.s.face).setPosition(q.s.x - Math.cos(q.s.face) * d, 0, q.s.y - Math.sin(q.s.face) * d));
+      if (d) this.out.add(k); else this.out.delete(k);
+    }
+    this.chairs.instanceMatrix.needsUpdate = true;
+  }
   private placeChairs(fr: Frame) {
     const m = new THREE.Matrix4(), c = new THREE.Color(); let a = 0, b = 0;
+    this.spots.clear(); this.out.clear();
     for (const s of tableChairs(this.layout, this.items, fr.extra, this.minute!.occA, this.minute!.occB)) {
       const im = s.stool ? this.stools : this.chairs, i = s.stool ? b++ : a++;
       if (i >= im.instanceMatrix.count) continue;
+      if (!s.stool) this.spots.set(s.key, { i, s });
       im.setMatrixAt(i, m.makeRotationY(Math.PI / 2 - s.face).setPosition(s.x, s.stool ? s.h - 0.76 : 0, s.y)); im.setColorAt(i, c.set(s.stool ? "#f4f2ee" : s.color));
     }
     this.chairs.count = Math.min(a, this.chairs.instanceMatrix.count); this.stools.count = Math.min(b, this.stools.instanceMatrix.count);
@@ -282,6 +297,7 @@ export class Scene3D {
     this.wasPoses = staff || fr.poses.size > 0;
     const ck = `${m0}|${fr.chairStep}`;
     if (ck !== this.chairKey) { this.placeChairs(fr); this.chairKey = ck; }
+    this.slideChairs(fr);
     fr.carried.forEach((m, i) => { if (i < 60) { this.hands.setMatrixAt(i, m); this.hands.setColorAt(i, ORANGE); } });
     this.hands.count = Math.min(60, fr.carried.length); this.hands.instanceMatrix.needsUpdate = true; if (this.hands.instanceColor) this.hands.instanceColor.needsUpdate = true;
     this.people.update(fr.actors, Math.max(dt, 1 / 120), this.clock);

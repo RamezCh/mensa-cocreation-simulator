@@ -542,6 +542,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 if j >= 0:
                     u_j = self.utility(g, t, task)[j] if not direct else u[j]
                     g.item, g.utility = j, float(u_j)
+                    g.look = g.look_pos = None
                     g.state = TASK_TO_STATE[TASKS[task]]
                     g.remaining = g.steps[g.step][1]
                     g.last_db = float(self.field_prev[j])
@@ -562,6 +563,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                         self.depart(g, t, "COMPLETED")
                         self.log(t, g, "COMPLETED", -1, self.room_db[t - 1] if t else self.amb_db, 0.0, None)
                 else:
+                    self.look_around(g)
                     still.append(g)
             self.searching = still
 

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Item, Layout, Room, Vec } from "../types";
-import { chairsAt, seatingStyle, seatPlace } from "../util";
+import { chairsAt, seatingStyle, seatPlace, sofaBack } from "../util";
 import { box, merge, paint } from "./people";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -49,38 +49,71 @@ export function onItem(it: Item, x: number, y: number, m = 0): boolean {
   return Math.abs(lx) < it.dimensions_m.width / 2 + m && Math.abs(ly) < it.dimensions_m.depth / 2 + m;
 }
 
-/** -1 when a sofa's back is on its local "top" side (nearest to a wall), as the floor plan draws it. */
-function backSide(it: Item, poly: Vec[]): number {
-  const { width: w, depth: d } = it.dimensions_m, horiz = w >= d, D = horiz ? d : w, t = rad(it.rotation_deg);
-  const n: Vec = horiz ? [-Math.sin(t), Math.cos(t)] : [Math.cos(t), Math.sin(t)];
-  return distToEdge(poly, it.x_m - n[0] * D / 2, it.y_m - n[1] * D / 2) <= distToEdge(poly, it.x_m + n[0] * D / 2, it.y_m + n[1] * D / 2) ? -1 : 1;
+/** The nearest wall a person at (x, y) would look at in this direction, metres. */
+export function clearAhead(room: Room, x: number, y: number, a: number): number {
+  const dx = Math.cos(a), dy = Math.sin(a); let best = 12;
+  const seg = (p: Vec, q: Vec) => {
+    const ex = q[0] - p[0], ey = q[1] - p[1], D = dx * ey - dy * ex;
+    if (Math.abs(D) < 1e-9) return;
+    const t = ((p[0] - x) * ey - (p[1] - y) * ex) / D, u = ((p[0] - x) * dy - (p[1] - y) * dx) / D;
+    if (t > 0 && u >= 0 && u <= 1 && t < best) best = t;
+  };
+  room.vertices_m.forEach((p, i) => seg(p, room.vertices_m[(i + 1) % room.vertices_m.length]));
+  for (const f of room.features) if (f.type === "wall" && f.vertices_m) for (let i = 1; i < f.vertices_m.length; i++) seg(f.vertices_m[i - 1], f.vertices_m[i]);
+  return best;
 }
-
-/** What single chairs look at: the stage, or the nearest games table. */
-function attraction(items: Item[], it: Item): Item | null {
-  let best: Item | null = null, bd = Infinity;
+const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+const seatPieces = (it: Item) => isSingleChair(it) || it.decor === "modular_chair";
+/** The middle of the seats standing around this one: friends look at each other. */
+function company(items: Item[], it: Item, reach: number): Vec | null {
+  let x = 0, y = 0, n = 0;
+  for (const o of items) if (o !== it && !o.stored && seatPieces(o) && Math.hypot(o.x_m - it.x_m, o.y_m - it.y_m) < reach) { x += o.x_m; y += o.y_m; n++; }
+  return n ? [x / n, y / n] : null;
+}
+/** What single chairs look at: the stage or the games table, if it is near and no wall stands in between. */
+function attraction(items: Item[], it: Item, room: Room): Item | null {
+  if (/informal|lounge|games chair/i.test(it.label || "")) return null;        // chairs to sit together, not an audience
+  let best: Item | null = null, bd = 9;
   for (const o of items) {
-    if (o.decor !== "stage" && o.decor !== "table_tennis") continue;
-    const d = Math.hypot(o.x_m - it.x_m, o.y_m - it.y_m);
-    if (d < bd) { bd = d; best = o; }
+    if (o.stored || (o.decor !== "stage" && o.decor !== "table_tennis")) continue;
+    const dx = o.x_m - it.x_m, dy = o.y_m - it.y_m, d = Math.hypot(dx, dy);
+    if (d < bd && clearAhead(room, it.x_m, it.y_m, Math.atan2(dy, dx)) > d - Math.min(o.dimensions_m.width, o.dimensions_m.depth) / 2 - 0.1) { bd = d; best = o; }
   }
-  return best && bd < 9 ? best : null;
+  return best;
 }
-/** Which way a single chair is turned: the side of its square that looks most towards the stage. */
-export function chairFacing(items: Item[], it: Item): number {
-  const r = rad(it.rotation_deg), at = attraction(items, it);
-  if (!at) return r + Math.PI / 2;
-  const { width: w, depth: d } = at.dimensions_m;
-  const tx = Math.max(at.x_m - w / 2, Math.min(at.x_m + w / 2, it.x_m)), ty = Math.max(at.y_m - d / 2, Math.min(at.y_m + d / 2, it.y_m));
-  const want = Math.atan2(ty - it.y_m, tx - it.x_m);
-  return r + Math.round((want - r) / (Math.PI / 2)) * (Math.PI / 2);
+/** Which way a single chair is turned: the side of its square that looks most towards the stage, a table in front of it or
+ *  the people around it, and never at a wall when it can look into the room. */
+export function chairFacing(items: Item[], it: Item, room: Room): number {
+  const r = rad(it.rotation_deg), at = attraction(items, it, room), sides = [0, 1, 2, 3].map((k) => r + (k * Math.PI) / 2);
+  const table = sides.find((a) => items.some((o) => o !== it && !o.stored && isTable(o) && onItem(o, it.x_m + Math.cos(a) * 0.55, it.y_m + Math.sin(a) * 0.55, 0.02)));
+  if (table != null) return table;
+  let to: Vec | null = null;
+  if (at) {
+    const { width: w, depth: d } = at.dimensions_m;
+    to = [Math.max(at.x_m - w / 2, Math.min(at.x_m + w / 2, it.x_m)), Math.max(at.y_m - d / 2, Math.min(at.y_m + d / 2, it.y_m))];
+  } else to = company(items, it, 2.2);
+  const score = (a: number) => (to ? turn(a, Math.atan2(to[1] - it.y_m, to[0] - it.x_m)) : 0) + (at ? 0 : Math.max(0, 1.2 - clearAhead(room, it.x_m, it.y_m, a)) * 2) - (to ? 0 : Math.min(4, clearAhead(room, it.x_m, it.y_m, a)) * 0.1);
+  return sides.reduce((p, q) => (score(q) < score(p) - 1e-6 ? q : p));
+}
+/** Which way somebody sits in a modular chair. Its back wraps two sides, so they lean on one of them and look out of
+ *  an open side: to the table there, to their friends, or else to where there is more room. */
+export function modularFacing(items: Item[], it: Item, room: Room): number {
+  const r = rad(it.rotation_deg), sides = [r, r + Math.PI / 2];
+  const table = sides.find((a) => items.some((o) => o !== it && !o.stored && isTable(o) && onItem(o, it.x_m + Math.cos(a) * 0.55, it.y_m + Math.sin(a) * 0.55, 0.02)));
+  if (table != null) return table;
+  const to = company(items, it, 2.4);
+  const score = (a: number) => {
+    const free = clearAhead(room, it.x_m, it.y_m, a), blocked = items.some((o) => o !== it && !o.stored && o.dimensions_m.height > 0.5 && onItem(o, it.x_m + Math.cos(a) * 0.6, it.y_m + Math.sin(a) * 0.6, 0));
+    return (to ? turn(a, Math.atan2(to[1] - it.y_m, to[0] - it.x_m)) : 0) + Math.max(0, 1.3 - free) * 2 + (blocked ? 2 : 0) - Math.min(4, free) * 0.1;
+  };
+  return score(sides[0]) <= score(sides[1]) ? sides[0] : sides[1];
 }
 
 export interface Seat { x: number; y: number; face: number; h: number; surface: number | null; play?: "tennis" | "soccer" }
 
 /** Seat b of an item: where it is, which way the person looks, how high they sit and whether a table is in front. */
 export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: number): Seat {
-  const poly = room.vertices_m, [x, y] = seatPlace(items, i, b, room);
+  const [x, y] = seatPlace(items, i, b, room);
   const it = rot == null ? items[i] : { ...items[i], rotation_deg: rot };
   const { width: w, depth: d, height: h } = it.dimensions_m, r = rad(it.rotation_deg);
   const style = seatingStyle(it);
@@ -97,12 +130,12 @@ export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: nu
     return { x: x - Math.cos(face) * b0, y: y - Math.sin(face) * b0, face, h: style === "stools" ? Math.max(0.6, h - 0.34) : 0.45, surface: h };
   }
   let face: number, sh = 0.45, back = 0.09;
-  if (it.decor === "modular_chair") { face = r + Math.PI / 4; sh = 0.4; back = 0.03; }
-  else if (isSingleChair(it)) face = chairFacing(items, it);
+  if (it.decor === "modular_chair") { face = modularFacing(rot == null ? items : items.map((o, j) => (j === i ? it : o)), it, room); sh = 0.4; back = 0.04; }
+  else if (isSingleChair(it)) face = chairFacing(items, items[i], room);
   else if (it.properties.is_call_pod) face = r + Math.PI / 2;
   else {
-    const horiz = w >= d;
-    face = r + (backSide(it, poly) < 0 ? 1 : -1) * (horiz ? Math.PI / 2 : 0) + (!horiz && backSide(it, poly) > 0 ? Math.PI : 0);
+    const horiz = w >= d, s = sofaBack(items[i], items, room);
+    face = r + (s < 0 ? 1 : -1) * (horiz ? Math.PI / 2 : 0) + (!horiz && s > 0 ? Math.PI : 0);
     sh = 0.42; back = 0.02;
   }
   // a table, desk or side table within reach in front: laptop and food go there instead of on the lap
@@ -149,7 +182,7 @@ const vmat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughnes
 export interface Piece { object: THREE.Group; tint: THREE.MeshStandardMaterial | null; base: string }
 
 /** The 3D model of one piece of furniture, standing at the origin. `tint` is the part coloured by noise. */
-export function buildPiece(it: Item, poly: Vec[]): Piece {
+export function buildPiece(it: Item, items: Item[], room: Room): Piece {
   const g = new THREE.Group();
   const { width: w, depth: d, height: h } = it.dimensions_m, lab = (it.label || "").toLowerCase();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -202,7 +235,7 @@ export function buildPiece(it: Item, poly: Vec[]): Piece {
   }
   if (isSoftSeat(it)) {
     const base = it.color ?? (lab.includes("armchair") ? "#a9785c" : "#94705a"), t = mat(base), dark = mat(new THREE.Color(base).multiplyScalar(0.72).getStyle());
-    const inner = new THREE.Group(), horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w, s = backSide(it, poly);
+    const inner = new THREE.Group(), horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w, s = sofaBack(it, items, room);
     if (!horiz) inner.rotation.y = -Math.PI / 2;
     const bench = /bench/i.test(lab) && !/banquette/i.test(lab), n = Math.max(1, seatsOf(it) || Math.round(L / 0.7)), arm = bench || L > 5 ? 0 : 0.14, back = bench ? 0 : 0.2;
     const ad = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; inner.add(o); };
@@ -248,7 +281,7 @@ export function buildPiece(it: Item, poly: Vec[]): Piece {
   return { object: g, tint: t, base };
 }
 
-export interface ChairSpot { x: number; y: number; face: number; h: number; stool: boolean; moved: boolean; color: string }
+export interface ChairSpot { x: number; y: number; face: number; h: number; stool: boolean; moved: boolean; color: string; key: string }
 
 /** All loose chairs and stools at tables; `extra` = chairs pulled up to (or taken from) each item, `now` and `next` = the
  *  places taken at each item at the start and the end of the minute. */
@@ -263,7 +296,7 @@ export function tableChairs(layout: Layout, items: Item[], extra: number[], now:
       if (style === "benches" && k < base) continue;
       const s = seatAt(items, i, k, layout.room);
       if (!insidePoly(poly, s.x, s.y) || items.some((o, j) => j !== i && !o.stored && o.decor !== "stage" && onItem(o, s.x, s.y, 0.02))) continue;
-      out.push({ x: s.x + (style === "chairs" ? Math.cos(s.face) * 0.08 : 0), y: s.y + (style === "chairs" ? Math.sin(s.face) * 0.08 : 0), face: s.face, h: s.h, stool: style === "stools", moved: k >= base, color: k >= base ? "#e8843c" : it.shape === "circle" ? "#6f8f8a" : /cafeteria/i.test(it.label || "") ? "#7f9fbd" : "#c79a66" });
+      out.push({ x: s.x + (style === "chairs" ? Math.cos(s.face) * 0.08 : 0), y: s.y + (style === "chairs" ? Math.sin(s.face) * 0.08 : 0), face: s.face, h: s.h, stool: style === "stools", moved: k >= base, key: `${i}_${k}`, color: k >= base ? "#e8843c" : it.shape === "circle" ? "#6f8f8a" : /cafeteria/i.test(it.label || "") ? "#7f9fbd" : "#c79a66" });
     }
   });
   return out;

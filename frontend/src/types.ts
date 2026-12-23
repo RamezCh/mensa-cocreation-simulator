@@ -33,6 +33,8 @@ export interface Feature {
   role?: "entrance" | "exit" | "both" | "internal";
   /** Door drawn as an architect's swing symbol: side the leaves open to (local y) and where they are hinged. */
   swing?: 1 | -1;
+  /** a door only staff use */
+  staff_only?: boolean | null;
   hinge?: "start" | "end" | "both";
   station_kind?: string;
   staff_id?: string;

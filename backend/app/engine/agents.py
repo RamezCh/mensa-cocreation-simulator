@@ -61,6 +61,8 @@ class Group:
     final_state: str = "COMPLETED"
     last_item: int = -1
     pos: tuple = (0.0, 0.0)
+    look: Optional[int] = None     # which of the layout's lookouts they are at while they look for a seat
+    look_pos: Optional[tuple] = None
     seat0: int = 0
     seats: int = 0
     pref: str = "anywhere"

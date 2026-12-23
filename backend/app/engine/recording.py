@@ -43,7 +43,8 @@ class RecordingMixin:
         for g in self.searching:
             # negative = only so many of the group are here yet, the others are still buying their food
             here = pres(g)
-            fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1,
+            x, y = self.where(g)
+            fr += [g.pb, STATE_IDX["SEARCHING"], int(round(x * 10)), int(round(y * 10)), -1,
                    -here if here < g.size else 0]
         for c in self.joiners:
             fr += [c.pb, STATE_IDX["SEARCHING"], int(round(c.pos[0] * 10)), int(round(c.pos[1] * 10)), -1, 0]

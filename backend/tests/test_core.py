@@ -1112,3 +1112,36 @@ def test_laid_down_modules_never_cut_the_room_in_two():
                     on = G.points_in_polygon(X.ravel(), Y.ravel(), table_polygon(*pl[:3])).reshape(room.shape)
                     parts = np.bincount(ndimage.label(room & ~on)[0].ravel())[1:]
                     assert (parts.sum() - parts.max()) * c * c <= 1.0, (name, int(i), pl)
+
+
+def test_people_looking_for_a_seat_walk_through_the_room():
+    """They go from lookout to lookout instead of standing at the door, and never into the staff's storage room."""
+    from app.engine import prepare
+    from app.engine.constants import STATE_IDX
+    from app.engine.day import DaySimulation
+    from app.main import load_persona_set
+    lay = load("tu_quiet_active_arrangements")
+    prep = prepare(lay, lay.room.absorption_gamma, 400)
+    assert len(prep.lookouts) >= 6
+    assert not [p for p in prep.lookouts if 5.9 < p[0] < 10.4 and p[1] > 8.8], "lookout in the storage room"
+    ps = [Persona(**p) for p in load_persona_set("tu_hub")]
+    pb = DaySimulation(prep, ps, 42, record_playback=True, demand_scale=lay.demand_scale * 1.5).run()["playback"]
+    look, spots = STATE_IDX["SEARCHING"], {}
+    for fr in pb["frames"]:
+        for q in range(0, len(fr), 6):
+            if fr[q + 1] == look:
+                spots.setdefault(fr[q], []).append((fr[q + 2], fr[q + 3]))
+    waits = [s for s in spots.values() if len(s) >= 3]
+    assert waits and all(len(set(s)) >= 2 for s in waits)
+
+
+def test_modular_chairs_in_a_group_open_towards_each_other():
+    """In Live music the two groups of four far from the stage once all had the same angle: half looked away."""
+    lay = load("tu_live_music")
+    mods = [it for it in lay.items if getattr(it, "decor", None) == "modular_chair"]
+    assert len(mods) == 8
+    for it in mods:
+        near = [o for o in mods if o is not it and np.hypot(o.x_m - it.x_m, o.y_m - it.y_m) < 2.5]
+        mx, my = np.mean([o.x_m for o in near]) - it.x_m, np.mean([o.y_m for o in near]) - it.y_m
+        off = np.degrees(np.arctan2(my, mx)) - (it.rotation_deg + 45)       # the open corner is at local 45 degrees
+        assert abs((off + 180) % 360 - 180) <= 46, it.id

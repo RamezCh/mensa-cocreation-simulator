@@ -9,7 +9,9 @@ const vmat = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshSta
 
 /** A wall piece that can be lowered. nx, ny: outward normal (0,0 for walls inside the room). */
 interface Wall { o: THREE.Object3D; nx: number; ny: number; h: number; low: number; cx: number; cy: number }
-interface Leaf { pivot: THREE.Group; x: number; y: number; dir: number; open: number }
+/** One straight run of wall on the plan: the inner line a-b and the outer line c-d (c behind a), corners already mitred. */
+type Quad = [Vec, Vec, Vec, Vec];
+interface Leaf { pivot: THREE.Group; x: number; y: number; dir: number; open: number; staff: boolean }
 /** The way in or out beyond the plan: down a staircase or through a door. Points from inside to outside. */
 export type Portal = { pts: THREE.Vector3[]; len: number };
 
@@ -22,7 +24,7 @@ export interface Room3D {
   cashiers: { fid: string; x: number; y: number; face: number }[];
   /** cutaway: lower the walls between the camera and the room */
   updateWalls(cam: THREE.Vector3, center: THREE.Vector3, cut: boolean, dt: number): boolean;
-  updateDoors(people: { x: number; y: number }[], dt: number): boolean;
+  updateDoors(people: { x: number; y: number; seat: number | null; pose: string; staff?: boolean }[], dt: number): boolean;
 }
 
 export const portalKey = (p: Vec) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
@@ -42,6 +44,27 @@ function flat(shape: THREE.Shape, y: number) {
   g.computeVertexNormals();
   // whichever way the outline runs, the floor looks up
   if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i); ix.setX(i, ix.getX(i + 2)); ix.setX(i + 2, a); } g.computeVertexNormals(); }
+  return g;
+}
+
+/** An upright block over a quad on the plan (any order round), with smooth shading along the curve if normals are given. */
+function prism([a, b, d, c]: [Vec, Vec, Vec, Vec], z0: number, z1: number, na?: Vec, nb?: Vec): THREE.BufferGeometry {
+  const pos: number[] = [], nor: number[] = [];
+  const face = (p: number[][], n: number[][]) => { for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...p[k]); nor.push(...n[k]); } };
+  const lo = (v: Vec) => [v[0], z0, v[1]], hi = (v: Vec) => [v[0], z1, v[1]];
+  // the direction from the inner to the outer side decides which way round the faces go
+  const ux = b[0] - a[0], uy = b[1] - a[1], w = ux * (c[1] - a[1]) - uy * (c[0] - a[0]) > 0 ? 1 : -1;
+  const quad = (p: Vec, q: Vec, np?: Vec, nq?: Vec) => {
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n: Vec = [((q[1] - p[1]) / L) * w, (-(q[0] - p[0]) / L) * w], m = np ?? n, o = nq ?? n;
+    const P = [lo(p), lo(q), hi(q), hi(p)], N = [[m[0], 0, m[1]], [o[0], 0, o[1]], [o[0], 0, o[1]], [m[0], 0, m[1]]];
+    if (w > 0) face([P[1], P[0], P[3], P[2]], [N[1], N[0], N[3], N[2]]); else face(P, N);
+  };
+  const neg = (v?: Vec): Vec | undefined => (v ? [-v[0], -v[1]] : undefined);
+  quad(a, b, neg(na), neg(nb)); quad(b, d); quad(d, c, nb, na); quad(c, a);
+  const top = [hi(a), hi(b), hi(d), hi(c)], up = [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]];
+  face(w > 0 ? [top[3], top[2], top[1], top[0]] : top, up);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   return g;
 }
 
@@ -130,54 +153,102 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
     return Math.hypot(q[0] - s[0] - u * dx, q[1] - s[1] - u * dy) < tol;
   };
   const doors = feats.filter((f) => f.type === "entry_door" && f.x != null);
-  const piece = (a: Vec, b: Vec, kind: "wall" | "glass", th: number, nx: number, ny: number, h: number, low: number, z0 = 0) => {
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 0.004) return;
-    const o = new THREE.Group(), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
-    o.position.set(cx + (nx * th) / 2, 0, cy + (ny * th) / 2);
-    o.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const Lx = L + (kind === "wall" ? Math.min(0.05, L * 0.3) : 0);
-    if (kind === "wall") { add(box(Lx, h - z0, th, 0, z0 + (h - z0) / 2, 0), wm, o); add(box(Lx, 0.03, th + 0.02, 0, h + 0.015, 0), cap, o); }
-    else {
-      add(box(L, h - 0.12, 0.03, 0, h / 2, 0), glass, o, false);
-      const fr = [box(L, 0.1, th, 0, 0.05, 0), box(L, 0.08, th, 0, h - 0.04, 0)], n = Math.max(1, Math.round(L / 1.25));
-      for (let k = 0; k <= n; k++) fr.push(box(0.05, h, th * 0.8, -L / 2 + (L * k) / n, h / 2, 0));
-      add(merge(fr), frame, o);
-    }
-    group.add(o);
-    walls.push({ o, nx, ny, h, low, cx, cy });
+  const TH = 0.14;
+  /** a block of wall standing on the plan; `run` = the walls that are lowered together (a rounded corner is one) */
+  const block = (q: Quad, h: number, low: number, z0: number, run: { nx: number; ny: number; cx: number; cy: number }, na?: Vec, nb?: Vec) => {
+    const o = new THREE.Group(), [a, b, c, d] = q, lip = (p: Vec, r: Vec, by: number): Vec => { const L = Math.hypot(p[0] - r[0], p[1] - r[1]) || 1; return [p[0] + ((p[0] - r[0]) / L) * by, p[1] + ((p[1] - r[1]) / L) * by]; };
+    add(prism([a, b, d, c], z0, h, na, nb), wm, o);
+    add(prism([lip(a, c, 0.01), lip(b, d, 0.01), lip(d, b, 0.01), lip(c, a, 0.01)], h, h + 0.03), cap, o);
+    group.add(o); walls.push({ o, ...run, h, low });
   };
   const win = feats.filter((f) => f.type === "window_wall" && f.x1 != null).map((f) => [f.x1!, f.y1!, f.x2!, f.y2!]);
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 1e-6 || room.open_edges?.some((s) => near(a, s, 0.012) && near(b, s, 0.012))) continue;
-    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = uy * out, ny = -ux * out, at = (d: number): Vec => [a[0] + ux * d, a[1] + uy * d];
+  /* the outline: where two walls meet, their outer sides meet as well (mitred), so there is no gap at any angle */
+  const N = poly.length, edge = poly.map((a, i) => {
+    const b = poly[(i + 1) % N], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / (L || 1), uy = (b[1] - a[1]) / (L || 1);
+    return { a, b, L, ux, uy, nx: uy * out, ny: -ux * out, open: L < 1e-6 || !!room.open_edges?.some((q) => near(a, q, 0.012) && near(b, q, 0.012)) };
+  });
+  const corner = (i: number) => {           // at the start of edge i: the outer corner, and the shared normal of a curve
+    const p = edge[(i - 1 + N) % N], e = edge[i], own = (q: typeof e): Vec => [q.nx, q.ny];
+    if (p.open || e.open) { const q = e.open ? p : e; return { off: own(q), smooth: undefined as Vec | undefined }; }
+    const dot = p.nx * e.nx + p.ny * e.ny, k = 1 / Math.max(0.35, 1 + dot), off: Vec = [(p.nx + e.nx) * k, (p.ny + e.ny) * k], L = Math.hypot(...off) || 1;
+    return { off, smooth: dot > Math.cos(0.6) ? ([off[0] / L, off[1] / L] as Vec) : undefined };
+  };
+  const corners = poly.map((_, i) => corner(i));
+  // pieces of a rounded corner belong together
+  const runOf: { nx: number; ny: number; cx: number; cy: number }[] = new Array(N);
+  let first = 0; while (first < N && edge[first].L < 1 && !edge[first].open) first++;
+  for (let q = 0; q < N;) {
+    const at = (k: number) => edge[(first + k) % N]; let r = q + 1;
+    if (at(q).L < 1 && !at(q).open) while (r < N && at(r).L < 1 && !at(r).open && at(r).nx * at(r - 1).nx + at(r).ny * at(r - 1).ny > Math.cos(0.6)) r++;
+    let nx = 0, ny = 0, cx = 0, cy = 0;
+    for (let k = q; k < r; k++) { nx += at(k).nx; ny += at(k).ny; cx += (at(k).a[0] + at(k).b[0]) / 2; cy += (at(k).a[1] + at(k).b[1]) / 2; }
+    const L = Math.hypot(nx, ny) || 1, run = { nx: nx / L, ny: ny / L, cx: cx / (r - q), cy: cy / (r - q) };
+    for (let k = q; k < r; k++) runOf[(first + k) % N] = run;
+    q = r;
+  }
+  edge.forEach((e, i) => {
+    if (e.open) return;
+    const { a, b, L, ux, uy, nx, ny } = e, at = (d: number): Vec => [a[0] + ux * d, a[1] + uy * d], c0 = corners[i], c1 = corners[(i + 1) % N];
+    const outer = (d: number): Vec => { const o = d <= 1e-6 ? c0.off : d >= L - 1e-6 ? c1.off : ([nx, ny] as Vec), p = at(d); return [p[0] + o[0] * TH, p[1] + o[1] * TH]; };
     const cuts = new Set([0, L]), gaps: [number, number][] = [], wins: [number, number][] = [];
     for (const f of doors) if (near([f.x!, f.y!], [a[0], a[1], b[0], b[1]], 0.15)) {
       const c = (f.x! - a[0]) * ux + (f.y! - a[1]) * uy, w = (f.width_m ?? 1.2) / 2;
       gaps.push([Math.max(0, c - w), Math.min(L, c + w)]);
     }
-    for (const s of win) {
-      const d1 = (s[0] - a[0]) * ux + (s[1] - a[1]) * uy, d2 = (s[2] - a[0]) * ux + (s[3] - a[1]) * uy;
-      const off = Math.abs((s[0] - a[0]) * nx + (s[1] - a[1]) * ny) + Math.abs((s[2] - a[0]) * nx + (s[3] - a[1]) * ny), lo = Math.max(0, Math.min(d1, d2)), hi = Math.min(L, Math.max(d1, d2));
-      if (off < 0.2 && hi - lo > 0.02) wins.push([lo, hi]);
+    for (const q of win) {
+      const d1 = (q[0] - a[0]) * ux + (q[1] - a[1]) * uy, d2 = (q[2] - a[0]) * ux + (q[3] - a[1]) * uy;
+      const off = Math.abs((q[0] - a[0]) * nx + (q[1] - a[1]) * ny) + Math.abs((q[2] - a[0]) * nx + (q[3] - a[1]) * ny), lo = Math.max(0, Math.min(d1, d2)), hi = Math.min(L, Math.max(d1, d2));
+      if (off < 0.2 && hi - lo > 0.02) wins.push([lo < 0.06 ? 0 : lo, L - hi < 0.06 ? L : hi]);
     }
     for (const [p, q] of [...gaps, ...wins]) { cuts.add(p); cuts.add(q); }
     const cs = [...cuts].sort((p, q) => p - q);
     for (let k = 1; k < cs.length; k++) {
-      const m = (cs[k - 1] + cs[k]) / 2, p = at(cs[k - 1]), q = at(cs[k]);
-      if (gaps.some(([u, v]) => m > u && m < v)) piece(p, q, "wall", 0.14, nx, ny, H, 0, 2.12);
-      else piece(p, q, wins.some(([u, v]) => m > u && m < v) ? "glass" : "wall", 0.14, nx, ny, H, 0.12);
+      const u = cs[k - 1], v = cs[k], m = (u + v) / 2, q: Quad = [at(u), at(v), outer(u), outer(v)];
+      if (v - u < 0.004) continue;
+      const na = u <= 1e-6 ? c0.smooth : undefined, nb = v >= L - 1e-6 ? c1.smooth : undefined;
+      if (gaps.some(([p, r]) => m > p && m < r)) { block(q, H, 0, 2.16, runOf[i]); continue; }
+      if (!wins.some(([p, r]) => m > p && m < r)) { block(q, H, 0.12, 0, runOf[i], na, nb); continue; }
+      // a glass front: a sill and a head that close with the walls beside it, posts, and the pane in the middle
+      const o = new THREE.Group(), P = (d: number, t: number): Vec => { const x = at(d), y = outer(d); return [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t]; };
+      const bar = (z0: number, z1: number) => prism([q[0], q[1], q[3], q[2]], z0, z1), W = v - u, n = Math.max(1, Math.round(W / 1.25)), fr = [bar(0, 0.1), bar(H - 0.08, H)];
+      for (let g = 0; g <= n; g++) { const c = u + (W * g) / n, l = Math.max(u, c - 0.03), r = Math.min(v, c + 0.03); fr.push(prism([P(l, 0.08), P(r, 0.08), P(r, 0.92), P(l, 0.92)], 0.1, H - 0.08)); }
+      add(prism([P(u, 0.42), P(v, 0.42), P(v, 0.58), P(u, 0.58)], 0.1, H - 0.08), glass, o, false); add(merge(fr), frame, o);
+      group.add(o); walls.push({ o, ...runOf[i], h: H, low: 0.12 });
     }
-  }
+  });
   /* walls and curtains inside */
+  const inner = feats.filter((f) => f.type === "wall").flatMap((f) => {
+    const o = featureOutline(f), pts = f.vertices_m && f.vertices_m.length >= 2 ? f.vertices_m : o ? outlinePolygon(o) : [], line = o && !isOpen(o) && pts.length > 2 ? [...pts, pts[0]] : pts;
+    return line.slice(1).map((q, i) => ({ f, i: i + 1, a: line[i], b: q, t: (f.width_m ?? 0.15) / 2 }));
+  });
+  /** How much longer a wall has to be at its end p (direction u) to close with the wall it meets there. */
+  const reach = (p: Vec, u: Vec, f: Feature, i: number): number => {
+    let best = 0;
+    const meet = (a: Vec, b: Vec, t: number, outerWall: boolean) => {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, vx = (b[0] - a[0]) / L, vy = (b[1] - a[1]) / L, D = u[0] * vy - u[1] * vx;
+      if (Math.abs(D) < 0.3) return;                                        // runs the same way
+      const d = ((a[0] - p[0]) * vy - (a[1] - p[1]) * vx) / D, s = ((a[0] - p[0]) * u[1] - (a[1] - p[1]) * u[0]) / D;
+      if (d < -0.15 || d > 0.25 || s < -0.15 || s > L + 0.15) return;
+      best = Math.max(best, d + (outerWall ? TH / 2 : t));
+    };
+    for (const w of inner) if (w.f !== f || w.i !== i) meet(w.a, w.b, w.t, false);
+    for (const e of edge) if (!e.open) meet(e.a, e.b, 0, true);
+    return Math.max(0, Math.min(0.4, best));
+  };
   const cloth = new THREE.MeshStandardMaterial({ color: "#d9b7a0", transparent: true, opacity: 0.42, side: THREE.DoubleSide, roughness: 1, depthWrite: false });
   for (const f of feats) {
     if (f.type !== "wall" && f.type !== "curtain") continue;
     const o = featureOutline(f), pts = f.vertices_m && f.vertices_m.length >= 2 ? f.vertices_m : o ? outlinePolygon(o) : [], line = o && !isOpen(o) && pts.length > 2 ? [...pts, pts[0]] : pts;
     if (f.type === "wall") {
-      const counter = /counter|low/i.test(f.label ?? "");
-      for (let i = 1; i < line.length; i++) piece(line[i - 1], line[i], "wall", f.width_m ?? 0.15, 0, 0, counter ? 1.1 : H, counter ? 1.1 : 1.05);
+      const counter = /counter|low/i.test(f.label ?? ""), t = (f.width_m ?? 0.15) / 2;
+      for (let i = 1; i < line.length; i++) {
+        const [p, q] = [line[i - 1], line[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (L < 0.004) continue;
+        const u: Vec = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], e0 = reach(p, [-u[0], -u[1]], f, i), e1 = reach(q, u, f, i);
+        const a: Vec = [p[0] - u[0] * e0, p[1] - u[1] * e0], b: Vec = [q[0] + u[0] * e1, q[1] + u[1] * e1], n: Vec = [-u[1] * t, u[0] * t];
+        const h = counter ? 1.1 : H;
+        block([[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]]], h, counter ? 1.1 : 1.1, 0, { nx: 0, ny: 0, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 });
+      }
       continue;
     }
     const pos: number[] = [], idx: number[] = []; let s = 0, n = 0;
@@ -195,18 +266,43 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
     walls.push({ o: c, nx: 0, ny: 0, h: 2.3, low: 1.25, cx: 0, cy: 0 });
   }
 
-  /* doors that open when someone is near */
-  const dm = mat("#8fb2c4", { transparent: true, opacity: 0.55, roughness: 0.2 });
+  /* doors: a frame in the wall and leaves that open when someone comes; they keep their height when walls are lowered */
+  const pane = mat("#a9cfe0", { transparent: true, opacity: 0.32, roughness: 0.12, side: THREE.DoubleSide, depthWrite: false }), solid = mat("#c9c2b6"), steel = mat("#3c444c", { metalness: 0.35, roughness: 0.5 }), grip = mat("#d5dadd", { metalness: 0.8, roughness: 0.25 });
   for (const f of doors) {
     const w = f.width_m ?? 1.2, sw = f.swing ?? 1, hinges = f.hinge === "end" ? [w / 2] : f.hinge === "both" || w > 1.3 ? [-w / 2, w / 2] : [-w / 2];
     let ang = f.rotation_deg;
-    if (ang == null) { let bd = Infinity; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; for (const tol of [0.05, 0.3, 1]) if (tol < bd && near([f.x!, f.y!], [a[0], a[1], b[0], b[1]], tol)) { bd = tol; ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI; } } }
-    const g = new THREE.Group(); g.position.set(f.x!, 0, f.y!); g.rotation.y = (-(ang ?? 0) * Math.PI) / 180; group.add(g);
+    if (ang == null) { let bd = Infinity; for (const e of edge) for (const tol of [0.05, 0.3, 1]) if (tol < bd && near([f.x!, f.y!], [e.a[0], e.a[1], e.b[0], e.b[1]], tol)) { bd = tol; ang = (Math.atan2(e.uy, e.ux) * 180) / Math.PI; } }
+    const r = ((ang ?? 0) * Math.PI) / 180, dx = Math.cos(r), dy = Math.sin(r);
+    // the frame sits in the middle of the wall it belongs to, and is as deep as that wall
+    let depth = 0.12, sx = 0, sy = 0, bd = 0.5 + w / 2;
+    for (const e of edge) {
+      if (e.open || Math.abs(e.ux * dx + e.uy * dy) < 0.97) continue;
+      const off = (f.x! - e.a[0]) * e.nx + (f.y! - e.a[1]) * e.ny, along = (f.x! - e.a[0]) * e.ux + (f.y! - e.a[1]) * e.uy, d = Math.max(0, -along, along - e.L);
+      if (Math.abs(off) < 0.1 && d < bd) { bd = d; depth = TH; sx = e.nx * (TH / 2 - off); sy = e.ny * (TH / 2 - off); }
+    }
+    for (const q of inner) {
+      const L = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) || 1, ux = (q.b[0] - q.a[0]) / L, uy = (q.b[1] - q.a[1]) / L;
+      if (Math.abs(ux * dx + uy * dy) < 0.97 || Math.abs((f.x! - q.a[0]) * uy - (f.y! - q.a[1]) * ux) > 0.1) continue;
+      const along = (f.x! - q.a[0]) * ux + (f.y! - q.a[1]) * uy, d = Math.max(0, -along, along - L);
+      if (d < bd) { bd = d; depth = 2 * q.t; sx = sy = 0; }
+    }
+    depth = Math.max(0.1, depth) + 0.03;
+    const g = new THREE.Group(); g.position.set(f.x! + sx, 0, f.y! + sy); g.rotation.y = -r; group.add(g);
+    const J = 0.055, HD = 2.1;
+    add(merge([box(J, HD, depth, -w / 2 + J / 2, HD / 2, 0), box(J, HD, depth, w / 2 - J / 2, HD / 2, 0), box(w, 0.06, depth, 0, HD + 0.03, 0), box(w - 2 * J, 0.012, depth, 0, 0.007, 0)]), steel, g);
     for (const hx of hinges) {
-      const L = hinges.length === 2 ? w / 2 : w, pv = new THREE.Group(), dir = hx < 0 ? 1 : -1; pv.position.x = hx; g.add(pv);
-      add(box(L - 0.03, 2.05, 0.04, (dir * L) / 2, 1.04, 0), dm, pv); add(box(0.03, 0.3, 0.1, dir * (L - 0.12), 1.05, 0), frame, pv);
-      leaves.push({ pivot: pv, x: f.x!, y: f.y!, dir: -dir * sw, open: 0 });
-      walls.push({ o: pv, nx: 0, ny: 0, h: 2.1, low: 1.05, cx: f.x!, cy: f.y! });
+      const two = hinges.length === 2, L = (two ? w / 2 : w - J) - J - 0.008, pv = new THREE.Group(), dir = hx < 0 ? 1 : -1, bx = (x: number, y: number, z: number, cx: number, cy: number) => box(x, y, z, dir * cx, cy, 0);
+      pv.position.x = hx + dir * (J + 0.004); g.add(pv);
+      if (f.staff_only) add(bx(L, HD - 0.03, 0.045, L / 2, HD / 2 + 0.005), solid, pv);
+      else {
+        const S = 0.075;
+        add(merge([bx(S, HD - 0.03, 0.045, S / 2, HD / 2 + 0.005), bx(S, HD - 0.03, 0.045, L - S / 2, HD / 2 + 0.005), bx(L - 2 * S, S, 0.045, L / 2, HD - 0.05), bx(L - 2 * S, 0.2, 0.045, L / 2, 0.12)]), steel, pv);
+        add(bx(L - 2 * S, HD - 0.33, 0.012, L / 2, 0.22 + (HD - 0.33) / 2 - 0.02), pane, pv, false);
+      }
+      const bars: THREE.BufferGeometry[] = [];
+      for (const z of [-1, 1]) bars.push(...(f.staff_only ? [box(0.13, 0.02, 0.02, dir * (L - 0.12), 1.03, z * 0.06), box(0.02, 0.02, 0.05, dir * (L - 0.065), 1.03, z * 0.04)] : [box(0.022, 0.6, 0.022, dir * (L - 0.11), 1.1, z * 0.07), box(0.02, 0.02, 0.06, dir * (L - 0.11), 0.86, z * 0.045), box(0.02, 0.02, 0.06, dir * (L - 0.11), 1.34, z * 0.045)]));
+      add(merge(bars), grip, pv);
+      leaves.push({ pivot: pv, x: f.x!, y: f.y!, dir: -dir * sw, open: 0, staff: !!f.staff_only });
     }
   }
 
@@ -359,10 +455,11 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
     updateDoors(people, dt) {
       let busy = false;
       for (const l of leaves) {
-        const near = people.some((p) => Math.abs(p.x - l.x) < 1.3 && Math.abs(p.y - l.y) < 1.3 && Math.hypot(p.x - l.x, p.y - l.y) < 1.3);
-        const want = near ? 1 : 0, nx = l.open + (want - l.open) * (1 - Math.exp(-dt * 6));
-        if (Math.abs(want - nx) > 0.01) busy = true;
-        l.open = nx; l.pivot.rotation.y = l.dir * nx * 1.45;
+        const near = people.some((p) => p.seat == null && (l.staff ? p.staff || p.pose === "carry" || p.pose === "grab" : p.pose === "walk" || p.pose === "carry" || p.pose === "tray") && Math.abs(p.x - l.x) < 1.3 && Math.abs(p.y - l.y) < 1.3 && Math.hypot(p.x - l.x, p.y - l.y) < 1.3);
+        // pushed open quickly, pulled shut slowly by its closer
+        const want = near ? 1 : 0, nx = Math.max(0, Math.min(1, l.open + Math.sign(want - l.open) * Math.min(Math.abs(want - l.open), dt * (near ? 2.4 : 0.55) * (0.25 + Math.min(1, 3 * (near ? 1 - l.open : l.open))))));
+        if (Math.abs(want - nx) > 1e-3) busy = true;
+        l.open = nx; l.pivot.rotation.y = l.dir * nx * nx * (3 - 2 * nx) * 1.5;
       }
       return busy;
     },

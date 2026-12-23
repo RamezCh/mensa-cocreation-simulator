@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { Item, Layout, Playback } from "../types";
-import { chairsAt } from "../util";
-import { cellCenter, cellOf, handOver, lineOfSight, nearestFree, pathLength, pointAlong, type NavGrid, type PathFinder, type Pt } from "../movement";
-import { isModular, itemMatrix, seatAt, type Seat } from "./furniture";
+import { chairsAt, seatingStyle, seatPlaces } from "../util";
+import { cellCenter, cellOf, handOver, isWalkable, lineOfSight, nearestFree, pathLength, pointAlong, type NavGrid, type PathFinder, type Pt } from "../movement";
+import { clearAhead, insidePoly, isModular, isSoftSeat, itemMatrix, onItem, seatAt, seatsOf, type Seat } from "./furniture";
 import type { Actor, Pose } from "./people";
 import { portalKey, type Portal } from "./room";
 
@@ -28,7 +28,15 @@ interface Walker {
   stateA: string | null; stateB: string | null; seatA: Seat | null; seatB: Seat | null; faceA: number | null; faceB: number | null;
   inn?: Portal; out?: Portal; carry?: [number, number]; push?: Push; tray: boolean; bag: boolean; mensa: boolean; first: boolean;
   look?: [number, number];
+  /** getting up from and sitting down on a seat: the spot beside it where they stand */
+  upFrom?: Pt; downTo?: Pt; keyA: string | null; keyB: string | null;
+  /** how far the chair can be pulled out before it hits a wall or the chair behind it */
+  pullA?: number; pullB?: number;
+  tr: Track | null; end: number;
 }
+/** How a walk went: position, distance along the route and direction every DT seconds (see walkAll). */
+interface Track { x: Float32Array; y: Float32Array; d: Float32Array; h: Float32Array; v: Float32Array }
+const DT = 0.1, STEPS = 601, UP_S = 1.0, DOWN_S = 1.4;
 interface ChairEvent { item: number; delta: number; w: Walker; d: number }
 
 export interface Frame {
@@ -40,6 +48,8 @@ export interface Frame {
   /** chairs pulled up to or taken from each item so far; changes when `chairStep` changes */
   extra: number[];
   chairStep: number;
+  /** chairs at tables that are pulled out right now because someone sits down or gets up: `item_place` -> metres */
+  pulled: Map<string, number>;
 }
 
 const PUSH_S = 4.5;
@@ -101,13 +111,14 @@ export class Minute {
   /** places people sit on at the start and at the end of the minute, by item */
   readonly occA = new Map<number, Set<number>>();
   readonly occB = new Map<number, Set<number>>();
-  private sides = new Map<string, number>();
   constructor(private inp: MinuteInput, portals: Map<string, Portal>, trayFrom: Map<number, [number, number]>) {
     const { pb, m0, moves, layout, itemsA, itemsB, extra, finder, nav } = inp;
     this.m0 = m0;
     const seat = (s: Spot | undefined, items: Item[], m: number) => (s && s.item >= 0 && items[s.item] ? seatAt(items, s.item, s.b, layout.room, inp.rotOf(s.item, m)) : null);
     const face = (s: Spot | undefined) => (s?.q ? Math.atan2(-s.q[1], -s.q[0]) : null);
     const byKey = new Map<string, Walker>();
+    // a chair at a table that can be pulled out
+    const loose = (s: Spot | undefined, items: Item[]) => (s && s.item >= 0 && items[s.item] && seatingStyle(items[s.item]) === "chairs" ? `${s.item}_${s.b}` : null);
     for (const mv of moves) {
       const seatA = seat(mv.a, itemsA, m0), seatB = seat(mv.b, itemsB, m0 + 1), tr = trayFrom.get(mv.gi);
       let path = mv.path.slice();
@@ -120,13 +131,15 @@ export class Minute {
         key: mv.key, gi: mv.gi, k: mv.k, n: pb.groups[mv.gi][1], path, L: mv.L > 0 ? pathLength(path) : 0, v: mv.v, t0: mv.delay, shirt: mv.color,
         stateA: mv.a?.state ?? null, stateB: mv.b?.state ?? null, seatA, seatB, faceA: face(mv.a), faceB: face(mv.b),
         inn: mv.enter ? portals.get(portalKey(mv.path[0])) : undefined, out: mv.leave ? portals.get(portalKey(mv.path[mv.path.length - 1])) : undefined,
+        tr: null, end: 0, keyA: loose(mv.a, itemsA), keyB: loose(mv.b, itemsB),
         tray: !!tr && m0 >= tr[0] && m0 <= tr[1], bag: hash(lg * 31 + lk) < 0.6, look: was, mensa: inp.mensa, first: mv.k === 0,
       };
       this.walkers.push(w); byKey.set(mv.key, w);
     }
+    this.besideSeats(moves, byKey);
     const used = new Set<Walker>();
     const reroute = (w: Walker, via: Pt): [number, number] => {
-      const a = w.path[0], z = w.path[w.path.length - 1];
+      const a = w.upFrom ?? w.path[0], z = w.downTo ?? w.path[w.path.length - 1];
       const p1 = finder ? finder.path(a, via) : [a, via], p2 = finder ? finder.path(via, z) : [via, z], L1 = pathLength(p1);
       w.path = [...p1, ...p2.slice(1)]; w.L = pathLength(w.path); used.add(w);
       return [L1, w.L];
@@ -188,6 +201,7 @@ export class Minute {
       let dx = s.x - x, dy = s.y - y; const dl = Math.hypot(dx, dy);
       if (dl < 0.2) { dx = Math.cos(s.face); dy = Math.sin(s.face); } else { dx /= dl; dy /= dl; }
       const px = x + dx * 0.78, py = y + dy * 0.78;
+      if (before) best.upFrom = undefined; else best.downTo = undefined;
       best.push = { i, t0: 0, t1: 0, x: px, y: py, face: Math.atan2(y - py, x - px), before };
       if (best.L > 0) {
         const a: Pt = before ? [px, py] : best.path[0], z: Pt = before ? best.path[best.path.length - 1] : [px, py];
@@ -196,20 +210,174 @@ export class Minute {
       }
     }
     /* a seat or a place in a queue that changes hands: whoever leaves goes first */
-    const walks = this.walkers.map((w) => ({ w, from: w.path[0], to: w.path[w.path.length - 1], t0: w.t0, L: w.L, v: w.v, hold: w.push?.before ? PUSH_S : 0 }));
+    const seatOf = (q: Seat | null, p: Pt): Pt => (q ? [q.x, q.y] : p);
+    const walks = this.walkers.map((w) => ({ w, from: seatOf(w.seatA, w.path[0]), to: seatOf(w.seatB, w.path[w.path.length - 1]), t0: w.t0, L: w.L, v: w.v, hold: (w.push?.before ? PUSH_S : 0) + (w.upFrom ? UP_S : 0) }));
     handOver(walks);
     for (const q of walks) q.w.t0 = q.t0;
     /* everything has to fit into the minute */
     for (const w of this.walkers) {
-      const extraS = (w.push ? PUSH_S + 1 : 0) + (w.out ? w.out.len / w.v : 0), dist = w.L;
-      if (w.L > 0) {
-        w.v = Math.max(w.v, dist / Math.max(6, 57 - extraS));
-        // who comes up the stairs or in at the door starts at the bottom or outside, not halfway
-        w.t0 = Math.max(0, Math.min(w.t0 + (w.inn ? w.inn.len / w.v : 0), 58 - extraS - dist / w.v - (w.inn ? (w.n - 1 - w.k) * 0.6 / w.v : 0)));
+      if (w.L <= 0) continue;
+      const after = (w.push && !w.push.before ? PUSH_S + 1 : 0) + (w.out ? w.out.len / w.v : 0) + (w.downTo ? DOWN_S : 0), before = (w.push?.before ? PUSH_S : 0) + (w.upFrom ? UP_S : 0) + (w.inn ? w.inn.len / w.v : 0);
+      w.end = 58.5 - after;
+      // braking, corners and other people cost some time
+      const need = (w.L / w.v) * 1.12 + 1.6 + (w.carry ? 1.2 : 0);
+      w.t0 = Math.max(0, Math.min(w.t0, w.end - before - need - (w.inn ? ((w.n - 1 - w.k) * 0.6) / w.v : 0)));
+      if (w.push?.before) { w.push.t0 = w.t0; w.push.t1 = w.t0 + PUSH_S; }
+      w.t0 += before;
+    }
+    this.walkAll();
+    for (const w of this.walkers) if (w.push && !w.push.before) { w.push.t0 = w.L > 0 ? w.end : 14; w.push.t1 = w.push.t0 + PUSH_S; }
+  }
+
+  /** Nobody walks through the back of a chair: people come to a spot beside or in front of the seat, turn and sit down. */
+  private besideSeats(moves: Move[], byKey: Map<string, Walker>) {
+    const { nav, itemsA, itemsB, finder, layout } = this.inp;
+    const spot = (s: Seat, i: number, items: Item[], from: Pt): Pt | null => {
+      if (s.play) return null;
+      const c = Math.cos(s.face), q = Math.sin(s.face), at = (f: number, r: number): Pt => [s.x + c * f - q * r, s.y + q * f + c * r];
+      // on a sofa or a single chair with free floor in front: from the front; at a table: from beside or behind
+      const opts: [Pt, number][] = s.surface == null || isSoftSeat(items[i]) ? [[at(0.45, 0), 0], [at(0.35, 0.3), 0.15], [at(0.35, -0.3), 0.15], [at(0, 0.5), 0.3], [at(0, -0.5), 0.3]]
+        : isModular(items[i]) ? [[at(0.3, 0.42), 0], [at(0.05, 0.5), 0.1], [at(0.3, -0.42), 0], [at(0.05, -0.5), 0.1]]
+          : [[at(-0.42, 0.3), 0.1], [at(-0.42, -0.3), 0.1], [at(0, 0.48), 0], [at(0, -0.48), 0], [at(-0.55, 0), 0.4]];
+      let best: Pt | null = null, bs = Infinity;
+      for (const [p, cost] of opts) {
+        if (!insidePoly(layout.room.vertices_m, p[0], p[1])) continue;
+        if (clearAhead(layout.room, s.x, s.y, Math.atan2(p[1] - s.y, p[0] - s.x)) < apart(p, [s.x, s.y]) + 0.12) continue;
+        if (items.some((o, j) => j !== i && !o.stored && o.decor !== "stage" && Math.hypot(o.x_m - p[0], o.y_m - p[1]) < 3 && onItem(o, p[0], p[1], 0.1))) continue;
+        const sc = cost + 0.25 * apart(p, from);
+        if (sc < bs) { bs = sc; best = p; }
       }
-      if (w.push) {
-        if (w.push.before) { w.push.t0 = w.t0; w.t0 += PUSH_S; } else w.push.t0 = w.L > 0 ? w.t0 + w.L / w.v : 14;
-        w.push.t1 = w.push.t0 + PUSH_S;
+      return best;
+    };
+    const pull = (s: Seat, i: number, items: Item[]) => {
+      const c = Math.cos(s.face), q = Math.sin(s.face); let free = clearAhead(layout.room, s.x, s.y, s.face + Math.PI) - 0.24;
+      items.forEach((o, j) => {
+        if (o.stored || Math.hypot(o.x_m - s.x, o.y_m - s.y) > 4) return;
+        if (j !== i) for (let d = 0.1; d < 0.55; d += 0.05) if (onItem(o, s.x - c * d, s.y - q * d, 0.02)) { free = Math.min(free, d - 0.24); break; }
+        if (seatingStyle(o) !== "chairs") return;
+        for (const p of seatPlaces(items, layout.room)[j].slice(0, seatsOf(o))) {
+          const dx = p[0] - s.x, dy = p[1] - s.y, back = -(dx * c + dy * q), side = Math.abs(-dx * q + dy * c);
+          if (back > 0.1 && back < 0.95 && side < 0.38) free = Math.min(free, back - 0.42);
+        }
+      });
+      return Math.max(0, Math.min(0.3, free));
+    };
+    for (const mv of moves) {
+      const w = byKey.get(mv.key)!;
+      if (w.L <= 0) continue;
+      const n = w.path.length;
+      if (w.seatA && mv.a) w.upFrom = spot(w.seatA, mv.a.item, itemsA, w.path[Math.min(n - 1, 1)]) ?? undefined;
+      if (w.seatB && mv.b) w.downTo = spot(w.seatB, mv.b.item, itemsB, w.path[Math.max(0, n - 2)]) ?? undefined;
+      if (!w.upFrom && !w.downTo) continue;
+      if (w.upFrom && w.keyA) w.pullA = pull(w.seatA!, mv.a!.item, itemsA);
+      if (w.downTo && w.keyB) w.pullB = pull(w.seatB!, mv.b!.item, itemsB);
+      const a = w.upFrom ?? w.path[0], z = w.downTo ?? w.path[n - 1];
+      if (apart(a, z) < 0.05) { w.upFrom = w.downTo = undefined; continue; }
+      const mid = w.path.slice(1, -1).filter((p) => apart(p, a) > 0.3 && apart(p, z) > 0.3 && !(w.upFrom && apart(p, [w.seatA!.x, w.seatA!.y]) < 0.55) && !(w.downTo && apart(p, [w.seatB!.x, w.seatB!.y]) < 0.55)), p2 = [a, ...mid, z];
+      const clear = (p: Pt, q: Pt) => !nav || lineOfSight(nav, p, q);
+      w.path = finder && !(clear(p2[0], p2[1]) && clear(p2[p2.length - 2], p2[p2.length - 1])) ? finder.path(a, z).slice() : p2;
+      w.path[0] = a; w.path[w.path.length - 1] = z; w.L = Math.max(0.05, pathLength(w.path));
+    }
+  }
+
+  /** Walks everybody through the minute in steps of a tenth of a second. Each person follows their route like somebody
+   *  with a body: they speed up and brake (about 1 m/s²), slow down for corners, keep behind a slower person, make way to
+   *  the side for people coming towards them, and stay off walls and furniture. Whoever would be late hurries. */
+  private walkAll() {
+    const nav = this.inp.nav, W = this.walkers.filter((w) => w.L > 0), N = W.length;
+    if (!N) return;
+    const BODY = 0.44, SEE = 1.6;
+    interface S { w: Walker; d: number; v: number; o: number; ov: number; x: number; y: number; hx: number; hy: number; hold: number; done: boolean; pts: Float32Array; m: number; room: Float32Array }
+    const G = 0.1;
+    const st: S[] = W.map((w) => {
+      // the route every 10 cm, corners rounded, with the free width on both sides
+      const m = Math.max(2, Math.ceil(w.L / G) + 1), pts = new Float32Array(m * 4), room = new Float32Array(m * 2), raw: Pt[] = [];
+      for (let k = 0; k < m; k++) raw.push(pointAlong(w.path, Math.min(w.L, k * G)));
+      for (let k = 0; k < m; k++) {
+        const r = Math.min(3, k, m - 1 - k); let x = 0, y = 0;
+        for (let q = -r; q <= r; q++) { x += raw[k + q][0]; y += raw[k + q][1]; }
+        x /= 2 * r + 1; y /= 2 * r + 1;
+        if (nav && !isWalkable(nav, x, y) && isWalkable(nav, raw[k][0], raw[k][1])) [x, y] = raw[k];
+        pts[4 * k] = x; pts[4 * k + 1] = y;
+      }
+      for (let k = 0; k < m; k++) {
+        const a = Math.max(0, k - 2), b = Math.min(m - 1, k + 2), dx = pts[4 * b] - pts[4 * a], dy = pts[4 * b + 1] - pts[4 * a + 1], l = Math.hypot(dx, dy) || 1;
+        pts[4 * k + 2] = dx / l; pts[4 * k + 3] = dy / l;
+        for (const s of [0, 1]) {
+          const sg = s ? 1 : -1; let free = 0;
+          if (!nav) free = 0.5; else for (const t of [0.15, 0.3, 0.45, 0.6]) { const x = pts[4 * k] - (dy / l) * t * sg, y = pts[4 * k + 1] + (dx / l) * t * sg; if (!isWalkable(nav, x, y)) break; free = t - 0.1; }
+          room[2 * k + s] = free;
+        }
+      }
+      // the room on both sides changes gradually
+      for (let s = 0; s < 2; s++) { for (let k = 1; k < m; k++) room[2 * k + s] = Math.min(room[2 * k + s], room[2 * (k - 1) + s] + 0.05); for (let k = m - 2; k >= 0; k--) room[2 * k + s] = Math.min(room[2 * k + s], room[2 * (k + 1) + s] + 0.05); }
+      w.tr = { x: new Float32Array(STEPS), y: new Float32Array(STEPS), d: new Float32Array(STEPS), h: new Float32Array(STEPS), v: new Float32Array(STEPS) };
+      return { w, d: 0, v: w.inn ? w.v : 0, o: 0, ov: 0, x: pts[0], y: pts[1], hx: pts[2], hy: pts[3], hold: w.carry && w.carry[0] > 0.3 ? 0.9 : 0, done: false, pts, m, room };
+    });
+    const still = this.walkers.filter((w) => w.L <= 0 && !w.push).map((w) => (w.seatB ? [w.seatB.x, w.seatB.y] : w.path[0]) as Pt);
+    const key = (x: number, y: number) => (Math.floor(x / SEE) + 512) * 2048 + Math.floor(y / SEE) + 512, base = new Map<number, Pt[]>();
+    for (const p of still) { const c = key(p[0], p[1]), l = base.get(c); if (l) l.push(p); else base.set(c, [p]); }
+    const at = new Map<number, S[]>();
+    const sample = (s: S, d: number, k: number) => { const f = Math.max(0, Math.min(s.m - 1, d / G)), i = Math.min(s.m - 2, Math.floor(f)), u = f - i; return s.pts[4 * i + k] * (1 - u) + s.pts[4 * i + 4 + k] * u; };
+    for (let n = 0; n < STEPS; n++) {
+      const tau = n * DT;
+      at.clear();
+      for (const s of st) {
+        if ((s.w.inn && !s.w.stateA && tau < s.w.t0) || (s.done && s.w.out)) continue;       // still outside, or gone
+        const c = key(s.x, s.y), l = at.get(c); if (l) l.push(s); else at.set(c, [s]);
+      }
+      for (const s of st) {
+        const { w } = s, tr = w.tr!;
+        if (!s.done && tau >= w.t0) {
+          const left = w.L - s.d, hurry = left / Math.max(0.3, w.end - tau), v0 = Math.max(w.v * 1.04, Math.min(3.2, hurry * 1.15));
+          // corners: how much the route turns in the next half metre
+          const bend = 1 - (s.hx * sample(s, s.d + 0.5, 2) + s.hy * sample(s, s.d + 0.5, 3));
+          let want = v0 * (1 - Math.min(0.5, bend * 0.45)), push = 0;
+          const stop = s.hold > 0 ? w.carry![0] - s.d : w.out ? 9 : left;
+          want = Math.min(want, Math.sqrt(2 * 1.1 * Math.max(0, stop)) + 0.12);
+          const rx = -s.hy, ry = s.hx, ci = Math.floor(s.x / SEE), cj = Math.floor(s.y / SEE);
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+            const c = (ci + i + 512) * 2048 + cj + j + 512;
+            const see = (ox: number, oy: number, ohx: number, ohy: number, ov: number, first: boolean) => {
+              const dx = ox - s.x, dy = oy - s.y, r = Math.hypot(dx, dy);
+              if (r > SEE || r < 1e-4) { if (r < 1e-4) push += first ? 1.5 : -1.5; return; }
+              const f = dx * s.hx + dy * s.hy, l = dx * rx + dy * ry, along = ohx * s.hx + ohy * s.hy;
+              if (f < -0.35) return;
+              const over = BODY + 0.12 - Math.abs(l);                                  // how much the two bodies would overlap in passing
+              if (over > 0 && f > 0) {
+                if (ov > 0.15 && along > 0.5) { if (f < 1.1) want = Math.min(want, Math.max(0.15, ov * along + (f - 0.62) * 1.4)); }      // behind someone: keep a step away
+                else if (f < 0.75 && ov > 0.15 && along > -0.3 && !first) want = Math.min(want, 0.35);         // someone crosses: one of the two waits
+              }
+              const near = Math.exp(-(r - BODY) / 0.35);
+              // two who meet both keep right; otherwise away from the other, to the side with more room
+              const side = ov > 0.15 && along < -0.3 && Math.abs(l) < 0.25 ? 1 : Math.abs(l) < 0.04 ? 1 : -Math.sign(l);
+              if (over > 0) push += side * near * (0.6 + 3 * over) * (ov > 0.15 && along > 0.5 && f > 0.35 ? 0.35 : 1);
+            };
+            for (const p of base.get(c) ?? []) see(p[0], p[1], 0, 0, 0, false);
+            for (const o of at.get(c) ?? []) if (o !== s) see(o.x, o.y, o.hx, o.hy, o.done || tau < o.w.t0 ? 0 : o.v, s.w.key < o.w.key);
+          }
+          if (hurry > w.v * 1.15) want = Math.max(want, Math.min(v0, stop > 0.3 ? hurry : want));
+          if (left > 0.35 && s.hold <= 0) want = Math.max(want, 0.2);
+          s.v += Math.max(-2.6 * DT, Math.min(1.5 * DT, want - s.v)); s.v = Math.max(0, s.v);
+          // sideways: back to the route like on a soft spring, never further than there is room
+          const a = 7 * Math.max(-2, Math.min(2, push)) - 9 * s.o - 5.5 * s.ov; s.ov += a * DT; s.o += s.ov * DT;
+          const k = Math.min(s.m - 1, Math.round(s.d / G)), e = Math.min(1, s.d / 0.5, (w.out ? 9 : left) / 0.5), lo = -s.room[2 * k] * e, hi = s.room[2 * k + 1] * e;
+          if (s.o < lo) { s.o = lo; s.ov = Math.max(0, s.ov); } else if (s.o > hi) { s.o = hi; s.ov = Math.min(0, s.ov); }
+          s.d = Math.min(w.L, s.d + s.v * DT);
+          if (s.hold > 0 && s.d > w.carry![0] - 0.06) { s.hold -= DT; s.v = 0; }
+          if (w.L - s.d < 0.02 || tau >= w.end) { s.d = w.L; s.done = true; w.end = tau; }
+          s.hx = sample(s, s.d, 2); s.hy = sample(s, s.d, 3); const hl = Math.hypot(s.hx, s.hy) || 1; s.hx /= hl; s.hy /= hl;
+          s.x = sample(s, s.d, 0) - s.hy * s.o; s.y = sample(s, s.d, 1) + s.hx * s.o;
+        }
+        tr.x[n] = s.x; tr.y[n] = s.y; tr.d[n] = s.d; tr.v[n] = s.done ? 0 : s.v;
+      }
+    }
+    for (const s of st) {
+      const t = s.w.tr!; let h = Math.atan2(sample(s, 0.1, 3), sample(s, 0.1, 2));
+      for (let n = 0; n < STEPS; n++) {
+        const a = Math.max(0, n - 2), b = Math.min(STEPS - 1, n + 2), dx = t.x[b] - t.x[a], dy = t.y[b] - t.y[a];
+        if (Math.hypot(dx, dy) > 0.07) h = Math.atan2(dy, dx);
+        t.h[n] = h;
       }
     }
   }
@@ -217,97 +385,82 @@ export class Minute {
   /** The scene `tau` seconds into the minute. */
   at(tau: number): Frame {
     const { itemsA, itemsB, extra } = this.inp;
-    const actors: Actor[] = [], carried: THREE.Matrix4[] = [], poses = new Map<number, THREE.Matrix4>();
-    const dist = new Map<Walker, number>(), walking: { A: Actor; w: Walker; d: number }[] = [];
+    const actors: Actor[] = [], carried: THREE.Matrix4[] = [], poses = new Map<number, THREE.Matrix4>(), pulled = new Map<string, number>();
+    const dist = new Map<Walker, number>(), n = Math.max(0, Math.min(STEPS - 1.001, tau / DT)), i0 = Math.floor(n), u = n - i0;
+    const ease = (f: number) => { const q = Math.max(0, Math.min(1, f)); return q * q * (3 - 2 * q); };
     for (const w of this.walkers) {
-      const d = Math.max(0, Math.min(w.L, (tau - w.t0) * w.v)), end = w.t0 + (w.L > 0 ? w.L / w.v : 0);
-      dist.set(w, d);
+      const tr = w.tr, d = tr ? tr.d[i0] * (1 - u) + tr.d[i0 + 1] * u : 0, walks = !!tr && tau > w.t0 && tau < w.end;
+      dist.set(w, tr && tau >= w.end ? w.L : d);
       const A: Actor = { key: w.key, x: 0, y: 0, z: 0, heading: 0, pose: "stand", seat: null, surface: null, shirt: w.shirt, k: w.k, n: w.n, gi: w.gi, look: w.look, bag: w.bag, mensa: w.mensa };
       const sit = (s: Seat, state: string | null) => {
         A.x = s.x; A.y = s.y; A.heading = s.face;
         if (s.play) { A.pose = s.play; return; }
         A.seat = s.h; A.surface = s.surface; A.pose = poseOf(state, true, w.first);
       };
+      /** between standing beside the seat (f = 0) and sitting on it (f = 1): step in, turn, lower down; the chair moves along */
+      const settle = (s: Seat, p: Pt, key: string | null, pull: number, f: number, state: string | null, from: number) => {
+        const inn = ease(f / 0.55), out = key ? pull * (f < 0.6 ? ease(f / 0.25) : 1 - ease((f - 0.6) / 0.4)) : 0;
+        A.x = p[0] + (s.x - p[0]) * inn - Math.cos(s.face) * out * (f > 0.55 ? 1 : 0.2); A.y = p[1] + (s.y - p[1]) * inn - Math.sin(s.face) * out * (f > 0.55 ? 1 : 0.2);
+        A.heading = from + Math.atan2(Math.sin(s.face - from), Math.cos(s.face - from)) * ease((f - 0.1) / 0.45);
+        const down = ease((f - 0.5) / 0.5);
+        if (down > 0) { A.seat = s.h; A.rise = 1 - down; A.pose = f > 0.92 ? poseOf(state, true, w.first) : "settle"; A.surface = s.surface; } else { A.pose = "walk"; A.moving = f > 0.02 && f < 0.5; }
+        if (key && out > 0.004) pulled.set(key, Math.max(pulled.get(key) ?? 0, out));
+      };
       const p = w.push;
       if (p && tau >= p.t0 && tau < p.t1) {
-        const s = p.before ? w.seatA! : w.seatB!, f = p.before ? Math.min(1, (tau - p.t0) / 0.8) : 1;
+        const s = p.before ? w.seatA! : w.seatB!, f = p.before ? ease((tau - p.t0) / 0.8) : 1;
         A.x = s.x + (p.x - s.x) * f; A.y = s.y + (p.y - s.y) * f; A.heading = p.face; A.pose = "push";
-      } else if (w.L > 0 && d > 0 && d < w.L) {
-        const [x, y] = pointAlong(w.path, d), [x2, y2] = pointAlong(w.path, Math.min(w.L, d + 0.25)), [x1, y1] = pointAlong(w.path, Math.max(0, d - 0.05));
-        walking.push({ A, w, d });
-        A.x = x; A.y = y; A.heading = Math.atan2(y2 - y1, x2 - x1); A.pose = w.tray ? "tray" : "walk";
-        if (w.carry && d >= w.carry[0] && d < w.carry[1]) A.pose = "carry";
-      } else if (d <= 0 && w.L > 0) {                         // not on the way yet
+      } else if (walks) {
+        A.x = tr.x[i0] * (1 - u) + tr.x[i0 + 1] * u; A.y = tr.y[i0] * (1 - u) + tr.y[i0 + 1] * u;
+        A.heading = tr.h[i0] + Math.atan2(Math.sin(tr.h[i0 + 1] - tr.h[i0]), Math.cos(tr.h[i0 + 1] - tr.h[i0])) * u;
+        const v = tr.v[i0]; A.speed = v; A.moving = v > 0.12;
+        A.accel = (tr.v[Math.min(STEPS - 1, i0 + 2)] - tr.v[Math.max(0, i0 - 2)]) / (4 * DT);
+        A.pose = w.tray ? "tray" : "walk"; A.search = w.stateB === "SEARCHING";
+        if (w.carry && d >= w.carry[0] - 0.05 && d < w.carry[1]) {
+          A.pose = "carry";
+          // bends down for the chair, then lifts it
+          if (w.carry[0] > 0.3 && v < 0.05 && d < w.carry[0] + 0.1) A.pose = "grab";
+        }
+      } else if (w.L > 0 && tau <= w.t0) {                    // not on the way yet
         if (w.inn) {
           const back = (w.t0 - tau) * w.v;
           if (back > w.inn.len) continue;
-          const [q, dir] = along3(w.inn, back); A.x = q.x; A.y = q.z; A.z = q.y; A.heading = Math.atan2(-dir.z, -dir.x); A.pose = "walk";
-        } else if (w.seatA) sit(w.seatA, w.stateA);
-        else if (!w.stateA) continue;
-        else { [A.x, A.y] = w.path[0]; const [nx, ny] = pointAlong(w.path, 0.4); A.heading = w.faceA ?? Math.atan2(ny - A.y, nx - A.x); A.pose = w.tray ? "tray" : poseOf(w.stateA, false, w.first); }
+          const [q, dir] = along3(w.inn, back); A.x = q.x; A.y = q.z; A.z = q.y; A.heading = Math.atan2(-dir.z, -dir.x); A.pose = "walk"; A.speed = w.v;
+        } else if (w.seatA) {
+          if (w.upFrom && w.t0 - tau < UP_S) settle(w.seatA, w.upFrom, w.keyA, w.pullA ?? 0, (w.t0 - tau) / UP_S, w.stateA, tr!.h[Math.min(STEPS - 1, Math.ceil(w.t0 / DT) + 3)]);
+          else sit(w.seatA, w.stateA);
+        } else if (!w.stateA) continue;
+        else {
+          [A.x, A.y] = w.path[0]; const [nx, ny] = pointAlong(w.path, 0.4);
+          const f0 = w.faceA ?? Math.atan2(ny - A.y, nx - A.x), f1 = Math.atan2(ny - A.y, nx - A.x);
+          A.heading = f0 + Math.atan2(Math.sin(f1 - f0), Math.cos(f1 - f0)) * ease(1 - (w.t0 - tau) / 0.7);       // turns before setting off
+          A.pose = w.tray ? "tray" : poseOf(w.stateA, false, w.first); A.search = w.stateA === "SEARCHING";
+        }
       } else {                                                 // arrived (or not moving this minute)
         if (!w.stateB) {
           if (!w.out) continue;
-          const s = (tau - end) * w.v; if (s > w.out.len) continue;
-          const [q, dir] = along3(w.out, s); A.x = q.x; A.y = q.z; A.z = q.y; A.heading = Math.atan2(dir.z, dir.x); A.pose = "walk";
-        } else if (w.seatB) sit(w.seatB, w.L > 0 ? w.stateB : w.stateA ?? w.stateB);
-        else { [A.x, A.y] = w.path[w.path.length - 1]; const [px, py] = pointAlong(w.path, Math.max(0, w.L - 0.4)); A.heading = w.faceB ?? Math.atan2(A.y - py, A.x - px); A.pose = w.tray ? "tray" : poseOf(w.stateB, false, w.first); }
+          const s = (tau - w.end) * w.v; if (s > w.out.len) continue;
+          const [q, dir] = along3(w.out, s); A.x = q.x; A.y = q.z; A.z = q.y; A.heading = Math.atan2(dir.z, dir.x); A.pose = "walk"; A.speed = w.v;
+        } else if (w.seatB) {
+          const f = (tau - w.end) / DOWN_S;
+          if (w.L > 0 && w.downTo && f < 1) settle(w.seatB, w.downTo, w.keyB, w.pullB ?? 0, f, w.stateB, tr!.h[Math.max(0, Math.floor(w.end / DT) - 1)]);
+          else sit(w.seatB, w.L > 0 ? w.stateB : w.stateA ?? w.stateB);
+        } else {
+          [A.x, A.y] = w.path[w.path.length - 1]; const [px, py] = pointAlong(w.path, Math.max(0, w.L - 0.4)), h = tr ? tr.h[STEPS - 1] : Math.atan2(A.y - py, A.x - px);
+          A.heading = w.faceB ?? h; A.pose = w.tray ? "tray" : poseOf(w.stateB, false, w.first); A.search = w.stateB === "SEARCHING";
+        }
       }
-      if (A.pose === "tray") A.moving = w.L > 0 && d > 0 && d < w.L;
+      if (A.pose === "tray" && A.moving == null) A.moving = false;
+      if (A.pose === "carry") carried.push(carriedMatrix(A.x, A.y, 0, A.heading));
       actors.push(A);
       if (p) {
         const f = Math.max(0, Math.min(1, (tau - p.t0 - 0.8) / (PUSH_S - 1.2)));
         poses.set(p.i, blend(itemMatrix(itemsA[p.i]), itemMatrix(itemsB[p.i]), f, 0.12));
       }
     }
-    this.stepAside(walking, actors);
-    for (const { A } of walking) if (A.pose === "carry") carried.push(carriedMatrix(A.x, A.y, 0, A.heading));
     let step = 0; let ex = extra;
     this.events.forEach((e, i) => { if ((dist.get(e.w) ?? 0) >= e.d && tau > 0) { if (ex === extra) ex = extra.slice(); ex[e.item] = (ex[e.item] ?? 0) + e.delta; step += 2 ** i; } });
-    return { actors, carried, poses, extra: ex, chairStep: step };
-  }
-  /** People on their way don't walk through each other: two who meet both keep to their right, and somebody standing in
-   *  the way is passed on the side where there is more room. Their route stays the same; they lean out of it for a moment. */
-  private stepAside(walking: { A: Actor; w: Walker; d: number }[], actors: Actor[]) {
-    const NEAR = 1, KEEP = 0.42, cell = (x: number, y: number) => Math.floor(x) * 4096 + Math.floor(y), at = new Map<number, Actor[]>();
-    for (const q of actors) { if (q.z < -0.01) continue; const c = cell(q.x, q.y), l = at.get(c); if (l) l.push(q); else at.set(c, [q]); }
-    const moving = new Map(walking.map((q) => [q.A, q])), shift: [Actor, number, number][] = [];
-    for (const { A, w, d } of walking) {
-      const hx = Math.cos(A.heading), hy = Math.sin(A.heading), rx = -hy, ry = hx;      // y points down the plan: this is their right
-      let off = 0;
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of at.get(cell(A.x + i, A.y + j)) ?? []) {
-        if (o === A) continue;
-        const dx = o.x - A.x, dy = o.y - A.y, r = Math.hypot(dx, dy);
-        if (r >= NEAR) continue;
-        const f = 1 - r / NEAR, g = Math.min(1, f * 1.8), near = g * g * (3 - 2 * g), m = moving.get(o);
-        if (m) {
-          const s = hx * Math.cos(o.heading) + hy * Math.sin(o.heading);
-          off += near * 0.24 * ((1 - s) / 2 + (A.key < o.key ? 1 : -1) * ((1 + s) / 2));
-        } else {
-          const [side, gap] = this.sideOf(w, o);
-          if (gap < KEEP) off += near * (KEEP - gap) * side;
-        }
-      }
-      if (!off) continue;
-      off = Math.max(-0.4, Math.min(0.4, off)) * Math.min(1, d / 0.6, (w.L - d) / 0.6);
-      const nav = this.inp.nav;
-      for (const f of [1, 0.75, 0.5, 0.25]) if (!nav || lineOfSight(nav, [A.x, A.y], [A.x + rx * (off * f + Math.sign(off) * 0.15), A.y + ry * (off * f + Math.sign(off) * 0.15)])) { shift.push([A, rx * off * f, ry * off * f]); break; }
-    }
-    for (const [A, x, y] of shift) { A.x += x; A.y += y; }
-  }
-  /** On which side the route of w passes a standing or sitting person (1 = keep to the right of the route), and how far. */
-  private sideOf(w: Walker, o: Actor): [number, number] {
-    const key = `${w.key}|${o.key}|${o.x.toFixed(1)},${o.y.toFixed(1)}`, hit = this.sides.get(key);
-    let best = Infinity, side = 1;
-    if (hit == null) {
-      for (let i = 1; i < w.path.length; i++) {
-        const [ax, ay] = w.path[i - 1], dx = w.path[i][0] - ax, dy = w.path[i][1] - ay, u = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.y - ay) * dy) / (dx * dx + dy * dy || 1)));
-        const ex = o.x - ax - u * dx, ey = o.y - ay - u * dy, q = Math.hypot(ex, ey);
-        if (q < best) { best = q; side = -dy * ex + dx * ey > 0 ? -1 : 1; }
-      }
-      this.sides.set(key, side * (best + 0.001));
-    } else { side = Math.sign(hit); best = Math.abs(hit); }
-    return [side, best];
+    return { actors, carried, poses, extra: ex, chairStep: step, pulled };
   }
   walker(key: string) { return this.walkers.find((w) => w.key === key) ?? null; }
 }
