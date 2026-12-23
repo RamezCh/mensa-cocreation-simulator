@@ -199,6 +199,15 @@ The **Furniture plan** bar above the canvas shows **Layout** (the furniture as d
 
 Adding or deleting furniture, resizing it and changing the room are only possible in **Layout**. The plan is saved with the layout.
 
+### Planning talks and music on the stage
+If the layout has a stage (the low platform in front of the rows of chairs), an **On the stage** bar appears above the canvas.
+
+- **+ Talk** or **+ Music** adds an event; set start, end, title and loudness (66 dB is a raised voice, 76 dB acoustic music). **×** removes it.
+- **During an event** the chairs facing the stage are its audience: people there listen and stay to the end, and the sound reaches the rest of the room.
+- **The rest of the day** nothing is special about them: people sit there to work, eat or talk.
+
+Try it with and without the evening talk: the difference shows what an event costs the people who study. The times that come with the setups are examples, not a real programme.
+
 ### Adding the fixed parts of the room (right panel, when nothing is selected)
 Click an empty spot on the plan, then use the buttons:
 
@@ -287,11 +296,11 @@ Press **3D room** next to *2D plan*. It shows the same day, minute and heatmaps 
 | Follow someone | click them: the camera goes along, and a card says who they are, what they are doing and whether it is too loud for them. Click the floor or ✕ to stop |
 | See the real walls | untick **Cut walls away** (otherwise walls between you and the room are lowered) |
 
-**What you can watch:** people come up the stairs or through the doors, queue, carry trays, walk around looking for a free seat, pull out a chair and sit down with a laptop or food, talk, phone, play table tennis or table soccer. They slow down for each other and step aside. Someone in a big group fetches a chair from another table or the storage room and brings it back later. A modular chair is tipped over into a desk and stood up again. In the setup with a furniture plan, staff (dark shirts) carry the furniture at 11:30 and 15:00.
+**What you can watch:** people come up the stairs or through the doors, queue, carry trays, walk around looking for a free seat, pull out a chair and sit down with a laptop or food, talk, phone, play table tennis or table soccer. They slow down for each other and step aside. Someone in a big group fetches a chair from another table or the storage room and brings it back later. A modular chair is tipped over into a desk and stood up again. In the setup with a furniture plan, staff (dark shirts) carry the furniture at 11:30 and 15:00. **During a talk** (in *Quiet and active* at 17:30; click it under *On the stage today*) someone walks in, steps on the stage and presents in front of a screen, and the rows listen and applaud. In *Live music* two people play.
 
 **Colours** are the same as in the plan: shirts show the journey step (or the persona), tables and seats the noise. Untick *Colour tables by how loud it is there* for natural colours.
 
-**What is decided and what is staged:** where everyone is each minute, what they do and which furniture moves comes from the simulation. Which person of a group carries the chair, the exact second, gestures, faces and clothes are illustration.
+**What is decided and what is staged:** where everyone is each minute, what they do and which furniture moves comes from the simulation. When an event takes place and who listens also comes from the simulation. The presenter and musicians, which person of a group carries the chair, the exact second, gestures, faces and clothes are illustration.
 
 If *3D room* is greyed out, the browser has no 3D graphics (WebGL) switched on. The BHT Mensa with 300 people needs a reasonably modern computer.
 

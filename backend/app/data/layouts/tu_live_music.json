@@ -2587,6 +2587,14 @@
   "preset_text": "The hub opens up for a live music event, with a central performance area and informal seating around it.",
   "preset_tags": "Performance Area \u00b7 Audience Seating \u00b7 Social Area",
   "preset_source": "architect",
+  "stage_programme": [
+    {
+      "start_min": 600,
+      "end_min": 690,
+      "kind": "music",
+      "title": "Live music"
+    }
+  ],
   "persona_demand": {
     "P_HUB_EVENING": 3.0,
     "P_HUB_BREAK": 1.3,

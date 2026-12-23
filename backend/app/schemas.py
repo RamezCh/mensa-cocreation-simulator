@@ -12,9 +12,10 @@ TASK_TO_STATE = {
     "call": "CALL",
     "socialize": "SOCIALIZING",
 }
-ACTIVE_STATES = ["EATING", "WORKING", "CO_CREATING", "CALL", "SOCIALIZING"]
+ACTIVE_STATES = ["EATING", "WORKING", "CO_CREATING", "CALL", "SOCIALIZING", "LISTENING"]
 FLOW_STATES = ["QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES"]
-ALL_STATES = ["SEARCHING", *FLOW_STATES, *ACTIVE_STATES, "BALKED", "LEFT_EARLY_NOISE", "COMPLETED", "ON_STAIRS"]
+ALL_STATES = ["SEARCHING", *FLOW_STATES, *ACTIVE_STATES[:5], "BALKED", "LEFT_EARLY_NOISE", "COMPLETED", "ON_STAIRS",
+              "LISTENING"]
 
 
 class _Loose(BaseModel):
@@ -147,6 +148,21 @@ class ZonePreset(_Loose):
     default_on: bool = False
 
 
+class StageEvent(_Loose):
+    """Something on the stage: who sits in front of it listens; outside these times the seats are ordinary seats."""
+    start_min: int = Field(ge=0, lt=720)
+    end_min: int = Field(gt=0, le=720)
+    kind: Literal["talk", "music"] = "talk"
+    title: str = ""
+    noise_db: Optional[float] = Field(None, ge=40, le=100)      # at 1 m; None = the kind's default
+
+    @model_validator(mode="after")
+    def _ends_after_start(self):
+        if self.end_min <= self.start_min:
+            raise ValueError("a stage event must end after it starts")
+        return self
+
+
 class Layout(_Loose):
     layout_id: str
     name: Optional[str] = None
@@ -159,6 +175,7 @@ class Layout(_Loose):
     preset: Optional[Literal["empty", "hackathon", "mensa", "quiet_active", "live_music", "collab_work", "games", "talks"]] = None
     preset_label: Optional[str] = None
     zone_presets: List[ZonePreset] = Field(default_factory=list)
+    stage_programme: List[StageEvent] = Field(default_factory=list)
 
 
 class ArrivalWindow(_Loose):

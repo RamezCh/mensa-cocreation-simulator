@@ -2945,5 +2945,13 @@
  },
  "persona_set": "tu_hub",
  "storage_spare_chairs": 16,
- "close_minute": 720
+ "close_minute": 720,
+ "stage_programme": [
+  {
+   "start_min": 570,
+   "end_min": 630,
+   "kind": "talk",
+   "title": "Evening talk"
+  }
+ ]
 }

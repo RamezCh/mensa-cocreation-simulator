@@ -5,7 +5,7 @@ import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlin
 import { heatCanvas } from "../live3d/heat";
 import { AREA_TONES, LIB_MIME } from "../library";
 import { Icon } from "../icons";
-import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairsAt, chairSpots, seatPlace, sofaBack, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairsAt, chairSpots, seatPlace, sofaBack, stagePlan, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -34,6 +34,8 @@ interface Props {
   heatLayers?: HeatLayer[] | null;
 
   chairExtra?: number[] | null;
+  /** what is on the stage right now (live view) */
+  onStage?: { title: string; kind: "talk" | "music"; audience: number[] } | null;
   /** places people sit on now, per item: a chair that is lent out is one nobody sits on */
   chairsTaken?: Map<number, Set<number>> | null;
   joinedBoxes?: [number, number, number, number][] | null;
@@ -1100,6 +1102,15 @@ function Floorplan(p: Props) {
       const g: JSX.Element[] = [];
       for (let k = 1; k < nx; k++) g.push(<line key={`x${k}`} x1={-w / 2 + (w * k) / nx} x2={-w / 2 + (w * k) / nx} y1={-d / 2} y2={d / 2} className="stage-grid" />);
       for (let k = 1; k < ny; k++) g.push(<line key={`y${k}`} y1={-d / 2 + (d * k) / ny} y2={-d / 2 + (d * k) / ny} x1={-w / 2} x2={w / 2} className="stage-grid" />);
+      if (p.onStage) {
+        // drawn in the plan's coordinates, so undo the piece's own place and angle
+        const P = stagePlan(it, p.onStage.audience.map((i) => p.layout.items[i]).filter(Boolean)), a = -P.front, sx = Math.sin(a) * P.screenW / 2, sy = Math.cos(a) * P.screenW / 2;
+        g.push(<g key="on" transform={`rotate(${-it.rotation_deg}) translate(${-it.x_m} ${-it.y_m})`}>
+          {p.onStage.kind === "talk" && <line x1={P.screen[0] - sx} y1={P.screen[1] - sy} x2={P.screen[0] + sx} y2={P.screen[1] + sy} className="stage-screen" />}
+          {(p.onStage.kind === "music" ? [P.playA, P.playB] : [P.talkA]).map(([x, y], k) => <circle key={k} cx={x} cy={y} r={0.2} className="stage-person" />)}
+          <text x={P.stage[0]} y={P.stage[1] + 0.09} className="stage-title">{p.onStage.title || p.onStage.kind}</text>
+        </g>);
+      }
       return <g pointerEvents="none">{g}</g>;
     }
     if (it.decor === "table_tennis") {

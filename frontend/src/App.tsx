@@ -21,6 +21,7 @@ import { clone, download, greens, purples, KPI_DEFS, noiseCss, minToClock, nextF
 import { servesFood as foodCounters } from "./util";
 import { DialogProvider, useDialog } from "./components/Dialog";
 import { PlanBar, PlanPanel } from "./components/PlanEditor";
+import { StageBar } from "./components/StageEditor";
 import RunNotes from "./components/RunNotes";
 import { slotView, viewEditToPlan } from "./furniturePlan";
 
@@ -683,6 +684,7 @@ function AdvancedApp() {
               </div>
             </div>
             <PlanBar layout={layout} slot={planOn ? planSlot : null} onSlot={setPlanSlot} onChange={update} />
+            <StageBar layout={layout} onChange={update} />
             <div className="canvas">
               <div className="toolrail" role="toolbar" aria-label="Tools" aria-orientation="vertical">
                 {TOOLS.map((x, i) => (

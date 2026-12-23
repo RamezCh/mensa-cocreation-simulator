@@ -10,6 +10,7 @@ from .. import geometry as G
 from ..acoustics import AcousticField
 from ..schemas import Layout, TASKS
 from .constants import (
+    AUDIENCE_MAX_M,
     MACHINE_KINDS,
     BORROW_RADIUS_M, CALM_BLOCKED_TASKS, KIND_OF, LOUNGE_WORDS, PERIODS, QUEUE_ROW_PEOPLE,
     SEAT_PREFS, SERVER_DEFAULTS, STAIR_CLIMB_MIN_PER_M, STATION_HOURS, STATION_SERVICE_S, SURFACE_LOW_M,
@@ -55,6 +56,7 @@ class PreparedLayout:
     has_surface: np.ndarray = None
     seat_weight: np.ndarray = None   # share of the room's seats at each item (for the room's sound level)
     modules: "ModuleInfo" = None
+    audience: np.ndarray = None      # seats that face the stage
     lookouts: list = None        # places in the aisles where people looking for a seat walk past, in the order of a round
     plan: list = None            # time-of-day furniture plan: [(start_min, label, PreparedLayout, Layout)]
     slot_changed: list = None    # items staff move when this plan's slot starts
@@ -398,7 +400,33 @@ def _prepare_one(layout: Layout, gamma: float, end_minute: int) -> PreparedLayou
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
                           NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout),
                           has_surface=surface_within_reach(items, style), seat_weight=_seat_weight(cap),
-                          modules=module_info(layout, style, end_minute), lookouts=_lookouts(layout, nav, pos, cap))
+                          modules=module_info(layout, style, end_minute), lookouts=_lookouts(layout, nav, pos, cap),
+                          audience=audience_seats(layout))
+
+
+def audience_seats(layout: Layout) -> np.ndarray:
+    """Single chairs that face the stage: near it, with no wall or curtain in between. Lounge and informal chairs, sofas,
+    modular chairs and tables are places of their own."""
+    out = np.zeros(len(layout.items), dtype=bool)
+    stage = next((it for it in layout.items if getattr(it, "decor", None) == "stage" and not getattr(it, "stored", False)), None)
+    if stage is None:
+        return out
+    segs = [G.line_segments(f) for f in layout.room.features]
+    for i, it in enumerate(layout.items):
+        if getattr(it, "decor", None) or getattr(it, "stored", False) or it.properties.is_call_pod or it.dimensions_m.height >= 1.4:
+            continue
+        lab = (it.label or "").lower()
+        if max((m.seat_capacity for m in it.modes), default=0) != 1 or max(it.dimensions_m.width, it.dimensions_m.depth) > 0.6:
+            continue
+        if any(w in lab for w in ("informal", "lounge", "games", "table", "sofa", "armchair")):
+            continue
+        a, b = np.array([[it.x_m, it.y_m]]), np.array([[stage.x_m, stage.y_m]])
+        if np.hypot(*(a - b)[0]) > AUDIENCE_MAX_M:
+            continue
+        if any(G.segments_cross_segment(a, b, p, q).any() for s in segs if s is not None for p, q in zip(*s)):
+            continue
+        out[i] = True
+    return out
 
 
 def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, apart_m: float = 2.0) -> list:

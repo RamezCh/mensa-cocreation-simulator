@@ -15,6 +15,7 @@ export const STATE_COLORS: Record<string, string> = {
   CALL: "#76d7c4",
   EATING: "#2b2d42",
   SOCIALIZING: "#17a589",
+  LISTENING: "#c94f7c",
   SEARCHING: "#9b59b6",
   QUEUE_FOOD: "#e9a400",
   AT_STATION: "#c38d2c",
@@ -27,6 +28,7 @@ export const STATE_LABEL: Record<string, string> = {
   CALL: "Calls",
   EATING: "Eating",
   SOCIALIZING: "Socializing",
+  LISTENING: "Listening to a talk or music",
   SEARCHING: "Searching seat",
   QUEUE_FOOD: "Food-line queue",
   AT_STATION: "Tray / cutlery / self-service",
@@ -167,6 +169,9 @@ export const KPI_DEFS: KpiDef[] = ([
     ["hours_of_use", "Hours of use (all seated time)", "h", "high", 0],
     ["study_cocreation_hours", "Study & group-work hours", "h", "high", 1],
     ["call_hours", "Call hours", "h", "none", 1],
+    ["listening_hours", "Time spent listening to the stage", "h", "none", 1],
+    ["audience_mean", "Audience during stage events (average)", "people", "high", 1],
+    ["audience_peak", "Audience at its largest", "people", "none", 1],
     ["peak_lunch_throughput_per_h", "Peak lunch throughput", "/h", "high", 0],
     ["lunch_covers", "Lunch covers served", "", "high", 0],
     ["circularity_pct", "Circularity score", "%", "high", 0]]],
@@ -226,6 +231,7 @@ export const JOURNEY = [
   { key: "eat", label: "Eating", color: "#2b2d42" },
   { key: "study", label: "Studying / working", color: "#4a96e6" },
   { key: "talk", label: "Talking / calls", color: "#17a589" },
+  { key: "listen", label: "Listening to the stage", color: "#c94f7c" },
   { key: "return", label: "Returning tray", color: "#566573" },
   { key: "stairs", label: "Waiting at the stairs to go down", color: "#a0522d" },
 ] as const;
@@ -246,6 +252,7 @@ export function journeyStep(state: string, server?: { kind: string; station_kind
     case "ON_STAIRS": return "stairs";
     case "SEARCHING": return "seat";
     case "EATING": return "eat";
+    case "LISTENING": return "listen";
     case "WORKING": case "CO_CREATING": return "study";
     case "SOCIALIZING": case "CALL": return "talk";
     case "AT_STATION":
@@ -372,6 +379,25 @@ export function footprintsTouch(a: Item, b: Item): boolean {
 const fixedSeats = (it: Item) => Math.max(0, ...it.modes.map((m) => m.seat_capacity));
 /** Most chairs that can be pulled up to one table in the picture (the simulation allows 2 per group). */
 const EXTRA_PLACES = 6;
+
+export interface StagePlan {
+  stage: XY; front: number; screen: XY; screenW: number;
+  /** between these two a presenter walks up and down; where two musicians stand; where they step up */
+  talkA: XY; talkB: XY; playA: XY; playB: XY; stepA: XY; stepB: XY;
+}
+/** How a stage is used: it faces its audience, the screen stands at its back edge, the presenter beside it. */
+export function stagePlan(st: Item, audience: Item[]): StagePlan {
+  const { width: w, depth: d } = st.dimensions_m, r = (st.rotation_deg * Math.PI) / 180, n = Math.max(1, audience.length);
+  const ax = audience.reduce((s, i) => s + i.x_m, 0) / n - st.x_m, ay = audience.reduce((s, i) => s + i.y_m, 0) / n - st.y_m;
+  const want = audience.length ? Math.atan2(ay, ax) : r + Math.PI / 2;
+  // the side of the platform that looks towards the audience
+  const k = Math.round((want - r) / (Math.PI / 2)), front = r + (k * Math.PI) / 2, along = k % 2 !== 0;      // along: the front is a long (width) side
+  const D = along ? d : w, L = along ? w : d, fx = Math.cos(front), fy = Math.sin(front);
+  const at = (f: number, s: number): XY => [st.x_m + fx * f - fy * s, st.y_m + fy * f + fx * s];
+  const screenW = Math.min(2.2, Math.max(1.4, L * 0.62)), side = Math.min(L / 2 - 0.2, screenW / 2 + 0.28), f = D > 1 ? D * 0.12 : 0;
+  return { stage: [st.x_m, st.y_m], front, screen: at(-D / 2 + 0.05, 0), screenW,
+    talkA: at(f, side), talkB: at(f + (D > 1 ? 0.25 : 0), side - (D > 1 ? 0.5 : 0.25)), playA: at(f, -0.45), playB: at(f, 0.5), stepA: at(D / 2 + 0.4, side), stepB: at(D / 2 + 0.4, side - 0.7) };
+}
 
 /** Where the players of a games table stand. */
 export function playSpots(it: Item, n: number): XY[] {

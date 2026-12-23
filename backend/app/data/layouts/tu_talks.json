@@ -2067,6 +2067,26 @@
   "preset_text": "The hub becomes one shared gathering space, with audience seating arranged around a single stage.",
   "preset_tags": "Stage \u00b7 Audience Seating",
   "preset_source": "architect",
+  "stage_programme": [
+    {
+      "start_min": 240,
+      "end_min": 285,
+      "kind": "talk",
+      "title": "Lunch talk"
+    },
+    {
+      "start_min": 390,
+      "end_min": 435,
+      "kind": "talk",
+      "title": "Project presentations"
+    },
+    {
+      "start_min": 570,
+      "end_min": 660,
+      "kind": "talk",
+      "title": "Evening lecture"
+    }
+  ],
   "persona_demand": {
     "P_HUB_EVENING": 2.5,
     "P_HUB_SOLO": 0.7,

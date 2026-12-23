@@ -128,9 +128,21 @@ export interface Layout {
   preset_tags?: string;
   preset_source?: "architect";
   zone_presets?: ZonePreset[];
+  /** what happens on the stage, and when; the seats in front of it are ordinary seats the rest of the day */
+  stage_programme?: StageEvent[];
   /** furniture plan by time of day: from each slot's start, staff move, store or change these pieces */
   schedule?: PlanSlot[];
   close_minute?: number;
+}
+
+export interface StageEvent {
+  /** minutes after opening (0 = 08:00) */
+  start_min: number;
+  end_min: number;
+  kind: "talk" | "music";
+  title: string;
+  /** loudness at 1 m; empty = 66 dB for a talk, 76 dB for music */
+  noise_db?: number | null;
 }
 
 /** Where one piece stands in a time slot of the furniture plan (only what differs from the layout). */
@@ -424,6 +436,8 @@ export interface Playback {
   module_forms?: [number, number, number, number, number, number][];
   /** what a modular chair looks like and offers in each form */
   module_specs?: { chair: Partial<Item>; table: Partial<Item> };
+  /** events on the stage and the items (seats) that are their audience */
+  stage?: { start: number; end: number; kind: "talk" | "music"; title: string; db: number; audience: number[] }[];
   /** furniture plan by time of day: from each slot's start, every item as it stands then, and the walking grid */
   slots?: { start: number; label: string; nav: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] }; items: Record<string, Item> }[];
 }

@@ -12,6 +12,9 @@ WALL_LOSS_DB = 10.0
 BAFFLE_GAMMA_BONUS = 0.5
 STATIC_SOURCE_DEFAULT_DB = {"food_counter": 70.0, "food_line": 62.0, "dish_return": 66.0}
 QUEUE_CHATTER_DB = 60.0
+# sound of what happens on a stage, at 1 m (estimates): a presenter with a raised voice and no loudspeakers; a small
+# acoustic act (voice and guitar)
+STAGE_DB = {"talk": 66.0, "music": 76.0}
 
 EMISSION_DB = {
     "WORKING": 40.0,
@@ -21,13 +24,14 @@ EMISSION_DB = {
     "CALL": 65.0,
     "SOCIALIZING": 70.0,
     "SOCIALIZING_LARGE": 72.0,
+    "LISTENING": 40.0,
 }
 
 
 def emission_db(state: str, size: int, override: Optional[float] = None) -> float:
     if override is not None and state in ("SOCIALIZING", "EATING", "CO_CREATING"):
         return float(override)
-    if state == "WORKING":
+    if state in ("WORKING", "LISTENING"):
         return EMISSION_DB["WORKING"] + (10 * np.log10(size) if size > 1 else 0.0)
     if state == "EATING":
         return EMISSION_DB["EATING_SOLO"] if size <= 1 else EMISSION_DB["EATING_GROUP"]
@@ -58,6 +62,12 @@ class AcousticField:
                 lo, hi = f.active_min if f.active_min else (180, 390)
                 db = f.noise_db if f.noise_db is not None else STATIC_SOURCE_DEFAULT_DB[f.type]
                 self.static.append({"id": f.id, "pos": (f.x, f.y), "db": db, "active": (int(lo), int(hi))})
+        stage = next((it for it in items if getattr(it, "decor", None) == "stage"), None)
+        self.stage_src = []             # sources that are events on the stage
+        for k, ev in enumerate(layout.stage_programme if stage is not None else []):
+            self.stage_src.append(len(self.static))
+            self.static.append({"id": f"stage_event_{k}", "pos": (stage.x_m, stage.y_m), "active": (ev.start_min, ev.end_min),
+                                "db": ev.noise_db if ev.noise_db is not None else STAGE_DB[ev.kind]})
         self.m = len(self.static)
         static_pos = np.array([s["pos"] for s in self.static], dtype=float).reshape(-1, 2)
         dyn = np.array(dynamic_points or [], dtype=float).reshape(-1, 2)

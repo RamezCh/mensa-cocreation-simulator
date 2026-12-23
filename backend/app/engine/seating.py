@@ -8,6 +8,7 @@ from typing import Optional
 from ..schemas import TASKS, TASK_TO_STATE
 from .agents import Group, pres
 from .constants import (
+    EVENT_LEAD_MIN, EVENT_PULL,
     BREAKFAST_DWELL_FACTOR, JOIN_MAX_TABLES, MAX_EXPECTED_EXCESS_DB, MAX_EXTRA_CHAIRS, MIN_DWELL,
     MAX_NOISE_MOVES, MODULE_STAND_PENALTY, NOISE_MOVE_MARGIN_DB, SEAT_CHOICE_TEMP, SEAT_TOP_K, SURFACE_BONUS, ZONE_BONUS, ZONE_CALM, ZONE_LOUD,
 )
@@ -40,6 +41,8 @@ class SeatingMixin:
                 u += ZONE_BONUS["calm_study"] * (self.prep.zone_kind == ZONE_CALM) + ZONE_BONUS["loud_study"] * (self.prep.zone_kind == ZONE_LOUD)
             elif tname in ("group_work", "socialize", "call"):
                 u += ZONE_BONUS["loud_social"] * (self.prep.zone_kind == ZONE_LOUD)
+        if task is not None and self.programme and TASKS[task] == "socialize" and self.event_at(t, EVENT_LEAD_MIN) is not None:
+            u += EVENT_PULL * self.prep.audience
         if g.pref == "anywhere":
             d = np.hypot(self.fld.item_pos[:, 0] - g.anchor[0], self.fld.item_pos[:, 1] - g.anchor[1])
             u += self.W["pref"] * (1.0 - np.minimum(1.0, d / self.pref_D))

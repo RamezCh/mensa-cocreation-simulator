@@ -729,6 +729,17 @@ def _tu_blocks_modular(b, y, x0, n):
             b.add(MODULAR_SIDE_TABLE, round(x + dx, 2), y)
 
 
+# What happens on the stages (minutes after 08:00). Assumption: the survey asks for events but not for times. Without an
+# event the seats in front of a stage are used like all others.
+STAGE_PROGRAMME = {
+    "quiet_active": [{"start_min": 570, "end_min": 630, "kind": "talk", "title": "Evening talk"}],
+    "talks": [{"start_min": 240, "end_min": 285, "kind": "talk", "title": "Lunch talk"},
+              {"start_min": 390, "end_min": 435, "kind": "talk", "title": "Project presentations"},
+              {"start_min": 570, "end_min": 660, "kind": "talk", "title": "Evening lecture"}],
+    "live_music": [{"start_min": 600, "end_min": 690, "kind": "music", "title": "Live music"}],
+}
+
+
 def tu_layout(preset, modular=False):
     b = Builder()
     zones, feats = [], []
@@ -904,6 +915,8 @@ def tu_layout(preset, modular=False):
     event_demand = {"live_music": {"P_HUB_EVENING": 3.0, "P_HUB_BREAK": 1.3, "P_HUB_SOLO": 0.6, "P_HUB_TEAM": 0.2},
                     "talks": {"P_HUB_EVENING": 2.5, "P_HUB_SOLO": 0.7, "P_HUB_TEAM": 0.2},
                     "games": {"P_HUB_EVENING": 1.5, "P_HUB_BREAK": 1.5, "P_HUB_SOLO": 0.7}}
+    if preset in STAGE_PROGRAMME:
+        lay["stage_programme"] = STAGE_PROGRAMME[preset]
     lay["persona_demand"] = {**event_demand.get(preset, {}), **extra.get("persona_demand", {})}
     lay["persona_set"] = "tu_hub"      # visitors from the student survey, not the Mensa personas
     # stacking chairs kept in the storage room: visitors may fetch them when no chair nearby is free (16 is an

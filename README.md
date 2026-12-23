@@ -6,7 +6,7 @@ Draw a university Mensa (the room, the counters, the tables) and the simulator p
 
 It ships with the **BHT Mensa** and the **TU Co-Creation Hub (the former TU Mensa Cafeteria, room 070)**, traced from their floor plans, photos and the architect's drawings, and uses **real menus** from the studierendenWERK BERLIN website for BHT. The TU hub has no food service; it tests co-working set-ups, including **modular high-back chairs** that visitors turn into desks or extra seats, and a **furniture plan by time of day** with a storage room.
 
-![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20three.js-0f6fde) ![tests](https://img.shields.io/badge/tests-68%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
+![backend](https://img.shields.io/badge/backend-FastAPI%20·%20NumPy%20·%20SciPy-0f6fde) ![frontend](https://img.shields.io/badge/frontend-React%20·%20TypeScript%20·%20three.js-0f6fde) ![tests](https://img.shields.io/badge/tests-71%20passing-2e7d32) *Built in a 2-day hackathon, extended since.*
 
 ![Live view of the TU Co-Creation Hub (Quiet and active, modular chairs) at 12:30](docs/screenshots/live_view.png)
 

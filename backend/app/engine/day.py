@@ -11,7 +11,7 @@ from ..acoustics import QUEUE_CHATTER_DB, emission_db
 from ..schemas import ALL_STATES, Persona, TASKS, TASK_TO_STATE
 from .agents import Group, Server, generate_groups, pres
 from .constants import (
-    BORROW_MIN_GROUP, BORROW_PROB, CALM_SPEECH_DROP_DB, DEFAULT_STAFF, LOMBARD_CAP_DB,
+    EVENT_AFTER_MIN, EVENT_LEAD_MIN, BORROW_MIN_GROUP, BORROW_PROB, CALM_SPEECH_DROP_DB, DEFAULT_STAFF, LOMBARD_CAP_DB,
     LOMBARD_SLOPE, LOMBARD_THRESHOLD_DB, MAX_EXPECTED_EXCESS_DB, NOISE_GRID_EVERY_MIN,
     MODULE_STAND_PENALTY, NOMATCH_REASONS, PERIODS, SEAT_PREFS, STATE_IDX, TRAY_PURCHASES, UTILITY_WEIGHTS, ZONE_CALM,
 )
@@ -232,7 +232,13 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         self.staff_moved = 0
         self.plan = self.prep.plan or []
         self.plan_k = 0
+        self.programme = list(self.prep.layout.stage_programme) if self.fld.stage_src else []
+        self.listen_t = np.zeros(self.T)
         self.init_modules()
+        if self.pb is not None and self.programme:
+            self.pb["stage"] = [{"start": e.start_min, "end": min(e.end_min, self.T), "kind": e.kind, "title": e.title,
+                                 "db": self.fld.static[k]["db"], "audience": np.flatnonzero(self.audience_at(e.start_min)).tolist()}
+                                for k, e in zip(self.fld.stage_src, self.programme) if e.start_min < self.T]
         if self.pb is not None:
             self.pb["module_forms"] = []
             if self.mod_on or self.plan:
@@ -356,6 +362,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             "modules_laid": self.mod_laid,
             "modules_stood": self.mod_stood,
             "staff_moved": self.staff_moved,
+            "listen_t": self.listen_t,
             "parties": self.parties_n,
             "regroup_min": self.regroup_sum / self.regroup_n if self.regroup_n else float("nan"),
             "telemetry": dict(self.tel) if self.tel is not None else None,
@@ -371,6 +378,8 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         self._service(t)
         self._seat_search(t)
         self._regroup_parties(t)
+        if self.programme:
+            self._stage(t)
         E_src, fieldE, field_db = self._noise(t, per)
         counted = self._seated(t, E_src, fieldE)
         self._count_moving(t, counted)
@@ -381,6 +390,34 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             self.stair_exits(t)
         if self.pb is not None:
             self.record_frame(t, field_db, E_src)
+
+    def event_at(self, t: int, lead: int = 0):
+        """The index of the event on the stage at minute t (or starting within `lead` minutes), or None."""
+        return next((k for k, e in enumerate(self.programme) if e.start_min - lead <= t < e.end_min), None)
+
+    def audience_at(self, t: int) -> np.ndarray:
+        """The seats in front of the stage, with the furniture of that time of day."""
+        p = self.prep
+        for s0, _, q, _ in self.plan:
+            if s0 <= t:
+                p = q
+        return p.audience
+
+    def _stage(self, t: int):
+        """Whoever sits in front of the stage during an event listens to it, and stays until it ends; then they go on
+        with what they were doing."""
+        on = self.event_at(t) is not None
+        for g in self.seated:
+            here = g.item >= 0 and bool(self.prep.audience[g.item])
+            if on and here:
+                g.state = "LISTENING"
+                g.remaining = max(g.remaining, 2 if self.event_at(t + 1) is not None else 1)
+                self.listen_t[t] += pres(g)
+            elif g.state == "LISTENING":
+                task = g.steps[g.step][0]
+                g.state = TASK_TO_STATE[TASKS[task]]
+                if g.item < 0 or not self.allowed_now(task, t)[g.item]:       # a calm area: a few words, then they go
+                    g.remaining = min(g.remaining, EVENT_AFTER_MIN)
 
     def _next_plan_slot(self, t: int):
         """Staff rearrange the furniture for the next slot of the day's plan. Pieces they move were kept free for
@@ -628,11 +665,16 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
     def _seated(self, t: int, E_src: np.ndarray, fieldE: np.ndarray):
         """Seated people: count them, noise stress, finish their step and start the next one."""
         nxt = []
+        # what they came to hear is no noise to listeners
+        k = self.event_at(t) if self.programme else None
+        src = self.n + self.fld.stage_src[k] if k is not None else None
+        wanted = E_src[src] * self.fld.coef[src] if src is not None else None
         counted = set()
         for g in self.seated:
             counted.add(id(g))
             j = g.item
-            L = 10.0 * math.log10(self.amb_E + fieldE[j] + max(0.0, E_src[j] - g.E))
+            own = float(wanted[j]) if wanted is not None and g.state == "LISTENING" else 0.0
+            L = 10.0 * math.log10(self.amb_E + max(0.0, fieldE[j] - own) + max(0.0, E_src[j] - g.E))
             g.last_db = L
             excess = max(0.0, L - g.persona.noise_limit_db)
             gp = pres(g)

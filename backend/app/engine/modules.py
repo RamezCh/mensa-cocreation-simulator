@@ -11,7 +11,7 @@ from ..schemas import TASKS
 from .agents import Group
 from .layout_prep import in_front_of
 from .constants import (
-    CALM_BLOCKED_TASKS, MODULE_CHAIR_W, MODULE_POTENTIAL, MODULE_TABLE_D, MODULE_TABLE_W, SURFACE_BONUS, TASK_IDX,
+    EVENT_LEAD_MIN, CALM_BLOCKED_TASKS, MODULE_CHAIR_W, MODULE_POTENTIAL, MODULE_TABLE_D, MODULE_TABLE_W, SURFACE_BONUS, TASK_IDX,
     ZONE_CALM,
 )
 
@@ -101,7 +101,15 @@ class ModulesMixin:
 
     # ---------------------------------------------------------------- what is possible now
     def allowed_now(self, task: int, t: int) -> np.ndarray:
-        """Where task is allowed this minute, with the modules in the form they have now."""
+        """Where task is allowed this minute, with the modules in the form they have now. While something happens on the
+        stage (and shortly before), the seats in front of it are for people who came to listen."""
+        a = self._allowed_now(task, t)
+        if self.programme and self.event_at(t, EVENT_LEAD_MIN) is not None:
+            a = a.copy()
+            a[self.prep.audience] = (TASKS[task] == "socialize") & (self.prep.cap[self.prep.audience, t] > 0)
+        return a
+
+    def _allowed_now(self, task: int, t: int) -> np.ndarray:
         a = self.prep.allowed[task, :, t]
         if not self.mod_on:
             return a

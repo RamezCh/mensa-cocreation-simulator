@@ -48,7 +48,7 @@ export default function TimeSeriesChart({ result, personas, food = true }: { res
 
   const series = useMemo(() => {
     if (view === "task")
-      return ["WORKING", "CO_CREATING", "CALL", "EATING", "SOCIALIZING", "QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES", "SEARCHING"]
+      return ["WORKING", "CO_CREATING", "CALL", "EATING", "SOCIALIZING", "LISTENING", "QUEUE_FOOD", "AT_STATION", "QUEUE_CASHIER", "RETURNING_DISHES", "SEARCHING"]
         .filter((s) => ts.states[s])
         .map((s) => ({ key: s, label: STATE_LABEL[s], color: STATE_COLORS[s], values: ts.states[s] }))
         .filter((s) => s.values.some((v) => v >= 0.05));      // no "Cashier lane" for a hub without one

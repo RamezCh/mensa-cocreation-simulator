@@ -62,6 +62,7 @@ function poseOf(state: string | null, seated: boolean, first: boolean): Pose {
     case "WORKING": return "work";
     case "CO_CREATING": return "team";
     case "SOCIALIZING": return "talk";
+    case "LISTENING": return "listen";
     case "CALL": return "call";
     case "AT_STATION": return first ? "use" : "queue";
     case "QUEUE_FOOD": case "QUEUE_CASHIER": case "RETURNING_DISHES": case "ON_STAIRS": return "queue";

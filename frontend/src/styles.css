@@ -704,3 +704,11 @@ circle.rb-base { fill: var(--ink); }
   background: var(--panel); box-shadow: 0 4px 16px rgba(43, 29, 20, 0.16); font-size: 13px; line-height: 1.45; }
 .live3d-card .icon-btn { position: absolute; top: 4px; right: 4px; }
 .live3d-card .bad { color: var(--err); font-weight: 600; }
+
+.event-bar .stage-ev { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; }
+.event-bar input[type="text"] { width: 130px; }
+.event-bar input[type="number"] { width: 52px; }
+.stage-screen { stroke: #2b1d14; stroke-width: 0.09; stroke-linecap: round; }
+.stage-person { fill: #c2622d; stroke: #fff; stroke-width: 0.05; }
+.stage-title { font-size: 0.26px; font-weight: 700; text-anchor: middle; fill: #2b1d14; paint-order: stroke; stroke: #fff; stroke-width: 0.07; }
+.event-bar label.row { display: inline-flex; align-items: center; gap: 4px; margin: 0; white-space: nowrap; }

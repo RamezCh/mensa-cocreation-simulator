@@ -4,7 +4,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** What a person is doing with their body. */
 export type Pose =
   | "walk" | "stand" | "queue" | "use" | "sit" | "eat" | "work" | "team" | "talk" | "call"
-  | "carry" | "grab" | "settle" | "tray" | "push" | "tennis" | "soccer" | "cashier";
+  | "carry" | "grab" | "settle" | "tray" | "push" | "tennis" | "soccer" | "cashier"
+  | "listen" | "present" | "stroll" | "bow" | "sing" | "guitar";
 
 export interface Actor {
   key: string;
@@ -33,6 +34,10 @@ export interface Actor {
   /** direction on the plan of what they look at (worked out from who speaks) */
   gaze?: number | null;
   speaks?: boolean;
+  /** direction of what they look at: the audience at the stage, the presenter at the rows or the screen */
+  watch?: number;
+  /** applauding; pointing at the screen */
+  clap?: boolean; point?: boolean;
   /** on the way (false: standing still, for example in a queue with a tray) */
   moving?: boolean;
   staff?: boolean;
@@ -210,7 +215,7 @@ export class People {
       const g = this.tgt;
       const s = 0.93 + 0.13 * h2;
       this.pose(p, mm.phase, clock + h1 * 40, h2, g, s, mm.heading);
-      const f = fresh ? 1 : 1 - Math.exp(-dt * (p.pose === "walk" || p.pose === "tray" || p.pose === "carry" ? 22 : p.pose === "settle" ? 14 : 8));
+      const f = fresh ? 1 : 1 - Math.exp(-dt * (p.pose === "walk" || p.pose === "stroll" || p.pose === "tray" || p.pose === "carry" ? 22 : p.pose === "settle" ? 14 : 8));
       for (let i = 0; i < J; i++) mm.j[i] += (g[i] - mm.j[i]) * f;
       const j = mm.j;
 
@@ -327,6 +332,22 @@ export class People {
       }
       case "grab": g[0] = STAND_HIP - 0.2; g[1] = 0.75; g[4] = g[5] = 0.55; g[6] = g[7] = 1.1; g[8] = g[9] = 1.25; g[12] = g[13] = 0.25; g[3] = 0.2; break;
       case "settle": g[8] = g[9] = 0.35; g[12] = g[13] = 0.7; break;
+      case "listen":
+        g[2] = p.watch != null ? toward(p.watch) : 0; g[3] = -0.04 + 0.07 * Math.max(0, S(c * 0.9)) * (S(c * 0.13) > 0.3 ? 1 : 0); g[1] = h > 0.6 ? -0.08 : 0.06 + 0.05 * S(c * 0.11);
+        if (p.clap) { const q = S(c * 15); g[8] = g[9] = 0.95; g[12] = g[13] = 1.35; g[10] = g[11] = -0.16 - 0.14 * q; g[3] = -0.05; }
+        else { g[8] = g[9] = 0.42; g[12] = g[13] = 1.0; g[10] = g[11] = 0.0; }
+        break;
+      case "present": case "stroll": {
+        if (p.pose === "stroll") { g[4] = 0.25 * S(ph); g[5] = -0.25 * S(ph); g[6] = 0.1 + 0.4 * Math.max(0, S(ph + 1.9)); g[7] = 0.1 + 0.4 * Math.max(0, S(ph + 1.9 + Math.PI)); g[0] = STAND_HIP - 0.012; }
+        g[2] = p.watch != null ? toward(p.watch) : 0; g[3] = 0.12;                // looks down from the stage to the rows
+        const talk = 0.5 + 0.5 * S(c * 0.6);
+        g[8] = 0.45 + 0.3 * talk * S(c * 1.9); g[12] = 1.15 + 0.35 * S(c * 2.3); g[10] = 0.12 + 0.12 * talk;
+        if (p.point) { g[9] = 1.25; g[13] = 0.15; g[11] = 0.55; } else { g[9] = 0.5 + 0.35 * talk * S(c * 1.5 + 1); g[13] = 1.1 + 0.4 * S(c * 2.0 + 2); g[11] = 0.14 + 0.14 * talk; }
+        break;
+      }
+      case "bow": g[1] = 0.12 + 0.3 * Math.max(0, S(c * 0.8)); g[3] = 0.1; g[12] = g[13] = 0.25; break;
+      case "sing": g[2] = 0.2 * S(c * 0.5); g[3] = -0.08 + 0.06 * S(c * 2.2); g[1] = 0.04 + 0.03 * S(c * 2.2); g[9] = 0.95; g[13] = 1.45; g[11] = -0.12; g[8] = 0.35 + 0.3 * S(c * 1.1); g[12] = 0.7; g[10] = 0.25; g[4] = 0.05 * S(c * 2.2); g[6] = 0.1 + 0.08 * S(c * 2.2); break;
+      case "guitar": g[1] = 0.08; g[3] = 0.25 + 0.05 * S(c * 2.2); g[2] = -0.2; g[8] = 0.3 + 0.1 * S(c * 8.8); g[12] = 1.45; g[10] = 0.22; g[9] = 0.75; g[13] = 1.05; g[11] = 0.5; g[4] = 0.05 * S(c * 2.2); g[6] = 0.1; break;
       case "queue":
         g[2] = 0.35 * S(c * 0.37); g[4] = 0.03; g[5] = -0.02;
         g[9] = 0.15; g[13] = 0.3;

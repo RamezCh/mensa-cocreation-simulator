@@ -3159,5 +3159,13 @@
    "note": "All 24 event chairs come out of the storage room for the evening event.",
    "placements": {}
   }
+ ],
+ "stage_programme": [
+  {
+   "start_min": 570,
+   "end_min": 630,
+   "kind": "talk",
+   "title": "Evening talk"
+  }
  ]
 }

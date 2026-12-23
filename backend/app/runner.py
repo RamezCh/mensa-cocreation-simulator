@@ -106,8 +106,25 @@ def _seed_kpis(res: Dict, layout: Layout, T: int) -> Dict:
         "mean_experienced_db": float(np.nanmean(res["exp_db"])) if np.isfinite(res["exp_db"]).any() else float("nan"),
         "seat_utilization_morning_pct": 100.0 * occ_seat[0] / cap_seat[0] if cap_seat[0] else float("nan"),
         "seat_utilization_lunch_pct": 100.0 * occ_seat[1] / cap_seat[1] if cap_seat[1] else float("nan"),
+        **(_stage_kpis(res, layout, T) if _has_programme(layout) else {}),
         **(_stair_kpis(res, T) if any(f.type == "stairs" and f.capacity_ppm for f in layout.room.features) else {}),
         **(_flow_kpis(res, arrived, lo, hi) if res["flow_enabled"] else {}),
+    }
+
+
+def _has_programme(layout: Layout) -> bool:
+    return bool(layout.stage_programme) and any(getattr(it, "decor", None) == "stage" for it in layout.items)
+
+
+def _stage_kpis(res: Dict, layout: Layout, T: int) -> Dict:
+    on = np.zeros(T, dtype=bool)
+    for e in layout.stage_programme:
+        on[e.start_min:min(e.end_min, T)] = True
+    listen = res["listen_t"][:T]
+    return {
+        "listening_hours": float(listen.sum()) / 60.0,
+        "audience_mean": float(listen[on].mean()) if on.any() else 0.0,
+        "audience_peak": float(listen.max()) if T else 0.0,
     }
 
 
@@ -341,7 +358,7 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     timeseries = {
         "minutes": minutes,
         "states": {s: _r(sp[i], 2) for i, s in enumerate(ALL_STATES)
-                   if s in ACTIVE_STATES or s == "SEARCHING" or (s in FLOW_STATES and prep.flow_enabled)},
+                   if (s in ACTIVE_STATES and (s != "LISTENING" or sp[i].any())) or s == "SEARCHING" or (s in FLOW_STATES and prep.flow_enabled)},
         "by_persona": {p.persona_id: _r(v, 2) for p, v in zip(personas, mean_of("persona_people"))},
         "noise_exits_cum_by_persona": {p.persona_id: _r(np.cumsum(v), 2) for p, v in zip(personas, mean_of("noise_exit_t"))},
         "balks_cum_by_persona": {p.persona_id: _r(np.cumsum(v), 2) for p, v in zip(personas, mean_of("balk_t"))},

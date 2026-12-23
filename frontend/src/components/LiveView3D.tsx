@@ -47,6 +47,7 @@ export default function LiveView3D(p: Props) {
     s.time = () => props.current.time();
     s.onSelect = setSel;
     s.setStaff(props.current.slots, props.current.itemsAt, props.current.finderAt);
+    s.setStage(props.current.finderAt);
     s.setItems(props.current.items, props.current.liveDb);
     s.setMinute(props.current.minute);
     s.setHeat(props.current.heat);

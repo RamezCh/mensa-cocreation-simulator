@@ -1145,3 +1145,57 @@ def test_modular_chairs_in_a_group_open_towards_each_other():
         mx, my = np.mean([o.x_m for o in near]) - it.x_m, np.mean([o.y_m for o in near]) - it.y_m
         off = np.degrees(np.arctan2(my, mx)) - (it.rotation_deg + 45)       # the open corner is at local 45 degrees
         assert abs((off + 180) % 360 - 180) <= 46, it.id
+
+
+def _tu_day(lay, seed=42):
+    from app.engine.day import DaySimulation
+    from app.main import load_persona_set
+    return DaySimulation(prepare(lay, lay.room.absorption_gamma, 720), [Persona(**p) for p in load_persona_set("tu_hub")],
+                         seed, record_playback=True, demand_scale=lay.demand_scale).run()
+
+
+def _listeners(pb):
+    from app.engine.constants import STATE_IDX
+    out = []
+    for fr in pb["frames"]:
+        out.append([fr[q + 4] for q in range(0, len(fr), 6) if fr[q + 1] == STATE_IDX["LISTENING"]])
+    return out
+
+
+def test_people_listen_only_during_an_event_and_only_in_front_of_the_stage():
+    lay = load("tu_quiet_active")
+    ev = lay.stage_programme[0]
+    r = _tu_day(lay)
+    pb = r["playback"]
+    seats = set(pb["stage"][0]["audience"])
+    assert len(seats) == 24 and all(max(m.seat_capacity for m in lay.items[i].modes) == 1 for i in seats)
+    who = _listeners(pb)
+    assert not any(who[t] for t in range(len(who)) if not ev.start_min <= t < ev.end_min)
+    during = who[ev.start_min + 5:ev.end_min]
+    assert min(len(w) for w in during) >= 1 and {i for w in during for i in w} <= seats
+    # the rest of the day these are ordinary seats
+    noon = {fr[q + 4] for fr in pb["frames"][60:ev.start_min - 60] for q in range(0, len(fr), 6)}
+    assert len(noon & seats) >= 12
+
+
+def test_without_a_programme_nobody_listens():
+    lay = load("tu_quiet_active")
+    lay.stage_programme = []
+    r = _tu_day(lay)
+    assert not any(_listeners(r["playback"])) and not r["playback"].get("stage") and not np.sum(r["listen_t"])
+
+
+def test_a_talk_is_heard_in_the_room():
+    """The stage is a sound source like any other: louder during the event, and louder for music than for a talk."""
+    lay = load("tu_quiet_active")
+    level, quiet = {}, {}
+    for kind in ("none", "talk", "music"):
+        l2 = lay.model_copy(deep=True)
+        if kind == "none":
+            l2.stage_programme = []
+        else:
+            l2.stage_programme[0].kind = kind
+        static = prepare(l2, l2.room.absorption_gamma, 720).static_E
+        level[kind], quiet[kind] = static[:, 600].sum(), static[:, 300].sum()
+    assert level["none"] < level["talk"] < level["music"]
+    assert quiet["none"] == quiet["talk"] == quiet["music"]

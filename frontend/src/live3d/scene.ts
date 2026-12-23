@@ -6,7 +6,8 @@ import { heatCanvas } from "./heat";
 import { buildPiece, chairFacing, chairGeometry, isSingleChair, itemMatrix, stoolGeometry, tableChairs, type ChairSpot, type Piece } from "./furniture";
 import { Minute, Staff, stackOffsets, trayTimes, type Frame, type MinuteInput } from "./director";
 import { People, type Actor } from "./people";
-import { buildRoom, type Room3D } from "./room";
+import { buildRoom, type Room3D, makeLabel } from "./room";
+import { Stage3D } from "./stage";
 import type { PathFinder } from "../movement";
 
 export type CameraView = "overview" | "top" | "inside";
@@ -89,6 +90,7 @@ export class Scene3D {
   }
 
   dispose() {
+    this.show?.dispose();
     cancelAnimationFrame(this.raf); this.ro.disconnect(); this.ctl.dispose(); this.people.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh; m.geometry?.dispose?.();
@@ -141,7 +143,7 @@ export class Scene3D {
     for (const { s, d } of ls) {
       v.copy(s.position).project(this.cam);
       const w = (s.userData.w * k) / this.cam.aspect / 2, h = (s.userData.h * k) / 2;
-      const hit = v.z > 1 || (d > 0 && d > 45) || kept.some((q) => Math.abs(q[0] - v.x) < q[2] + w && Math.abs(q[1] - v.y) < (q[3] + h) * 1.05);
+      const hit = s.userData.off || v.z > 1 || (d > 0 && d > 45) || kept.some((q) => Math.abs(q[0] - v.x) < q[2] + w && Math.abs(q[1] - v.y) < (q[3] + h) * 1.05);
       s.visible = !hit;
       if (!hit) kept.push([v.x, v.y, w, h]);
     }
@@ -179,6 +181,16 @@ export class Scene3D {
 
   setStaff(slots: { start: number; items: Item[] }[], itemsAt: (m: number) => Item[], finderAt: (m: number) => PathFinder | null) {
     this.staff = slots.length > 1 ? new Staff(this.pb, slots, itemsAt, finderAt, this.layout) : null;
+  }
+  /** who presents or plays on the stage */
+  private show: Stage3D | null = null;
+  private showLabels: { s: THREE.Sprite; e: number | null }[] = [];
+  setStage(finderAt: (m: number) => PathFinder | null) {
+    if (!this.layout.items.some((it) => it.decor === "stage")) return;
+    this.show = new Stage3D(this.pb, this.layout, finderAt); this.scene.add(this.show.group);
+    const st = this.layout.items.find((it) => it.decor === "stage")!;
+    const add = (text: string, e: number | null) => { const s = makeLabel(text, true); s.position.set(st.x_m, st.dimensions_m.height + (e == null ? 0.55 : 2.35), st.y_m); s.userData = { big: true, w: s.scale.x, h: s.scale.y, off: false }; this.room.labels.add(s); this.showLabels.push({ s, e }); };
+    add("Stage", null); for (const e of this.pb.stage ?? []) add(e.title || (e.kind === "music" ? "Music" : "Talk"), e.start);
   }
   setMinute(inp: MinuteInput) {
     if (this.input && Math.abs(inp.m0 - this.input.m0) > 1) this.people.reset();     // jumped in time
@@ -293,6 +305,8 @@ export class Scene3D {
     const fr = this.minute.at((t - m0) * 60);
     const staff = this.staff?.add(t, fr, this.items) ?? false;
     for (const c of this.room.cashiers) if (this.pb.staff?.[c.fid]) fr.actors.push({ key: `till_${c.fid}`, x: c.x, y: c.y, z: 0, heading: c.face, pose: "cashier", seat: null, surface: null, shirt: "#8c2f39", k: 0, n: 1, gi: 50 + c.fid.charCodeAt(c.fid.length - 1), staff: true });
+    const on = this.show?.add(t, fr.actors) ?? null;
+    for (const l of this.showLabels) l.s.userData.off = (on?.start ?? null) !== l.e;
     if (staff || fr.poses.size || this.wasPoses || this.itemsKey !== this.items) { this.placeItems(fr); this.itemsKey = this.items; }
     this.wasPoses = staff || fr.poses.size > 0;
     const ck = `${m0}|${fr.chairStep}`;

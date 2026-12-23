@@ -682,7 +682,8 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   const clockFull = atClose ? `${minToClock(T)} closed` : speed < 1 ? `${clock}:${String(secs).padStart(2, "0")}` : clock;
   const jump = (m: number) => { setT(Math.max(0, Math.min(T, m))); };
   const hotFood = m0 >= 180;
-  const steps = JOURNEY.filter((j) => (machinesOnly ? MACHINE_STEPS : MENSA_STEPS).includes(j.key));
+  const onStage = pb.stage?.find((e) => m0 >= e.start && m0 < e.end) ?? null;
+  const steps = JOURNEY.filter((j) => (machinesOnly ? MACHINE_STEPS : MENSA_STEPS).includes(j.key) || (j.key === "listen" && !!pb.stage?.length));
 
   return (
     <div className="live">
@@ -714,6 +715,9 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           <span className="muted small">Quick:</span>
           {(machinesOnly ? MACHINE_JUMPS : JUMPS).filter((j) => j.m < T).map((j) => (
             <button key={j.m} className="small-btn" onClick={() => jump(j.m)}>{j.label}</button>
+          ))}
+          {(pb.stage ?? []).map((e) => (
+            <button key={`s${e.start}`} className="small-btn" title="Two minutes before it starts" onClick={() => jump(Math.max(0, e.start - 2))}>{minToClock(e.start)} {(e.title || e.kind).toLowerCase()}</button>
           ))}
         </div>
         <div className="live-jumps">
@@ -748,7 +752,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
             </Suspense>
           ) : <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
-            heatLayers={heatLayers} chairExtra={chairExtra} chairsTaken={minuteState?.taken} joinedBoxes={joinedBoxes} marks={planMarks} />}
+            heatLayers={heatLayers} chairExtra={chairExtra} chairsTaken={minuteState?.taken} joinedBoxes={joinedBoxes} marks={planMarks} onStage={onStage} />}
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>
@@ -760,6 +764,9 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
         <div className="now-card">
           <div className="now-row"><span>People inside</span><b>{inside}</b></div>
           <div className="now-row"><span>Noise at the seats</span><b className={roomDb > 70 ? "bad" : ""}>{roomDb?.toFixed(0)} dB</b></div>
+          {!!pb.stage?.length && (
+            <div className="now-row"><span>On the stage</span><b className="words">{onStage ? `${onStage.title || onStage.kind} · ${counts.listen ?? 0} listening` : "nothing right now"}</b></div>
+          )}
           {planSlot && <div className="now-row"><span>Furniture plan</span><b className="words">{planSlot.replace(/\s*\(\d\d:\d\d\)$/, "")}</b></div>}
           {modularNow && (
             <div className="now-row" title="Modular high-back chairs: visitors lay a free one down as a table when they need a surface, and stand one up when they need a seat">
@@ -778,6 +785,18 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           )}
         </div>
 
+        {!!pb.stage?.length && (
+          <div className="plan-card">
+            <h3>On the stage today</h3>
+            <div className="muted small">During an event the seats in front of the stage are its audience. The rest of the day people sit and work there. Click one to watch it.</div>
+            {pb.stage.map((e) => (
+              <button key={e.start} className={`slot${e === onStage ? " on" : ""}`} onClick={() => jump(Math.max(0, e.start - 2))}>
+                <b>{minToClock(e.start)}–{minToClock(e.end)} · {e.title || (e.kind === "music" ? "Music" : "Talk")}</b>
+                <span className="muted small">{e.kind === "music" ? "music" : "talk"}, {Math.round(e.db)} dB at 1 m · {e.audience.length} seats face the stage</span>
+              </button>
+            ))}
+          </div>
+        )}
         {planSlots.length > 0 && (() => {
           const k = slotIndex(pb, mNow);
           const store = storageSummary(itemsFor(mNow)).text;
@@ -848,7 +867,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           <li className="exit-step"><span className="jnum exit"><Icon name="check" size={12} strokeWidth={2.4} /></span><span className="jlabel">Exit</span></li>
         </ol>
         <p className="muted small">{machinesOnly
-          ? "Steps 3–5 (eat, study, talk) are the time spent at a table or in the lounge. Many visitors skip the machines and go straight to a seat."
+          ? "Eating, studying, talking and listening are the time spent on a seat. Many visitors skip the machines and go straight to a seat."
           : "Steps 6–8 (eat, study, talk) are the time spent at a table. Coffee-only visitors skip the tray and food queue."}</p>
 
         <h3>{is3d ? "Shirt colour" : "Dot colour"}</h3>

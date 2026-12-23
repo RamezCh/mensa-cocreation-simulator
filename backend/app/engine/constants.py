@@ -52,6 +52,13 @@ MODULE_CLEAR_M = 0.45                # a laid-down module keeps this much floor 
 MODULE_DOOR_CLEAR_M = 1.0            # and keeps doors free
 MODULE_STAND_PENALTY = 0.3           # utility cost of standing a table up as one's chair (people prefer a ready chair)
 MODULE_POTENTIAL = 0.8               # a chair next to a free chair that could be laid down counts as almost a surface
+# An event on the stage: from EVENT_LEAD_MIN before it starts the seats facing the stage are only given to people who
+# came to spend time together (they come for it), and those people prefer them; whoever sits there when it starts stays
+# and listens. After it people may talk about it for a few minutes even where that is not wanted otherwise.
+EVENT_LEAD_MIN = 10
+EVENT_PULL = 1.5
+EVENT_AFTER_MIN = 5
+AUDIENCE_MAX_M = 9.0                 # farther from the stage nobody counts as audience
 SLOT_CLEAR_MIN = 15                  # before a planned rearrangement, furniture that staff will move takes no new guests
 STAIR_COUNTERFLOW_FACTOR = 0.45
 STAIR_CLIMB_MIN_PER_M = 0.11
