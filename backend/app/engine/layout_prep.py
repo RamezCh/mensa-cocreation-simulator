@@ -10,6 +10,7 @@ from .. import geometry as G
 from ..acoustics import AcousticField
 from ..schemas import Layout, TASKS
 from .constants import (
+    LOOKOUT_VIEW_M, QUEUE_SPACING_M,
     AUDIENCE_MAX_M,
     MACHINE_KINDS,
     BORROW_RADIUS_M, CALM_BLOCKED_TASKS, KIND_OF, LOUNGE_WORDS, PERIODS, QUEUE_ROW_PEOPLE,
@@ -400,7 +401,7 @@ def _prepare_one(layout: Layout, gamma: float, end_minute: int) -> PreparedLayou
                           lend_ok, extend_ok, near, seat_pref_scores(layout, pos, servers),
                           NavRouter(nav), nav, join_adj, zone_kind, stair_specs(layout),
                           has_surface=surface_within_reach(items, style), seat_weight=_seat_weight(cap),
-                          modules=module_info(layout, style, end_minute), lookouts=_lookouts(layout, nav, pos, cap),
+                          modules=module_info(layout, style, end_minute), lookouts=_lookouts(layout, nav, pos, cap, servers),
                           audience=audience_seats(layout))
 
 
@@ -429,7 +430,7 @@ def audience_seats(layout: Layout) -> np.ndarray:
     return out
 
 
-def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, apart_m: float = 2.0) -> list:
+def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, servers: List[dict] = (), apart_m: float = 2.0) -> list:
     """Places on free floor from where people look for a seat: near seats, `apart_m` from each other, reachable from an
     entrance, ordered as a round through the room (nearest next)."""
     from scipy import ndimage
@@ -437,6 +438,9 @@ def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, apart
     if not len(seats):
         return []
     code, c = nav_codes(nav), nav["cell"]
+
+    def xy_of(js, is_):
+        return np.stack([nav["x0"] + (is_ + 0.5) * c, nav["y0"] + (js + 0.5) * c], axis=1)
     open_ = (code == 1) | (code == 2)
     X, Y = np.meshgrid(nav["x0"] + (np.arange(nav["nx"]) + 0.5) * c, nav["y0"] + (np.arange(nav["ny"]) + 0.5) * c)
     for f in layout.room.features:       # visitors don't go through staff doors
@@ -446,15 +450,39 @@ def _lookouts(layout: Layout, nav: dict, pos: np.ndarray, cap: np.ndarray, apart
     if not n:
         return []
     main = lab == int(np.bincount(lab.ravel())[1:].argmax()) + 1
-    wide = ndimage.binary_erosion(code == 1, np.ones((3, 3)))          # a clear step around: not in a gap between chairs
-    js, is_ = np.nonzero(main & wide)
+    # seats in view: near enough and with no wall in between, so nobody looks for a seat from the stairs outside
+    outline = np.array(layout.room.vertices_m, dtype=float)
+    walls = list(zip(outline, np.roll(outline, -1, axis=0)))
+    for f in layout.room.features:
+        if f.type == "wall" and G.line_segments(f) is not None:
+            walls += list(zip(*G.line_segments(f)))
+    # where a few friends can stand together without being in anybody's way: an open spot, not a gap between chairs or a
+    # corner; in a room so full that there is none, a clear step around has to do
+    main &= G.points_in_polygon(X, Y, G.indoor_polygon(layout.room))
+    for sv in servers:                   # nor in front of a machine or counter, where others stand in line
+        for k in range(3):
+            x, y = sv["front"][0] + sv["qdir"][0] * k * QUEUE_SPACING_M, sv["front"][1] + sv["qdir"][1] * k * QUEUE_SPACING_M
+            main &= np.hypot(X - x, Y - y) > 0.9
+    room = ndimage.distance_transform_edt(np.pad(code == 1, 1))[1:-1, 1:-1] * c
+    for need in (0.6, 0.3):
+        js, is_ = np.nonzero(main & (room >= need))
+        if not len(js):
+            continue
+        xy = xy_of(js, is_)
+        d = np.sqrt(((xy[:, None, :] - seats[None, :, :]) ** 2).sum(-1))
+        a, b = np.nonzero(d < LOOKOUT_VIEW_M)
+        for p, q in walls:
+            hit = G.segments_cross_segment(xy[a], seats[b], p, q)
+            a, b = a[~hit], b[~hit]
+        seen = np.zeros(d.shape, dtype=bool)
+        seen[a, b] = True
+        if seen.any(0).mean() > 0.8:
+            break
     if not len(js):
         return []
-    xy = np.stack([nav["x0"] + (is_ + 0.5) * c, nav["y0"] + (js + 0.5) * c], axis=1)
-    d = np.sqrt(((xy[:, None, :] - seats[None, :, :]) ** 2).sum(-1))
-    # how many seats are in view from there (within 3.5 m); not right at a door
+    # how many seats are in view from there (within LOOKOUT_VIEW_M); not right at a door
     doors = np.array([[f.x, f.y] for f in layout.room.features if f.type == "entry_door" and f.x is not None], dtype=float).reshape(-1, 2)
-    score = (d < 3.5).sum(1).astype(float)
+    score = seen.sum(1).astype(float)
     if len(doors):
         score[np.sqrt(((xy[:, None, :] - doors[None, :, :]) ** 2).sum(-1)).min(1) < 1.2] = 0
     out = []

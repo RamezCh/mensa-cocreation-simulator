@@ -88,6 +88,21 @@ def chair_spots(it, n: int) -> List[tuple]:
     return [(it.x_m + x * c - y * s_, it.y_m + x * s_ + y * c) for x, y in local]
 
 
+def sit_on_spots(it, n: int) -> List[tuple]:
+    """Places on a sofa, bench or single chair: side by side along its long side (as sitOnSpots in util.ts)."""
+    w, d = it.dimensions_m.width, it.dimensions_m.depth
+    horiz, n = w >= d, max(1, n)
+    L = w if horiz else d
+    t = math.radians(it.rotation_deg)
+    c, s_ = math.cos(t), math.sin(t)
+    out = []
+    for i in range(n):
+        u = -L / 2 + L * (i + 0.5) / n
+        x, y = (u, 0.0) if horiz else (0.0, u)
+        out.append((it.x_m + x * c - y * s_, it.y_m + x * s_ + y * c))
+    return out
+
+
 def bench_polygons(it) -> List[np.ndarray]:
     w, d = it.dimensions_m.width, it.dimensions_m.depth
     horiz = w >= d

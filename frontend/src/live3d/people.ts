@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 export type Pose =
   | "walk" | "stand" | "queue" | "use" | "sit" | "eat" | "work" | "team" | "talk" | "call"
   | "carry" | "grab" | "settle" | "tray" | "push" | "tennis" | "soccer" | "cashier"
-  | "listen" | "present" | "stroll" | "bow" | "sing" | "guitar";
+  | "wave" | "listen" | "present" | "stroll" | "bow" | "sing" | "guitar";
 
 export interface Actor {
   key: string;
@@ -18,6 +18,12 @@ export interface Actor {
   seat: number | null;
   /** height of the table in front, or null: things are on the lap */
   surface: number | null;
+  /** the item whose top that is */
+  on?: number;
+  /** a coffee or a snack in the hand */
+  cup?: boolean;
+  /** direction of a friend who is leaving: they wave back */
+  bye?: number;
   shirt: string;
   /** index in the group and group size: friends take turns talking */
   k: number;
@@ -69,6 +75,8 @@ export function paint(g: THREE.BufferGeometry, color: string): THREE.BufferGeome
 export const box = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 export const merge = (gs: THREE.BufferGeometry[]) => mergeGeometries(gs, false)!;
 
+/** how high things on the lap lie above the seat: on the thighs */
+const LAP = 0.135;
 const UPPER = 0.27, FORE = 0.24, THIGH = 0.42, SHIN = 0.42, STAND_HIP = 0.9;
 
 // set per scene: round shapes with fewer faces in a hall with hundreds of people
@@ -126,6 +134,7 @@ const PROPS = {
   snack: () => merge([paint(new THREE.CylinderGeometry(0.036, 0.028, 0.1, 12).translate(0.07, 0.05, 0), "#f4efe6"), paint(new THREE.CylinderGeometry(0.038, 0.038, 0.012, 12).translate(0.07, 0.105, 0), "#5a3d2b"),
     paint(new THREE.SphereGeometry(0.055, 10, 6).scale(1.3, 0.55, 0.8).translate(-0.08, 0.03, 0.02), "#c98b4a")]),
   phone: () => merge([paint(box(0.07, 0.14, 0.012), "#20242b")]),
+  cup: () => merge([paint(new THREE.CylinderGeometry(0.036, 0.028, 0.1, 12), "#f4efe6"), paint(new THREE.CylinderGeometry(0.038, 0.038, 0.012, 12).translate(0, 0.055, 0), "#5a3d2b")]),
   bag: () => merge([paint(new THREE.CapsuleGeometry(0.13, 0.16, 3, 10).scale(1, 1, 0.6), "#ffffff"), paint(box(0.16, 0.12, 0.05, 0, -0.06, -0.08), "#dddddd")]),
   papers: () => merge([paint(box(0.21, 0.004, 0.3, -0.1, 0.004, 0).rotateY(0.15), "#fdfcf7"), paint(box(0.21, 0.004, 0.3, 0.12, 0.007, 0.03).rotateY(-0.2), "#eaf1f7")]),
   paddle: () => merge([paint(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14).rotateX(Math.PI / 2).translate(0, -0.12, 0), "#c23b32"), paint(box(0.025, 0.1, 0.02), "#b98a55")]),
@@ -248,6 +257,7 @@ export class People {
           a.multiplyMatrices(b, t.makeRotationX(p.pose === "call" ? 0.2 : -1.2).setPosition(0, -FORE - 0.03, 0.03));
           put(props.phone, "phone", a);
         }
+        if (side && p.cup) { a.multiplyMatrices(b, t.makeRotationX(j[12 + side] + j[8 + side] - j[1]).setPosition(0, -FORE - 0.02, 0.03)); put(props.cup, "cup", a); }
         if (side && p.pose === "tennis") { a.multiplyMatrices(b, t.makeTranslation(0, -FORE - 0.02, 0)); put(props.paddle, "paddle", a); }
       }
       // things on the table, on the lap or in the hands
@@ -256,11 +266,11 @@ export class People {
         a.multiply(t.makeTranslation(x, y, z));
         put(props[name], name, a);
       };
-      if (p.pose === "work") front("laptop", p.surface ?? (p.seat ?? 0.42) + 0.2, p.surface != null ? 0.5 : 0.32);
-      else if (p.pose === "team" && p.surface != null) front(p.k % 2 ? "papers" : "laptop", p.surface, 0.5);
+      if (p.pose === "work") front("laptop", p.surface ?? (p.seat ?? 0.42) + LAP, p.surface != null ? 0.45 : 0.3);
+      else if (p.pose === "team" && p.surface != null) front(p.k % 2 ? "papers" : "laptop", p.surface, 0.45);
       else if (p.pose === "eat") {
         if (p.surface != null) front(p.mensa ? "meal" : "snack", p.surface, 0.46);
-        else front("snack", (p.seat ?? 0.42) + 0.2, 0.3);
+        else front("snack", (p.seat ?? 0.42) + LAP, 0.28);
       } else if (p.pose === "tray") front("meal", 1.02 * s, 0.36);
       if (p.bag && !p.staff) {
         const col = BAGS[Math.floor(h2 * BAGS.length)];
@@ -353,6 +363,7 @@ export class People {
         g[9] = 0.15; g[13] = 0.3;
         if (hash(p.gi + 233, p.k) < 0.35) { g[9] = 0.55; g[13] = 1.7; g[3] = 0.38; g[2] = 0; }
         break;
+      case "wave": g[8] = 0.05; g[12] = 0.25; g[9] = 2.5; g[11] = 0.35 + 0.28 * S(c * 9); g[13] = 0.45; g[3] = 0.12; break;
       case "use": g[9] = 0.95 + 0.12 * S(c * 2.3); g[13] = 0.65; g[3] = 0.15; g[1] = 0.05; break;
       case "stand": g[2] = (p.search ? 0.95 : 0.6) * S(c * 0.8) + 0.15 * S(c * 2.1); g[4] = 0.05 + 0.04 * S(c * 0.4); g[6] = 0.1 + 0.08 * Math.max(0, S(c * 0.4)); g[8] = 0.05; g[12] = g[13] = 0.2; break;
       case "cashier": g[8] = 0.6 + 0.15 * S(c * 1.7); g[9] = 0.7 + 0.2 * S(c * 2.1); g[12] = g[13] = 1.05; g[3] = 0.2; break;
@@ -383,6 +394,8 @@ export class People {
       case "tennis": g[1] = 0.22; g[9] = 0.8 + 0.6 * S(c * 3.4); g[11] = 0.3 + 0.25 * S(c * 3.4 + 1); g[13] = 0.9; g[8] = 0.4; g[12] = 0.9; g[4] = 0.35; g[5] = 0.25; g[6] = 0.6; g[7] = 0.55; g[0] = STAND_HIP - 0.08; break;
       case "soccer": g[1] = 0.25; g[8] = 0.75 + 0.12 * S(c * 7); g[9] = 0.75 + 0.12 * S(c * 8 + 2); g[12] = g[13] = 0.75; g[3] = 0.4; break;
     }
+    if (p.bye != null) { g[2] = toward(p.bye); g[3] = -0.12; g[9] = 2.3; g[11] = 0.3 + 0.25 * S(c * 8.5 + h * 6); g[13] = 0.5; }
+    if (p.cup) { g[9] = 0.35; g[13] = 1.25; g[11] = 0.06; }
   }
 }
 const _v = new THREE.Vector3();

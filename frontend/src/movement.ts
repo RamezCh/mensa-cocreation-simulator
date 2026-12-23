@@ -129,6 +129,27 @@ export function nearestFree(g: NavGrid, start: number, taken?: Set<number>, maxC
   return s;
 }
 
+/** Places for n friends in a circle near p: free floor, not on or right beside a seat, not where others stand, everyone in view
+ *  of the middle. Null if there is no room for that nearby. */
+export function standInCircle(g: NavGrid, p: Pt, n: number, taken: Set<number>, seed = 0): { mid: Pt; at: Pt[] } | null {
+  const r = n < 2 ? 0 : Math.max(0.36, 0.3 / Math.sin(Math.PI / n));
+  const free = (x: number, y: number) => { const c = cellOf(g, x, y); return g.code[c] === 1 && !taken.has(c); };
+  const from = cellCenter(g, nearestFree(g, cellOf(g, p[0], p[1])));
+  for (let d = 0; d <= 2.4; d += 0.2) {
+    const m = Math.max(1, Math.round((2 * Math.PI * d) / 0.3));
+    for (let i = 0; i < m; i++) {
+      const a = (2 * Math.PI * (i + (seed % 7) / 7)) / m, mid: Pt = [from[0] + d * Math.cos(a), from[1] + d * Math.sin(a)];
+      if (!free(mid[0], mid[1]) || (d > 0 && !lineOfSight(g, from, mid))) continue;
+      for (let t = 0; t < 6; t++) {
+        const at = Array.from({ length: n }, (_, k): Pt => { const b = (2 * Math.PI * (k + t / 6)) / n + seed; return [mid[0] + r * Math.cos(b), mid[1] + r * Math.sin(b)]; });
+        if (at.every((q) => free(q[0], q[1]) && lineOfSight(g, mid, q))) return { mid, at };
+        if (n < 2) break;
+      }
+    }
+  }
+  return null;
+}
+
 export function lineOfSight(g: NavGrid, a: Pt, b: Pt, grid: Uint8Array = g.walk): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const steps = Math.max(1, Math.ceil(L / (g.cell * 0.25)));

@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -1199,3 +1200,114 @@ def test_a_talk_is_heard_in_the_room():
         level[kind], quiet[kind] = static[:, 600].sum(), static[:, 300].sum()
     assert level["none"] < level["talk"] < level["music"]
     assert quiet["none"] == quiet["talk"] == quiet["music"]
+
+
+# ---------------------------------------------------------------- people in a group are people of their own
+
+def _hub_day(layout_id, seed, record=True):
+    from app.engine.day import DaySimulation
+    from app.engine.layout_prep import prepare
+    people = [Persona(**p) for p in json.loads((DATA / "personas_tu_hub.json").read_text(encoding="utf-8"))]
+    lay = Layout(**json.loads((DATA / "layouts" / f"{layout_id}.json").read_text(encoding="utf-8")))
+    return DaySimulation(prepare(lay, 1.5, 720), people, seed, record_playback=record)
+
+
+def _where_everybody_is(s):
+    """(group, member) of everyone inside, with members on an errand counted as members of their group."""
+    from app.engine.agents import crew
+    out = []
+    for g in s.seated + s.searching + s.in_flow + s.joiners:
+        if g.member >= 0:
+            out.append((g.parent.pb, g.member))
+        else:
+            out += [(g.pb, m) for m in (g.here if g.here is not None else crew(g))]
+    return out
+
+
+def test_members_go_alone_and_come_back_and_nobody_is_lost():
+    from app.engine.agents import pres, present_bits
+    for lid in ("tu_quiet_active_modular", "tu_live_music", "tu_collab_work"):
+        s = _hub_day(lid, 7)
+        for t in range(720):
+            s.minute(t)
+            ids = _where_everybody_is(s)
+            assert len(ids) == len(set(ids)), (lid, t)
+            occ = np.zeros(s.n, dtype=int)
+            for g in s.seated + [g for g in s.in_flow if g.holding_seat]:      # alone at a machine, the seat is kept
+                assert bin(g.seats).count("1") == g.size and bin(present_bits(g)).count("1") == pres(g)
+                for k, n in (g.joined or [(g.item, g.size)]):
+                    occ[k] += n
+            assert (occ == s.occ).all(), (lid, t)
+        errands = [g for g in s.ents if g.member >= 0 and g.buys]
+        back = sum(1 for g in errands if g.state == "MERGED")
+        assert len(errands) > 20 and back > 0.8 * len(errands)
+        # a friend's order is bought too: what is sold is what everybody wanted
+        assert s.snacks_sold >= sum(g.buys for g in errands if g.state == "MERGED")
+
+
+def test_no_long_queue_while_the_same_machine_stands_free():
+    for lid in ("tu_quiet_active_modular", "tu_games"):
+        s = _hub_day(lid, 3, record=False)
+        for t in range(720):
+            s.minute(t)
+            for kind in ("coffee", "vending"):
+                q = [sv.people() for sv in s.stations_by_kind[kind]]
+                assert not (max(q) >= 3 and min(q) == 0), (lid, t, kind, q)
+
+
+def test_somebody_leaves_early_and_the_others_stay(monkeypatch):
+    from app.engine import seating
+    monkeypatch.setattr(seating, "EARLY_LEAVE_PROB", 1.0)
+    s = _hub_day("tu_live_music", 5)
+    stayed = 0
+    for t in range(720):
+        before = {g.pb: g.size for g in s.seated}
+        s.minute(t)
+        stayed += sum(1 for g in s.seated if g.pb in before and g.size == before[g.pb] - 1)
+    assert s.early_leavers > 3 and stayed == s.early_leavers
+    # on average people sit as long as without anybody leaving early
+    base = []
+    for p in (0.0, 1.0):
+        monkeypatch.setattr(seating, "EARLY_LEAVE_PROB", p)
+        h = 0.0
+        for seed in range(6):
+            d = _hub_day("tu_live_music", seed, record=False)
+            d.run()
+            h += d.exp_db_den.sum() / 60
+        base.append(h)
+    assert abs(base[1] / base[0] - 1) < 0.06
+
+
+def test_friends_sit_together_without_leaving_single_gaps():
+    s = _hub_day("tu_quiet_active", 2, record=False)
+    chairs = [k for k in range(s.n) if s.prep.audience[k]]
+    row = sorted((k for k in chairs if abs(s.item_xy[k][1] - s.item_xy[chairs[0]][1]) < 0.1), key=lambda k: s.item_xy[k][0])
+    assert len(row) >= 5
+    s.occ[row[0]] = 1
+    assert s._gaps([row[2], row[3]]) == 1 and s._gaps([row[1], row[2]]) == 0
+    s.occ[row[3]] = 1
+    terms = s.gap_terms(np.minimum(1, s.occ))            # a full room as far as this function can tell
+    assert terms[row[2]] <= 0 and terms[row[1]] <= 0     # one of the two free chairs would leave the other one stuck
+    s.occ[row[2]] = 1
+    assert s.gap_terms(np.minimum(1, s.occ))[row[1]] > 0
+
+
+def test_whoever_waits_for_friends_does_not_talk_and_machines_are_not_what_makes_it_loud():
+    from app.acoustics import emission_db
+    assert emission_db("SOCIALIZING", 1, alone=True) < 45 < emission_db("SOCIALIZING", 3)
+    s = _hub_day("tu_quiet_active_modular", 1)
+    s.run()
+    talk, queues, _ = s.src_E.sum(axis=1)
+    assert queues < 0.05 * talk
+    assert len(s.pb["item_src"]) == 720 and len(s.pb["item_src"][0]) == s.n
+
+
+def test_people_wait_inside_with_seats_in_view_and_not_in_front_of_machines():
+    from app import geometry as G
+    for lid in ("tu_live_music", "tu_quiet_active_modular", "tu_games"):
+        p = _hub_day(lid, 1, record=False).prep
+        poly = G.indoor_polygon(p.layout.room)
+        assert p.lookouts
+        for x, y in p.lookouts:
+            assert G.point_in_polygon(x, y, poly)
+            assert min(math.hypot(x - q["front"][0], y - q["front"][1]) for q in p.servers) > 0.85

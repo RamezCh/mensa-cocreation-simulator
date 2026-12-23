@@ -28,9 +28,11 @@ EMISSION_DB = {
 }
 
 
-def emission_db(state: str, size: int, override: Optional[float] = None) -> float:
+def emission_db(state: str, size: int, override: Optional[float] = None, alone: bool = False) -> float:
     if override is not None and state in ("SOCIALIZING", "EATING", "CO_CREATING"):
         return float(override)
+    if alone and state in ("SOCIALIZING", "CO_CREATING"):       # the friends are at a machine: nobody to talk to for a moment
+        return EMISSION_DB["WORKING"]
     if state in ("WORKING", "LISTENING"):
         return EMISSION_DB["WORKING"] + (10 * np.log10(size) if size > 1 else 0.0)
     if state == "EATING":

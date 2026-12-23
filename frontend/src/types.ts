@@ -414,7 +414,13 @@ export type OverlayMode = "none" | "occupancy" | "acoustic" | "traffic" | "both"
 export interface Playback {
   seed: number;
   states: string[];
-  groups: [number, number, number, number, number?, number?][];
+  /** [visitor type, size, entrance, exit, walking speed, group they came with (-1), which member of it they are] */
+  groups: [number, number, number, number, number?, number?, number?][];
+  /** [minute, group, ...members]: who is with the group from then on (the others are at a machine or have left) */
+  crews?: number[][];
+  /** what is heard most at each item, per minute: an item (someone there talks), then `static`, then `servers` (-1: nothing) */
+  item_src?: number[][];
+  static?: string[];
   menu?: { date: string; weekday: string; by_slot: Record<string, string[]>; servers: Record<string, string> };
   frames: number[][];
   item_db: number[][];

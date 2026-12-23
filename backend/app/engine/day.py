@@ -3,16 +3,16 @@ from __future__ import annotations
 
 import math
 import numpy as np
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from typing import Dict, List, Optional
 
 from .. import menu as menu_lib
 from ..acoustics import QUEUE_CHATTER_DB, emission_db
 from ..schemas import ALL_STATES, Persona, TASKS, TASK_TO_STATE
-from .agents import Group, Server, generate_groups, pres
+from .agents import Group, Server, generate_groups, pres, set_here
 from .constants import (
     EVENT_AFTER_MIN, EVENT_LEAD_MIN, BORROW_MIN_GROUP, BORROW_PROB, CALM_SPEECH_DROP_DB, DEFAULT_STAFF, LOMBARD_CAP_DB,
-    LOMBARD_SLOPE, LOMBARD_THRESHOLD_DB, MAX_EXPECTED_EXCESS_DB, NOISE_GRID_EVERY_MIN,
+    LOMBARD_SLOPE, LOMBARD_THRESHOLD_DB, MAX_EXPECTED_EXCESS_DB, MIN_DWELL, NOISE_GRID_EVERY_MIN,
     MODULE_STAND_PENALTY, NOMATCH_REASONS, PERIODS, SEAT_PREFS, STATE_IDX, TRAY_PURCHASES, UTILITY_WEIGHTS, ZONE_CALM,
 )
 from .layout_prep import PreparedLayout, module_specs, period_of
@@ -85,6 +85,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         self.regroup_sum = 0.0
         self.regroup_n = 0
         self.joiners: List[Group] = []
+        self.split_now: List[Group] = []         # who went off alone this minute
+        self.crew_seen: Dict[int, list] = {}
+        self.early_leavers = 0
         pool = [sp if isinstance(sp, dict) else sp.model_dump() for sp in (staff or DEFAULT_STAFF)] or DEFAULT_STAFF
         by_id = {sp["staff_id"]: sp for sp in pool}
         sw = np.array([max(0.0, float(sp.get("weight", 1.0))) for sp in pool])
@@ -137,6 +140,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         self.grid_E_sum = np.zeros((P, self.fld.grid_coef.shape[1]))
         self.quiet_t = np.zeros(self.T)          # seated people within their own noise limit, per minute
         self.noise_moves = 0
+        self.src_E = np.zeros((3, self.n))       # sound that arrives at each seat: from people talking, queues, stage and counters
         self.p_arrived = np.zeros(nP)
         self.p_balked = np.zeros(nP)
         self.p_qbalk = np.zeros(nP)
@@ -194,9 +198,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         if record_playback:
             ins = self.fld.grid["inside"]
             self.pb = {"groups": [[g.pidx, g.size, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), -1] for g in self.groups],
-                  "frames": [], "item_db": [],
+                  "frames": [], "item_db": [], "item_src": [], "static": [s["id"] for s in self.fld.static],
                   "entrances": self.entrances, "exits": self.exits,
-                  "chair_moves": [], "table_joins": [], "chair_carries": [],
+                  "chair_moves": [], "table_joins": [], "chair_carries": [], "crews": [],
                   # where chairs fetched from storage come from: the first staff-only door (the storage room's)
                   "storage_xy": next(([round(f.x, 2), round(f.y, 2)] for f in self.prep.layout.room.features
                                       if f.type == "entry_door" and getattr(f, "staff_only", False)), None),
@@ -267,7 +271,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             self.minute(t)
         for g in self.groups:
             if g.seated_ever:
-                self.p_seated[g.pidx] += g.size
+                self.p_seated[g.pidx] += g.size0
         def wstats(ws):
             if not ws:
                 return float("nan"), float("nan")
@@ -364,6 +368,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             "staff_moved": self.staff_moved,
             "listen_t": self.listen_t,
             "parties": self.parties_n,
+            "item_src_E": self.src_E,
             "regroup_min": self.regroup_sum / self.regroup_n if self.regroup_n else float("nan"),
             "telemetry": dict(self.tel) if self.tel is not None else None,
         }
@@ -374,8 +379,12 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         if self.plan_k + 1 < len(self.plan) and t >= self.plan[self.plan_k + 1][0]:
             self._next_plan_slot(t)
         todays = self.stair_minute(t, list(self.arrivals.get(t, ()))) if self.stairs else self.arrivals.get(t, ())
+        self.split_now.clear()
         self._arrivals(t, todays)
+        if self.flow_on and not self.lanes:
+            self.switch_machines(t)
         self._service(t)
+        self.split_now.clear()
         self._seat_search(t)
         self._regroup_parties(t)
         if self.programme:
@@ -565,6 +574,8 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 direct = bool(ok.any() or stand.any())
                 if direct:
                     u = self.utility(g, t, task)
+                    if g.size == 1:
+                        u += self.gap_terms(cap_t)
                     u[stand & ~ok] -= MODULE_STAND_PENALTY
                     u[~(ok | stand)] = -np.inf
                     j = self.pick_seat(g, u)
@@ -585,14 +596,15 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                     g.last_db = float(self.field_prev[j])
                     g.seated_ever = True
                     if not g.joined:
-                        g.seats = self.take_seats(j, g.size, int(cap_t[j]))
+                        g.seats = self.take_seats(j, g.size, int(cap_t[j]), g)
                         self.occ[j] += g.size
                     self.item_groups[j] += 1
                     if g.state == "EATING":
                         self.eat_starts[t] += pres(g)
                     self.seated.append(g)
                     self.after_seated(g, t, task)
-                elif t - g.search_start >= g.persona.balk_patience_min:
+                    self.plan_goodbye(g)
+                elif not g.away and t - g.search_start >= g.persona.balk_patience_min:     # nobody leaves a friend in the queue
                     if not g.seated_ever:
                         self.record_balk(g, t, task, queue=False)
                         g.has_tray = False
@@ -610,6 +622,20 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
             keep = []
             for c in self.joiners:
                 par = c.parent
+                if c.member >= 0:                    # back from the machine, wherever the friends are by now
+                    if par.gone:
+                        self.go_home(c)
+                    elif t >= c.join_at and (par in self.seated or par in self.searching):
+                        par.away -= 1
+                        set_here(par, [*(par.here if par.here is not None else []), c.member])
+                        if par in self.seated:
+                            par.remaining = max(par.remaining, MIN_DWELL)
+                            if par.state == "EATING":
+                                self.eat_starts[t] += 1
+                        c.state = "MERGED"
+                    else:
+                        keep.append(c)
+                    continue
                 if par is None or par.gone:
                     c.parent = None
                     self.depart(c, t, "COMPLETED")
@@ -636,10 +662,10 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         """Sound from tables, stations and queues; the noise field for this minute."""
         E_src = np.zeros(self.ns)
         for g in self.seated:
-            L = emission_db(g.state, pres(g), g.persona.emission_db)
+            L = emission_db(g.state, pres(g), g.persona.emission_db, alone=g.away > 0 and pres(g) == 1)
             if self.zone_on and self.prep.zone_kind[g.item] == ZONE_CALM:
                 L -= CALM_SPEECH_DROP_DB
-            if g.state in ("CO_CREATING", "SOCIALIZING") and g.last_db > LOMBARD_THRESHOLD_DB:
+            if g.state in ("CO_CREATING", "SOCIALIZING") and not (g.away and pres(g) == 1) and g.last_db > LOMBARD_THRESHOLD_DB:
                 L += min(LOMBARD_CAP_DB, LOMBARD_SLOPE * (g.last_db - LOMBARD_THRESHOLD_DB))
             g.E = 10.0 ** (L / 10.0)
             E_src[g.item] += g.E
@@ -648,9 +674,18 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
         if self.k_dyn:
             for s in self.servers:
                 talkers = sum(1 for g in s.queue if g.size >= 2) + sum(1 for g in s.side if g.size >= 2)
+                mates = Counter(g.parent.pb for g in s.queue if g.member >= 0)      # friends who stand in the same queue
+                talkers += sum(1 for n in mates.values() if n >= 2)
                 E_src[self.n + self.m + s.idx] = talkers * self.chatter_E
         fieldE = E_src @ self.fld.coef if self.n else np.zeros(0)
         field_db = 10.0 * np.log10(self.amb_E + fieldE)
+        if self.n:
+            part = E_src[:, None] * self.fld.coef
+            a, b = self.n, self.n + self.m
+            self.src_E += (part[:a].sum(axis=0), part[b:].sum(axis=0), part[a:b].sum(axis=0))
+            if self.pb is not None:                  # what is heard most at each seat: a table, an event or counter, a queue
+                top = part.argmax(axis=0)
+                self.pb["item_src"].append([int(k) if part[k, j] > self.amb_E else -1 for j, k in enumerate(top)])
         # the room's level = the mean over the places people can sit (each weighted by its seats). Side tables,
         # stored furniture and the floor outside don't count, and it is what the measurement guide asks to measure
         w = self.prep.seat_weight
@@ -698,14 +733,19 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 if self.move_to_quieter_seat(g, t):
                     nxt.append(g)
                     continue
-                self.item_noise_exits[j] += gp
-                self.p_noise[g.pidx] += gp
-                self.noise_exit_t[g.pidx, t] += gp
+                gone = gp + g.away                 # friends still at a machine leave with them
+                self.item_noise_exits[j] += gone
+                self.p_noise[g.pidx] += gone
+                self.noise_exit_t[g.pidx, t] += gone
                 self.log(t, g, "LEFT_EARLY_NOISE", j, L, excess, g.utility)
                 self.depart(g, t, "LEFT_EARLY_NOISE")
                 continue
             self.log(t, g, g.state, j, L, excess, g.utility)
             g.remaining -= 1
+            if g.away and g.remaining <= 0:
+                g.remaining = 1                    # they wait for whoever is still at a machine
+            if g.early and g.remaining <= g.early and not g.away and g.state != "LISTENING":
+                self.say_goodbye(g, t)
             if g.remaining > 0:
                 nxt.append(g)
                 continue
@@ -721,6 +761,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 else:
                     self.leave_seat(g, t)
                 r = self.begin_purchase(g, t, kind)
+                counted.update(id(c) for c in self.split_now)      # they were counted at their seat this minute
                 if r == "queued":
                     continue
                 if r in ("balk", "nocash", "nofood"):
@@ -735,6 +776,7 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
                 g.remaining = dwell
                 if g.state == "EATING" and t + 1 < self.T:
                     self.eat_starts[t + 1] += pres(g)
+                self.plan_goodbye(g)
                 nxt.append(g)
             else:
                 if g.item >= 0:

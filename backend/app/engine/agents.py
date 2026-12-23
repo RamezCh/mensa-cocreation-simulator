@@ -93,13 +93,52 @@ class Group:
     gone: bool = False
     rng: Optional[np.random.Generator] = None
     noise_moves: int = 0
+    # who of the group is where: crew = the members it still has, here = those who are with the group right now
+    # (None = everyone); members on an errand to a machine are Groups of one with their place in the group in `member`
+    size0: int = 0
+    crew: Optional[list] = None
+    here: Optional[list] = None
+    away: int = 0
+    member: int = -1
+    buys: int = 0
+    early: int = 0                 # minutes left on the last activity when somebody says goodbye (0 = nobody does)
 
 
 def pres(g: "Group") -> int:
     return g.size if g.present is None else g.present
 
 
+def crew(g: "Group") -> list:
+    if g.crew is None:
+        g.crew = list(range(g.size))
+    return g.crew
+
+
+def set_here(g: "Group", members: Optional[list]):
+    """Which members are with the group; everyone = None."""
+    if members is None or len(members) >= g.size:
+        g.here, g.present = None, None
+    else:
+        g.here, g.present = sorted(members), len(members)
+
+
+def bit_of(g: "Group", member: int) -> int:
+    """The seat of a member: the group's seats, in order, belong to its members in order."""
+    b = g.seats
+    for m in crew(g):
+        low = b & -b
+        if m == member:
+            return low
+        b ^= low
+    return 0
+
+
 def present_bits(g: "Group") -> int:
+    if g.here is not None:
+        out = 0
+        for m in g.here:
+            out |= bit_of(g, m)
+        return out
     if g.present is None or g.present >= g.size:
         return g.seats
     out, k, b = 0, 0, g.seats
@@ -147,5 +186,5 @@ def generate_groups(personas: List[Persona], rng: np.random.Generator, T: int, d
                 steps.append((TASK_IDX[st.task], max(MIN_DWELL, dwell), kind))
             if not steps:
                 continue
-            groups.append(Group(f"{p.persona_id}_{k:03d}", pidx, p, size, arrival, steps))
+            groups.append(Group(f"{p.persona_id}_{k:03d}", pidx, p, size, arrival, steps, size0=size))
     return groups

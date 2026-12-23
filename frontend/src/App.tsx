@@ -79,6 +79,7 @@ const ITEM_METRIC: Record<string, { label: string; unit: string }> = {
   balk_desired: { label: "Wanted this seat, gave up", unit: "people/day" },
   pct_minutes_over_60db: { label: "Time louder than 60 dB", unit: "%" },
   mean_db_occupied: { label: "Noise while people sat here", unit: "dB" },
+  heard_most: { label: "Noise comes mostly from", unit: "" },
 };
 
 function AdvancedApp() {

@@ -109,7 +109,15 @@ export function modularFacing(items: Item[], it: Item, room: Room): number {
   return score(sides[0]) <= score(sides[1]) ? sides[0] : sides[1];
 }
 
-export interface Seat { x: number; y: number; face: number; h: number; surface: number | null; play?: "tennis" | "soccer" }
+/** The table (index, or -1) whose top is in front of somebody sitting at (x, y): a whole laptop has to fit on it. */
+function tableAhead(items: Item[], x: number, y: number, face: number, first = -1, not = -1): number {
+  const c = Math.cos(face), s = Math.sin(face), spots: Vec[] = [[0.38, 0.12], [0.38, -0.12], [0.52, 0.12], [0.52, -0.12]];
+  const holds = (o: Item) => !o.stored && (isTable(o) || seatingStyle(o) !== "none") && o.decor !== "stage" && !isSingleChair(o) && o.dimensions_m.height >= 0.5 && spots.every(([f, r]) => onItem(o, x + c * f - s * r, y + s * f + c * r, 0.02));
+  if (first >= 0 && holds(items[first])) return first;
+  return items.findIndex((o, j) => j !== not && holds(o));
+}
+
+export interface Seat { x: number; y: number; face: number; h: number; surface: number | null; /** the item whose top that is */ on?: number; play?: "tennis" | "soccer" }
 
 /** Seat b of an item: where it is, which way the person looks, how high they sit and whether a table is in front. */
 export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: number): Seat {
@@ -127,7 +135,9 @@ export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: nu
     const [lx, ly] = toLocal(it, x, y);
     const face = it.shape === "circle" ? Math.atan2(it.y_m - y, it.x_m - x) : r + (Math.abs(ly) - d / 2 > Math.abs(lx) - w / 2 ? (ly > 0 ? -Math.PI / 2 : Math.PI / 2) : lx > 0 ? Math.PI : 0);
     const b0 = style === "chairs" ? 0.08 : 0;      // hips at the back of the seat
-    return { x: x - Math.cos(face) * b0, y: y - Math.sin(face) * b0, face, h: style === "stools" ? Math.max(0.6, h - 0.34) : 0.45, surface: h };
+    // only if the table really reaches in front of them: from a second row or a corner it may not
+    const top = tableAhead(items, x, y, face, i);
+    return { x: x - Math.cos(face) * b0, y: y - Math.sin(face) * b0, face, h: style === "stools" ? Math.max(0.6, h - 0.34) : 0.45, surface: top < 0 ? null : items[top].dimensions_m.height, on: top < 0 ? undefined : top };
   }
   let face: number, sh = 0.45, back = 0.09;
   if (it.decor === "modular_chair") { face = modularFacing(rot == null ? items : items.map((o, j) => (j === i ? it : o)), it, room); sh = 0.4; back = 0.04; }
@@ -140,12 +150,9 @@ export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: nu
   }
   // a table, desk or side table within reach in front: laptop and food go there instead of on the lap
   let surface: number | null = it.properties.is_call_pod ? 0.75 : null;
-  const px = x + Math.cos(face) * 0.5, py = y + Math.sin(face) * 0.52;
-  for (let j = 0; j < items.length && surface == null; j++) {
-    const o = items[j];
-    if (j !== i && !o.stored && isTable(o) && o.dimensions_m.height >= 0.5 && onItem(o, px, py, 0.04)) surface = o.dimensions_m.height;
-  }
-  return { x: x - Math.cos(face) * back, y: y - Math.sin(face) * back, face, h: sh, surface };
+  const top = surface == null ? tableAhead(items, x, y, face, -1, i) : -1;
+  if (top >= 0) surface = items[top].dimensions_m.height;
+  return { x: x - Math.cos(face) * back, y: y - Math.sin(face) * back, face, h: sh, surface, on: top < 0 ? undefined : top };
 }
 
 /* ---------------------------------------------------------------- shapes */

@@ -385,6 +385,8 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
     dur = {k: float(min(PERIODS[k][2], T) - PERIODS[k][1]) for k in active_periods}
     dur_tot = sum(dur.values())
     item_metrics = {}
+    src_E = mean_of("item_src_E")
+    heard = ("people talking", "queues", "stage and counters")
     for i, iid in enumerate(prep.item_ids):
         m = {"seated_groups": round(float(groups[i]), 2),
              "noise_exits": round(float(noise_exits[i]), 3),
@@ -401,6 +403,11 @@ def run_simulation(layout: Layout, personas: List[Persona], params: SimulationPa
         tot_cap = sum(float(cap_min[i, k]) for k in active_periods)
         m["util_day"] = round(100.0 * sum(float(seat_min[i, k]) for k in active_periods) / tot_cap, 1) if tot_cap > 0 else None
         m["mean_db_day"] = round(sum(float(db_mean[i, k]) * dur[k] for k in active_periods) / dur_tot, 1)
+        # which sound makes up most of what is heard there, over the whole day
+        tot = float(src_E[:, i].sum())
+        if tot > 0:
+            k = int(src_E[:, i].argmax())
+            m["heard_most"] = f"{heard[k]} ({100.0 * float(src_E[k, i]) / tot:.0f} %)"
         item_metrics[iid] = m
 
     gridE = mean_of("grid_E_mean")

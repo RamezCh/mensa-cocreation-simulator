@@ -6,9 +6,9 @@ import numpy as np
 from collections import defaultdict
 from typing import Dict, Optional
 
-from .agents import Group
+from .agents import Group, crew, set_here
 from .constants import (
-    MACHINE_SNACK_MIN_COFFEE,
+    FETCH_FOR_FRIEND_PROB, MACHINE_SNACK_MIN_COFFEE,
     CHOICE_QUEUE_WEIGHT, DIET_IDX, NOMATCH_REASONS, NOTHING_UTILITY, PG_IDX, PRICES,
     SNACK_NOTHING_TO_RETURN, SPEND_SPREAD, TRAY_PURCHASES, WANDER_PROB,
 )
@@ -220,13 +220,10 @@ class PaymentMixin:
         cash, coins or card, so nobody is turned away for money. A meal becomes a snack from the snack machine
         (plus a coffee for coffee drinkers); a coffee break is the coffee machine or the snack machine; the water
         fountain is free and visited on the way back. A long queue at a machine means doing without, not leaving."""
+        if g.size > 1:
+            return self.machine_errands(g, t, kind)
         p = g.persona
-        coffee = p.station_probs.get("coffee", 0.0)
-        if kind in TRAY_PURCHASES:
-            want = ["vending"] + (["coffee"] if self.rng.random() < coffee else [])
-        else:
-            want = ["coffee" if self.rng.random() < max(MACHINE_SNACK_MIN_COFFEE, min(0.9, coffee + 0.3)) else "vending"]
-        want = [k for k in want if any(sv.is_open(t) for sv in self.stations_by_kind.get(k, []))]
+        want = self.machine_wish(g, t, kind)
         post = ["water"] if (self.rng.random() < p.station_probs.get("water", 0.0)
                              and any(sv.is_open(t) for sv in self.stations_by_kind.get("water", []))) else []
         if not want and not post:
@@ -243,6 +240,97 @@ class PaymentMixin:
             return "queued"
         self.start_flow(g, t, None, None)
         return "queued"
+
+    def machine_wish(self, g: Group, t: int, kind: str) -> list:
+        """What one person wants from the machines."""
+        coffee = g.persona.station_probs.get("coffee", 0.0)
+        if kind in TRAY_PURCHASES:
+            want = ["vending"] + (["coffee"] if self.rng.random() < coffee else [])
+        else:
+            want = ["coffee" if self.rng.random() < max(MACHINE_SNACK_MIN_COFFEE, min(0.9, coffee + 0.3)) else "vending"]
+        return [k for k in want if any(sv.is_open(t) for sv in self.stations_by_kind.get(k, []))]
+
+    def machine_errands(self, g: Group, t: int, kind: str) -> str:
+        """Friends split up: whoever wants something goes alone (with the order of a friend who wants the same, now and
+        then), the others look for seats or stay at the table. "skip" = part of the group is here and goes on;
+        "queued" = all of them are at the machines, and the first who is done starts looking for seats."""
+        seated = g.item >= 0
+        with_us = list(g.here) if g.here is not None else list(crew(g))
+        orders = []                                   # [who goes, what, for how many]
+        for m in with_us:
+            want = self.machine_wish(g, t, kind)
+            if not want or min(sv.work() for sv in self.stations_by_kind[want[0]] if sv.is_open(t)) > g.persona.queue_patience_min:
+                continue
+            mate = next((o for o in orders if o[1] == want and o[2] < 2), None)
+            if mate is not None and self.rng.random() < FETCH_FOR_FRIEND_PROB:
+                mate[2] += 1
+            else:
+                orders.append([m, want, 1])
+        if seated and len(orders) == len(with_us):    # somebody minds the seats: their order goes along with another one
+            last = orders.pop()
+            if orders:
+                orders[0][2] += last[2]
+            else:
+                orders.append(last)
+                if len(with_us) == 1:
+                    return "skip"
+        if not orders:
+            return "skip"
+        water = g.persona.station_probs.get("water", 0.0)
+        free_water = any(sv.is_open(t) for sv in self.stations_by_kind.get("water", []))
+        for m, want, n in orders:
+            c = self.split_off(g, m, t)
+            c.buys = n
+            c.purchase, c.queue_start = "snack", t
+            c.plan, c.post, c.paid = want, (["water"] if free_water and self.rng.random() < water else []), False
+            g.away += 1
+            self.start_flow(c, t, None, None)
+        gone = {o[0] for o in orders}
+        set_here(g, [m for m in with_us if m not in gone])
+        if g.present == 0:
+            g.state = "SPLIT"
+            return "queued"
+        return "skip"
+
+    def split_off(self, g: Group, member: int, t: int) -> Group:
+        """One member of a group on their own for a while (or for good)."""
+        c = Group(f"{g.gid}_m{member}", g.pidx, g.persona, 1, t, g.steps, size0=1)
+        c.parent, c.member = g, member
+        c.ent, c.ext, c.step, c.pref, c.anchor, c.rng = g.ent, g.ext, g.step, g.pref, g.anchor, g.rng
+        c.pos = c.came_from = self.where(g)
+        c.pb = len(self.ents)
+        self.ents.append(c)
+        self.split_now.append(c)
+        if self.pb is not None:
+            self.pb["groups"].append([g.pidx, 1, g.ent, g.ext, int(round(100 * g.persona.walk_speed_mps)), g.pb, member])
+        return c
+
+    def errand_done(self, c: Group, t: int):
+        """Back from the machine: to the friends at the table, or, if nobody has started yet, to look for seats."""
+        par = c.parent
+        if c in self.in_flow:
+            self.in_flow.remove(c)
+        c.server = None
+        if par.gone:
+            self.go_home(c)
+            return
+        if par.state == "SPLIT":
+            set_here(par, [c.member])
+            par.away -= 1
+            par.pos = par.came_from = c.pos
+            c.state = "MERGED"
+            par.state = "SEARCHING"
+            par.search_start = t + 1
+            self.searching.append(par)
+            return
+        c.state = "SEARCHING"
+        c.join_at = t                      # they walk over right away
+        self.joiners.append(c)
+
+    def go_home(self, c: Group):
+        c.state, c.gone, c.has_tray = "COMPLETED", True, False
+        if c.ext in self.stair_of_ext:
+            self.exit_watch.append(c)
 
     def begin_purchase(self, g: Group, t: int, kind: str) -> str:
         if not self.flow_on or kind == "none":
@@ -331,8 +419,9 @@ class PaymentMixin:
             self.breakfasts_sold += g.size
             self.revenue += PRICES.get(g.persona.price_group, PRICES["student"])["breakfast"] * g.size
         else:
-            self.snacks_sold += g.size
-            self.revenue += PRICES.get(g.persona.price_group, PRICES["student"])["snack"] * g.size
+            n = g.buys or g.size
+            self.snacks_sold += n
+            self.revenue += PRICES.get(g.persona.price_group, PRICES["student"])["snack"] * n
         if g.server is not None and g.server.spec.get("exit_pos"):
             g.pos = g.server.spec["exit_pos"]
         if g.topup_n:

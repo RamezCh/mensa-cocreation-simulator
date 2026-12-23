@@ -24,14 +24,14 @@ export const STATE_COLORS: Record<string, string> = {
 };
 export const STATE_LABEL: Record<string, string> = {
   WORKING: "Studying",
-  CO_CREATING: "Co-creating",
+  CO_CREATING: "Group work",
   CALL: "Calls",
   EATING: "Eating",
   SOCIALIZING: "Socializing",
   LISTENING: "Listening to a talk or music",
   SEARCHING: "Searching seat",
   QUEUE_FOOD: "Food-line queue",
-  AT_STATION: "Tray / cutlery / self-service",
+  AT_STATION: "At a machine or self-service",
   QUEUE_CASHIER: "Cashier lane",
   RETURNING_DISHES: "Dish return",
 };

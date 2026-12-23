@@ -104,6 +104,17 @@ MACHINE_KINDS = ("coffee", "vending", "water")
 MACHINE_SNACK_MIN_COFFEE = 0.3   # chance a coffee-break visitor picks the coffee machine (rest: snack machine)
 SIDE_STATION_MIN_PER_PERSON = 0.5
 QUEUE_SPACING_M = 0.6
+# Friends in a space with machines don't queue as a block: everyone who wants something goes alone to the machine of
+# that kind where they are served first, sometimes brings one back for a friend, and finds the others again; the rest
+# look for seats or stay at the table. What is bought in total is the same as when all go together.
+FETCH_FOR_FRIEND_PROB = 0.5
+MACHINE_WALK_WEIGHT = 1.5        # a minute of walking to a machine counts as this many minutes of waiting at it
+MACHINE_SWITCH_MIN = 0.4         # the last in a queue changes to a free machine that saves at least this many minutes
+# In a group of EARLY_LEAVE_MIN_GROUP or more, somebody may say goodbye before the others. The rest stay a little longer,
+# so the time people spend on a seat stays what the survey says on average (all three are estimates).
+EARLY_LEAVE_MIN_GROUP = 3
+EARLY_LEAVE_PROB = 0.35
+EARLY_LEAVE_SHARE = (0.25, 0.6)  # how much of the last activity they miss
 QUEUE_ROW_PEOPLE = 30
 SNACK_NOTHING_TO_RETURN = 0.5
 NOISE_GRID_EVERY_MIN = 2
@@ -129,6 +140,13 @@ ROUTE_MIN_LEN_M = 2.5
 # exp((u - u_best) / SEAT_CHOICE_TEMP): a seat clearly worse than the best is still rarely taken.
 SEAT_TOP_K = 3
 SEAT_CHOICE_TEMP = 0.2
+# Friends sit close together: the places a group takes are compared by how good they are, how far apart they are (per
+# metre) and whether they leave a single empty chair stuck between people.
+GROUP_SPREAD_COST = 0.8
+GAP_SEAT_COST = 0.5
+GAP_SEAT_M = 1.0                 # two occupied seats this close on opposite sides make a gap
+GROUP_SEEDS = 8
+LOOKOUT_VIEW_M = 4.0             # how far somebody who looks for a seat sees whether one is free
 NAV_HARD_COST = 40.0
 NAV_SOLID_COST = 160.0          # on a piece of furniture itself: squeeze past it rather than climb over it
 NAV_EDGE_COST = 0.6

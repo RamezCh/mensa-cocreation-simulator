@@ -200,6 +200,22 @@ def _orient(ax, ay, bx, by, cx, cy):
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 
 
+def indoor_polygon(room) -> np.ndarray:
+    """The room outline without the parts outside the walls: each run of open (dashed) edges is replaced by a straight
+    line (as indoorPolygon in frontend/src/shapes.ts)."""
+    pts = np.array(room.vertices_m, dtype=float)
+    segs = [np.array(e, dtype=float) for e in (getattr(room, "open_edges", None) or [])]
+
+    def on(p, e):
+        a, d = e[:2], e[2:] - e[:2]
+        t = min(1.0, max(0.0, float((p - a) @ d) / (float(d @ d) or 1.0)))
+        return float(np.hypot(*(p - a - t * d))) < 0.012
+    n = len(pts)
+    is_open = [any(on(pts[i], e) and on(pts[(i + 1) % n], e) for e in segs) for i in range(n)]
+    keep = [i for i in range(n) if not (is_open[i] and is_open[i - 1])]
+    return pts[keep] if len(keep) >= 3 else pts
+
+
 def segments_cross_segment(A: np.ndarray, B: np.ndarray, c: Sequence[float], d: Sequence[float], strict: bool = False) -> np.ndarray:
     ax, ay = A[:, 0], A[:, 1]
     bx, by = B[:, 0], B[:, 1]

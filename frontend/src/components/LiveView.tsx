@@ -3,7 +3,7 @@ import type { HeatLayer, Item, Layout, Persona, SimResult, Playback } from "../t
 import { clockToMin, footprintsTouch, inkOn, insidePoly, rectCorners, seatPlace, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource, type LiveDot, type PlanMark } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
-import { handOver, lineOfSight, cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, withThings, type NavGrid, type Pt } from "../movement";
+import { standInCircle, handOver, cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, withThings, type NavGrid, type Pt } from "../movement";
 import { describeChanges, itemsAt, slotIndex, storageSummary } from "../furniturePlan";
 import { Icon } from "../icons";
 import type { MinuteInput, Spot } from "../live3d/director";
@@ -80,7 +80,7 @@ function joinsAt(frames: Map<number, Entry>[], kids: Map<number, number[]>, grou
 }
 
 type Target = Spot & { gi: number; k: number };
-type Mover = { key: string; gi: number; k: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string; a?: Target; b?: Target };
+type Mover = { key: string; gi: number; k: number; path: Pt[]; L: number; v: number; delay: number; enter: boolean; leave: boolean; color: string; a?: Target; b?: Target; who?: [number, number]; holds?: boolean; bye?: boolean };
 const frac = (x: number) => x - Math.floor(x);
 
 export default function LiveView({ result, layout, personas, onMinute }: Props) {
@@ -131,10 +131,24 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const out = new Map<number, number[]>();
     (pb?.groups ?? []).forEach((g, i) => {
       const par = g[5] ?? -1;
-      if (par >= 0) out.set(par, [...(out.get(par) ?? []), i]);
+      if (par >= 0 && g[6] == null) out.set(par, [...(out.get(par) ?? []), i]);
     });
     return out;
   }, [pb]);
+  // who of a group is with it when: members go to a machine on their own and come back, or leave before the others
+  const crews = useMemo(() => {
+    const out = new Map<number, number[][]>();
+    for (const [m, gi, ...who] of pb?.crews ?? []) out.set(gi, [...(out.get(gi) ?? []), [m, ...who]]);
+    return out;
+  }, [pb]);
+  /** The name of member k of group gi at minute m: it stays the same while they are away from their friends. */
+  const personKey = useCallback((gi: number, k: number, m: number) => {
+    const g = pb!.groups[gi];
+    if (g[6] != null) return `${g[5]}_${g[6]}`;
+    let who: number[] | null = null;
+    for (const c of crews.get(gi) ?? []) { if (c[0] > m) break; who = c; }
+    return `${gi}_${who ? who[k + 1] ?? k : k}`;
+  }, [pb, crews]);
   const liveLayout = useMemo(() => {
     const mm = pb?.menu;
     if (!mm) return layout;
@@ -369,7 +383,8 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const out = new Map<string, Target>();
       const F = frames[m];
       const taken = new Set<number>();
-      const standing: { key: string; gi: number; k: number; p: Pt; q?: Pt; state: string }[] = [];
+      const standing: { key: string; gi: number; k: number; p: Pt; q?: Pt; state: string; front?: boolean }[] = [];
+      const circles: { gi: number; size: number; x: number; y: number; state: string }[] = [];
       let ex: number[] | null = null;
       for (const [gi, e] of F) {
         const size = e.item < 0 && e.extra < 0 ? -e.extra : pb.groups[gi][1], state = states[e.state];   // negative: part of the group is here
@@ -387,7 +402,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           const here = bits.length ? bits.length : size;
           for (let k = 0; k < here; k++) {
             const b = bits[k] ?? k;
-            out.set(`${gi}_${k}`, { ...spots[b % spots.length], gi, k, state });
+            out.set(personKey(gi, k, m), { ...spots[b % spots.length], gi, k, state });
           }
           continue;
         }
@@ -401,21 +416,17 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           for (let k = 0; k < size; k++) {
             const s1 = Math.max(0, s0 + 0.6 * (k - (size - 1) / 2));
             const a1 = Math.min(s1, bend), b1 = Math.max(0, s1 - bend);
-            standing.push({ key: `${gi}_${k}`, gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1], q: s1 <= bend ? q : t, state });
+            standing.push({ key: personKey(gi, k, m), gi, k, p: [fx + q[0] * a1 + t[0] * b1, fy + q[1] * a1 + t[1] * b1], q: s1 <= bend ? q : t, state, front: s1 < 0.3 });
           }
           continue;
         }
         if (!sv) {
-          // a group on its way or looking around stays close together, everyone where the others can walk to as well
-          for (let k = 0; k < size; k++) {
-            const a = 0.7 + k * 2.4, r = size === 1 ? 0 : 0.24 + 0.2 * Math.sqrt(k), at: Pt = [e.x + r * Math.cos(a), e.y + r * Math.sin(a)];
-            standing.push({ key: `${gi}_${k}`, gi, k, p: !nav || lineOfSight(nav, [e.x, e.y], at) ? at : [e.x, e.y], state });
-          }
+          circles.push({ gi, size, x: e.x, y: e.y, state });
           continue;
         }
         for (let k = 0; k < size; k++) {
           const off = 0.6 * (k - (size - 1) / 2);
-          standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off], q: sv?.qdir, state });
+          standing.push({ key: personKey(gi, k, m), gi, k, p: [e.x + q[0] * off, e.y + q[1] * off], q: sv?.qdir, state });
         }
       }
       if (nav) for (const s of out.values()) {       // nobody stands where somebody sits
@@ -430,7 +441,19 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           p = cellCenter(nav, c);
           for (const dj of [-1, 0, 1]) for (const di of [-1, 0, 1]) taken.add(c + dj * nav.nx + di);
         }
-        out.set(s.key, { p, gi: s.gi, k: s.k, item: -1, b: 0, q: s.q, state: s.state });
+        out.set(s.key, { p, gi: s.gi, k: s.k, item: -1, b: 0, q: s.q, state: s.state, front: s.front });
+      }
+      // friends who wait or look around stand in a circle and face each other, on free floor out of everybody's way
+      for (const c of circles) {
+        const ring = nav ? standInCircle(nav, [c.x, c.y], c.size, taken, c.gi) : null;
+        for (let k = 0; k < c.size; k++) {
+          let p: Pt, q: Pt | undefined;
+          if (ring) { p = ring.at[k]; if (c.size > 1) q = [(p[0] - ring.mid[0]), (p[1] - ring.mid[1])]; }
+          else if (nav) p = cellCenter(nav, nearestFree(nav, cellOf(nav, c.x, c.y), taken, 4000, true));
+          else { const a = (2 * Math.PI * k) / c.size, r = c.size > 1 ? 0.4 : 0; p = [c.x + r * Math.cos(a), c.y + r * Math.sin(a)]; }
+          if (nav) { const n = cellOf(nav, p[0], p[1]); for (const dj of [-1, 0, 1]) for (const di of [-1, 0, 1]) taken.add(n + dj * nav.nx + di); }
+          out.set(personKey(c.gi, k, m), { p, gi: c.gi, k, item: -1, b: 0, q, state: c.state });
+        }
       }
       if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
       targetCache.current.set(m, out);
@@ -468,8 +491,12 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const path = moved && fm && nm ? varyPath(nm, fm.path(start, end), routeVariant(gi)) : [start, end];
       const L = moved ? pathLength(path) : 0;
       const slack = Math.max(0, 60 - L / v - 0.8 * g[1]);
+      const root = g[6] != null ? g[5]! : gi, onOwn = (s?: Target) => !!s && pb.groups[s.gi][6] != null;
+      // back from a machine with something in their hands; somebody who leaves while their friends stay says goodbye first
+      const holds = !!b && b.state !== "AT_STATION" && !!a && (a.state === "AT_STATION" || (onOwn(a) && a.state === "SEARCHING"));
+      const bye = !!a && a.item >= 0 && !onOwn(a) && (!b || b.state === "ON_STAIRS") && B.has(a.gi) && B.get(a.gi)!.item === A.get(a.gi)?.item;
       const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
-      movers.push({ key, gi, k, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888", a, b });
+      movers.push({ key, gi, k, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888", a, b, who: [root, +key.split("_")[1]], holds, bye });
     }
     // a seat or a place in a queue that changes hands: the one who leaves goes first
     const walks = movers.map((mv) => ({ from: mv.path[0], to: mv.path[mv.path.length - 1], t0: mv.delay, L: mv.L, v: mv.v }));
@@ -478,7 +505,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const taken = new Map<number, Set<number>>();
     for (const s of TA.values()) if (s.item >= 0) { const q = taken.get(s.item) ?? new Set<number>(); q.add(s.b); taken.set(s.item, q); }
     return { counts, movers, taken };
-  }, [pb, T, frames, m0, m1, layout, navAt, finderAt, itemsFor, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
+  }, [pb, T, frames, m0, m1, layout, navAt, finderAt, itemsFor, colorBy, personaColor, kids, joinsByGroup, machinesOnly, personKey]);
 
   // Per frame: only move the dots along their routes.
   const dotSource = useMemo(() => new LiveDotsSource(), []);
@@ -649,11 +676,21 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const pk = result.persona_kpis[pb.groups[gi][0]], s = mv.a ?? mv.b, item = s?.item ?? -1, e = frames[m0].get(gi);
     const server = e && e.item < 0 && e.extra > 0 ? pb.servers[e.extra - 1] : undefined;
     const step = s ? JOURNEY.find((j) => j.key === journeyStep(s.state, server, machinesOnly))?.label ?? "" : "";
+    // what they hear most: somebody talking at another seat, a queue, or the stage
+    const src = item >= 0 ? pb.item_src?.[m0]?.[item] ?? -1 : -1, nI = layout.items.length, nS = pb.static?.length ?? 0;
+    let hears: string | null = null;
+    if (src >= 0 && src !== item) {
+      const its = itemsFor(m0), me = its[item], far = (x: number, y: number) => `${Math.max(1, Math.round(Math.hypot(x - me.x_m, y - me.y_m)))} m away`;
+      if (src < nI) hears = `people talking ${far(its[src].x_m, its[src].y_m)}`;
+      else if (src < nI + nS) hears = pb.static![src - nI].startsWith("stage_event") ? "what is on the stage" : layout.room.features.find((f) => f.id === pb.static![src - nI])?.label ?? "the counter";
+      else { const q = pb.servers[src - nI - nS]; hears = q ? `the queue at “${q.label}”${q.front ? `, ${far(q.front[0], q.front[1])}` : ""}` : null; }
+    }
+    const root = pb.groups[gi][6] != null ? pb.groups[gi][5]! : gi;
     return {
-      who: pk?.name ?? "Visitor", color: mv.color, group: pb.groups[gi][1], limit: pk?.noise_limit_db ?? null, db: item >= 0 ? pb.item_db[m0]?.[item] ?? null : null,
+      hears, who: pk?.name ?? "Visitor", color: mv.color, group: pb.groups[root][1], limit: pk?.noise_limit_db ?? null, db: item >= 0 ? pb.item_db[m0]?.[item] ?? null : null,
       doing: !mv.a ? "Coming in" : !mv.b ? `${step}, then leaving` : step,
     };
-  }, [minuteState, pb, result, frames, m0, machinesOnly]);
+  }, [minuteState, pb, result, frames, m0, machinesOnly, layout, itemsFor]);
   const noSelect = useCallback(() => {}, []);
 
   if (!pb || !T || !minuteState)

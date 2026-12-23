@@ -76,11 +76,17 @@ class MovementMixin:
         tour = self.prep.lookouts
         if not tour:
             return
+        crowd = [0] * len(tour)                  # people who already look around from there: others go somewhere else
+        for h in self.searching:
+            if h is not g and h.look is not None and h.look < len(tour):
+                crowd[h.look] += pres(h)
         if g.look is None or g.look >= len(tour):
-            order = sorted(range(len(tour)), key=lambda k: (tour[k][0] - g.pos[0]) ** 2 + (tour[k][1] - g.pos[1]) ** 2)
-            g.look = order[g.pb * 7 % min(3, len(order))]           # not everybody starts at the same corner
+            order = sorted(range(len(tour)), key=lambda k: (tour[k][0] - g.pos[0]) ** 2 + (tour[k][1] - g.pos[1]) ** 2)[:3]
+            first = g.pb * 7 % len(order)                               # not everybody starts at the same corner
+            g.look = min(order[first:] + order[:first], key=lambda k: crowd[k])
         elif len(tour) > 1:
-            g.look = (g.look + (1 if g.pb % 2 else -1)) % len(tour)
+            step = 1 if g.pb % 2 else -1
+            g.look = min(((g.look + step * q) % len(tour) for q in (1, 2, -1)), key=lambda k: crowd[k])
         g.look_pos = tour[g.look]
 
     @staticmethod
@@ -102,6 +108,8 @@ class MovementMixin:
             if gid not in now:
                 e = self.ents[gid]
                 if e.state == "MERGED":
+                    if e.member >= 0:
+                        self.walk(pos, self.where(e.parent), size, per, route_variant(gid))
                     continue
                 self.walk(pos, self.exits[e.ext], size, per, route_variant(gid))
         self.last_xy.clear()

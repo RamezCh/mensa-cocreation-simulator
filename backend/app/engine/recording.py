@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from .agents import pres, present_bits
+from .agents import crew, pres, present_bits
 from .constants import NOISE_GRID_EVERY_MIN, STAIR_SLOT_M, STATE_IDX
 
 
@@ -35,7 +35,7 @@ class RecordingMixin:
             slot = 0.0
             for g, _ in self.down_q[k]:
                 d = 0.4 + STAIR_SLOT_M * (slot + (g.size - 1) / 2)
-                fr += [g.pb, STATE_IDX["ON_STAIRS"], int(round((tx + ax * d) * 10)), int(round((ty + ay * d) * 10)), -1, 0]
+                fr += [g.pb, STATE_IDX["ON_STAIRS"], int(round((tx + ax * d) * 10)), int(round((ty + ay * d) * 10)), -1, -g.size if g.size < g.size0 else 0]
                 slot += g.size
         self.pb["stair_wait"].append([[int(self.stair_wait_t[k, t, 0]), int(self.stair_wait_t[k, t, 1])] for k in range(len(self.stairs))])
         for g in self.seated:
@@ -45,12 +45,19 @@ class RecordingMixin:
             here = pres(g)
             x, y = self.where(g)
             fr += [g.pb, STATE_IDX["SEARCHING"], int(round(x * 10)), int(round(y * 10)), -1,
-                   -here if here < g.size else 0]
+                   -here if here < max(g.size, g.size0) else 0]
         for c in self.joiners:
             fr += [c.pb, STATE_IDX["SEARCHING"], int(round(c.pos[0] * 10)), int(round(c.pos[1] * 10)), -1, 0]
         for g in self.in_flow:
             fr += [g.pb, STATE_IDX[g.state], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1,
                    (g.server.idx + 1) if g.server is not None else 0]
+        # which members are with their group, whenever that changes (a member on an errand is a group of one of its own)
+        for g in [*self.seated, *self.searching, *(q[0] for d in self.down_q for q in d)]:
+            if g.size0 > 1 and (g.here is not None or g.size < g.size0 or g.pb in self.crew_seen):
+                now = list(g.here if g.here is not None else crew(g))
+                if self.crew_seen.get(g.pb) != now:
+                    self.crew_seen[g.pb] = now
+                    self.pb["crews"].append([t, g.pb, *now])
         self.pb["frames"].append(fr)
         self.pb["item_db"].append([int(round(v)) for v in field_db])
         if t % NOISE_GRID_EVERY_MIN == 0:

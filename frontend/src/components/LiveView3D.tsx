@@ -6,7 +6,7 @@ import { Scene3D, type CameraView } from "../live3d/scene";
 import { Icon } from "../icons";
 
 /** What the card shows about the person you clicked. */
-export interface PersonInfo { who: string; color: string; doing: string; group: number; db: number | null; limit: number | null }
+export interface PersonInfo { who: string; color: string; doing: string; group: number; db: number | null; limit: number | null; hears?: string | null }
 
 interface Props {
   layout: Layout;
@@ -85,6 +85,7 @@ export default function LiveView3D(p: Props) {
               {Math.round(info.db)} dB at the seat, puts up with {Math.round(info.limit)} dB{info.db > info.limit ? ": too loud" : ""}
             </div>
           )}
+          {info.hears && <div className="muted small">Hears most: {info.hears}</div>}
         </div>
       ) : (
         <div className="live3d-hint muted small">Drag to turn · right-drag or two fingers to move · wheel to zoom · click a person to follow them</div>

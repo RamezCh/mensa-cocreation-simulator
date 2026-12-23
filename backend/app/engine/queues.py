@@ -6,7 +6,7 @@ from typing import Optional
 
 from .agents import Group, Server
 from .constants import (
-    QUEUE_ROW_PEOPLE, QUEUE_SPACING_M, SELF_SCOOP_STATIONS, SELF_SERVICE_SPEED_KINDS,
+    MACHINE_KINDS, MACHINE_SWITCH_MIN, MACHINE_WALK_WEIGHT, QUEUE_ROW_PEOPLE, QUEUE_SPACING_M, SELF_SCOOP_STATIONS, SELF_SERVICE_SPEED_KINDS,
     SIDE_STATION_MIN_PER_PERSON, SNACK_STATIONS, TRAY_PURCHASES,
 )
 
@@ -29,7 +29,7 @@ class QueueMixin:
             mu /= g.persona.scoop_speed
         elif kind == "cashier" and getattr(s, "staff", None):
             mu *= float(s.staff.get("time_factor", 1.0))
-        people = g.topup_n if (kind == "station" and sk == "topup") else g.size
+        people = g.topup_n if (kind == "station" and sk == "topup") else (g.buys or g.size)
         g.work = float(sum(max(0.05 * mu, self.rng.normal(mu, 0.25 * mu)) for _ in range(max(1, people))))
         g.server = s
         g.state = state
@@ -78,9 +78,38 @@ class QueueMixin:
                 continue
             open_s = [sv for sv in self.stations_by_kind.get(k, []) if sv.is_open(t)]
             if open_s:
-                self.enqueue(min(open_s, key=lambda q: (q.work(), self.rng.random())), g, "AT_STATION")
+                if not self.lanes and k in MACHINE_KINDS:
+                    self.enqueue(self.best_machine(g, open_s), g, "AT_STATION")
+                else:
+                    self.enqueue(min(open_s, key=lambda q: (q.work(), self.rng.random())), g, "AT_STATION")
                 return True
         return False
+
+    def walk_min(self, a, b, g: Group) -> float:
+        """Minutes it takes g to walk from a to b, around the furniture."""
+        pts = self.router.route(a, b) if self.router is not None else [a, b]
+        L = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(pts, pts[1:])) if len(pts) > 1 else math.hypot(b[0] - a[0], b[1] - a[1])
+        return L / (60.0 * max(0.3, g.persona.walk_speed_mps))
+
+    def best_machine(self, g: Group, machines: list) -> Server:
+        """Where they are served first: the wait there and, a little more heavily, the way to it."""
+        return min(machines, key=lambda q: q.work() + MACHINE_WALK_WEIGHT * self.walk_min(self.where(g), q.spec["front"], g)
+                   + 0.1 * self.rng.random())
+
+    def switch_machines(self, t: int):
+        """Whoever stands last in a queue goes over to a machine of the same kind that has become free."""
+        for k in MACHINE_KINDS:
+            ms = [sv for sv in self.stations_by_kind.get(k, []) if sv.is_open(t)]
+            for free in [sv for sv in ms if not sv.queue]:
+                full = max((sv for sv in ms if len(sv.queue) >= 2), key=lambda q: q.work(), default=None)
+                if full is None:
+                    break
+                g = full.queue[-1]
+                if full.work() - g.work - self.walk_min(g.pos, free.spec["front"], g) < MACHINE_SWITCH_MIN:
+                    continue
+                full.queue.pop()
+                g.server = free
+                free.queue.append(g)
 
     def take_tray_then(self, g: Group, t: int, target: Optional[Server]) -> bool:
         open_t = [sv for sv in self.trays if sv.is_open(t)]
