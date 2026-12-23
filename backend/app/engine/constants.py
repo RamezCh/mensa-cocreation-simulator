@@ -123,6 +123,7 @@ ROUTE_MIN_LEN_M = 2.5
 SEAT_TOP_K = 3
 SEAT_CHOICE_TEMP = 0.2
 NAV_HARD_COST = 40.0
+NAV_SOLID_COST = 160.0          # on a piece of furniture itself: squeeze past it rather than climb over it
 NAV_EDGE_COST = 0.6
 CHAIR_BLOCK_R = 0.2
 TRAFFIC_CELL_M = 0.5

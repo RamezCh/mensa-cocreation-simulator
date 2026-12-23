@@ -645,7 +645,7 @@ def test_drawn_areas_polygon_zones_and_solid_areas():
     nav = nav_grid(lay)
     code = nav_codes(nav)
     j, i = int((3 - nav["y0"]) / nav["cell"]), int((7 - nav["x0"]) / nav["cell"])
-    assert code[j, i] == 3
+    assert code[j, i] == 4
     # a floor-only area stays walkable
     floor = {**planter, "solid": False}
     nav = nav_grid(tiny_layout([], [{"id": "D1", "type": "entry_door", "x": 0, "y": 3, "width_m": 2.0}, floor]))
@@ -1056,3 +1056,59 @@ def test_queues_stand_in_the_room_people_can_reach():
 def _cross(a, b, c, d):
     o = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
     return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+
+
+def test_routes_never_cross_a_wall():
+    """Also not a thin partition: 7 cm of glass can fall between the test points of the walking grid."""
+    from app.engine import NavRouter, nav_grid
+    lay = load("tu_quiet_active")
+    router = NavRouter(nav_grid(lay))
+    walls = [(a, b) for f in lay.room.features if f.type == "wall" for a, b in zip(*G.line_segments(f, ("wall",)))]
+    assert any((f.width_m or 1) < 0.1 for f in lay.room.features if f.type == "wall")
+    pts = [(it.x_m, it.y_m) for it in lay.items] + [(f.x, f.y) for f in lay.room.features if f.type in ("station", "entry_door") and not getattr(f, "staff_only", None)]
+    rng = np.random.default_rng(1)
+    for _ in range(400):
+        i, j = rng.choice(len(pts), 2, replace=False)
+        path = np.array(router.vary(router.route(pts[i], pts[j]), int(rng.integers(6))), dtype=float)
+        for a, b in walls:
+            assert not G.segments_cross_segment(path[:-1], path[1:], a, b).any(), (pts[i], pts[j], a, b)
+
+
+def test_playback_shows_everybody_every_minute():
+    """From the door to the way out nobody is missing for a minute (they would be drawn leaving and coming back)."""
+    from app.engine.day import DaySimulation
+    from app.main import load_persona_set
+    for name, personas, T in (("bht_mensa", "bht_mensa", 300), ("tu_quiet_active", "tu_hub", 400)):
+        lay = load(name)
+        ps = [Persona(**p) for p in load_persona_set(personas)]
+        day = DaySimulation(prepare(lay, lay.room.absorption_gamma, T), ps, 42, record_playback=True, demand_scale=lay.demand_scale)
+        pb = day.run()["playback"]
+        seen = {}
+        for m, fr in enumerate(pb["frames"]):
+            ids = fr[::6]
+            assert len(ids) == len(set(ids))
+            for g in ids:
+                seen.setdefault(g, []).append(m)
+        assert len(seen) > 50
+        gaps = [g for g, ms in seen.items() if ms[-1] - ms[0] + 1 != len(ms)]
+        assert not gaps, (name, len(gaps))
+
+
+def test_laid_down_modules_never_cut_the_room_in_two():
+    from scipy import ndimage
+    from app.engine import nav_codes, nav_grid
+    from app.engine.layout_prep import table_polygon
+    for name in ("tu_games", "tu_live_music_arrangements"):
+        lay = load(name)
+        first = prepare(lay, lay.room.absorption_gamma, 720)
+        for p, l in ([(p, l) for _, _, p, l in first.plan] if first.plan else [(first, lay)]):
+            nav = nav_grid(l)
+            code, c = nav_codes(nav), nav["cell"]
+            lab, _ = ndimage.label((code == 1) | (code == 2))
+            room = lab == np.bincount(lab.ravel())[1:].argmax() + 1
+            X, Y = np.meshgrid(nav["x0"] + (np.arange(nav["nx"]) + 0.5) * c, nav["y0"] + (np.arange(nav["ny"]) + 0.5) * c)
+            for i in p.modules.idx:
+                for pl in p.modules.places[i]:
+                    on = G.points_in_polygon(X.ravel(), Y.ravel(), table_polygon(*pl[:3])).reshape(room.shape)
+                    parts = np.bincount(ndimage.label(room & ~on)[0].ravel())[1:]
+                    assert (parts.sum() - parts.max()) * c * c <= 1.0, (name, int(i), pl)

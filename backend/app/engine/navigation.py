@@ -8,7 +8,7 @@ from typing import Dict
 from .. import geometry as G
 from ..schemas import Layout
 from .constants import (
-    CHAIR_BLOCK_R, NAV_CELL_M, NAV_CLEARANCE_M, NAV_EDGE_COST, NAV_HARD_COST, NAV_SOFT_COST, ROUTE_DETOUR_FRAC,
+    CHAIR_BLOCK_R, NAV_CELL_M, NAV_CLEARANCE_M, NAV_EDGE_COST, NAV_HARD_COST, NAV_SOFT_COST, NAV_SOLID_COST, ROUTE_DETOUR_FRAC,
     ROUTE_DETOUR_MAX_M, ROUTE_LANE_M, ROUTE_MIN_LEN_M, ROUTE_VARIANTS,
     NAV_WALKABLE_FEATURES, TRAFFIC_CELL_M,
 )
@@ -24,7 +24,7 @@ class NavRouter:
 
     Kept in step with PathFinder in frontend/src/movement.ts, so the routes the simulation
     counts for the traffic heat map are the routes the live view draws:
-    - the same grid codes (1 free, 2 soft, 3 hard) and costs (edge of free space, soft, hard),
+    - the same grid codes (1 free, 2 soft, 3 hard, 4 solid) and costs (edge of free space, soft, hard, solid),
     - the same step cost: length x (1 + mean cost of the two cells),
     - the same smoothing: straight line when nothing is in the way, else string-pulling
       along the grid path with line-of-sight on cells that have free space all round.
@@ -47,7 +47,7 @@ class NavRouter:
         clear = ndimage.binary_erosion(self.free, structure=np.ones((3, 3), dtype=bool))
         self.clear = clear
         cost = np.where(code == 1, np.where(clear, 0.0, NAV_EDGE_COST),
-                        np.where(code == 2, NAV_SOFT_COST, NAV_HARD_COST))
+                        np.where(code == 2, NAV_SOFT_COST, np.where(code == 3, NAV_HARD_COST, NAV_SOLID_COST)))
         ny, nx = code.shape
         idx = np.arange(nx * ny).reshape(ny, nx)
         rows, cols, wts = [], [], []
@@ -308,14 +308,14 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
     for dx, dy in ((c, 0), (-c, 0), (0, c), (0, -c), (c, c), (c, -c), (-c, c), (-c, -c)):
         margin &= G.points_in_polygon(px + dx, py + dy, room)
     margin = inside & ~margin
-    hard = np.zeros_like(inside)
+    hard, solid = np.zeros_like(inside), np.zeros_like(inside)
     soft = margin.copy()
     h = cell / 2 + c
     q = cell / 2
     touch = [(0, 0), (h, 0), (-h, 0), (0, h), (0, -h), (q, q), (q, -q), (-q, q), (-q, -q)]
     hard_polys = [G.item_polygon(it) for it in layout.items]
     soft_polys = []
-    wall_polys = []
+    wall_polys, wall_lines = [], []
     for it in layout.items:
         style = seating_style(it)
         if style not in ("chairs", "stools", "benches"):
@@ -350,6 +350,7 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
         if f.type == "wall":
             # interior walls block like the outer walls: only their door gaps can be walked through
             wall_polys += G.wall_polygons(f)
+            wall_lines += list(zip(*G.line_segments(f, ("wall",))))
             continue
         if f.type == "curtain":
             # curtains can be pushed aside: walkable, but people prefer to go around
@@ -359,6 +360,7 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
             continue
         if f.type == "column":
             hard |= np.hypot(px - f.x, py - f.y) < (f.radius_m or 0.3) + c
+            solid |= np.hypot(px - f.x, py - f.y) < (f.radius_m or 0.3)
             continue
         fp = G.feature_footprint(f, room)
         if fp is not None:
@@ -378,10 +380,21 @@ def nav_grid(layout: Layout, cell: float = NAV_CELL_M) -> dict:
             out[idx[hit]] = True
 
     mark(hard_polys, touch, hard)
+    mark(hard_polys, [(0, 0)], solid)
     mark(soft_polys, [(0, 0)], soft)
     walls = np.zeros_like(inside)
     mark(wall_polys, [(0, 0), (q, 0), (-q, 0), (0, q), (0, -q)], walls)
-    code = np.where(~inside | walls, 0, np.where(hard, 3, np.where(soft, 2, 1))).reshape(ny, nx)
+    # a partition thinner than the distance between those test points could fall between two of them and be walked
+    # through: every cell its middle line runs through is wall as well
+    walls = walls.reshape(ny, nx)
+    for a, b in wall_lines:
+        k = max(1, int(math.ceil(float(np.hypot(*(b - a))) / (cell / 20))))
+        p = a + (b - a) * (np.arange(k + 1)[:, None] / k)
+        i, j = np.floor((p[:, 0] - x0) / cell).astype(int), np.floor((p[:, 1] - y0) / cell).astype(int)
+        on = (i >= 0) & (j >= 0) & (i < nx) & (j < ny)
+        walls[j[on], i[on]] = True
+    walls = walls.ravel()
+    code = np.where(~inside | walls, 0, np.where(solid, 4, np.where(hard, 3, np.where(soft, 2, 1)))).reshape(ny, nx)
     return {"x0": float(x0), "y0": float(y0), "cell": cell, "nx": nx, "ny": ny,
             "walk": ["".join(str(v) for v in row) for row in code.tolist()]}
 

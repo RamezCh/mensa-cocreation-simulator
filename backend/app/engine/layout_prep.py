@@ -227,6 +227,9 @@ def module_info(layout: Layout, style, end_minute: int) -> Optional[ModuleInfo]:
     places = [[] for _ in range(n)]
     for i in idx:
         places[i] = _table_places(pose0[i], form0[i], obstacles)
+    whole = _room_check(layout)
+    for i in idx:                       # never across the only way into a part of the room
+        places[i] = [pl for pl in places[i] if pl[:3] == pose0[i] or whole(pl)]
     skip = np.zeros(n, dtype=bool)
     skip[idx] = True
     seat_items = np.array([i for i, it in enumerate(items) if form0[i] >= 0
@@ -265,6 +268,25 @@ def _static_obstacles(layout: Layout, modules: set) -> dict:
     free = code == 1
     doors = [(f.x, f.y, 0.5 * (f.width_m or 1.0)) for f in layout.room.features if f.type == "entry_door"]
     return {"free": free, "x0": nav["x0"], "y0": nav["y0"], "cell": nav["cell"], "doors": doors}
+
+
+def _room_check(layout: Layout, max_lost_m2: float = 1.0):
+    """A test for places where a module can lie: everybody can still walk to every part of the room (corners of up
+    to max_lost_m2 aside)."""
+    from scipy import ndimage
+    nav = nav_grid(layout)
+    code, c = nav_codes(nav), nav["cell"]
+    lab, n = ndimage.label((code == 1) | (code == 2))
+    if not n:
+        return lambda pl: True
+    room = lab == int(np.bincount(lab.ravel())[1:].argmax()) + 1
+    X, Y = np.meshgrid(nav["x0"] + (np.arange(nav["nx"]) + 0.5) * c, nav["y0"] + (np.arange(nav["ny"]) + 0.5) * c)
+
+    def whole(pl) -> bool:
+        on = G.points_in_polygon(X.ravel(), Y.ravel(), table_polygon(*pl[:3])).reshape(room.shape)
+        parts = np.bincount(ndimage.label(room & ~on)[0].ravel())[1:]
+        return not len(parts) or (parts.sum() - parts.max()) * c * c <= max_lost_m2
+    return whole
 
 
 def table_polygon(x: float, y: float, rot: float) -> np.ndarray:

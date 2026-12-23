@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { HeatLayer, Item, Layout, Persona, SimResult } from "../types";
-import { chairSpots, clockToMin, inkOn, seatingStyle, sitOnSpots, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
+import type { HeatLayer, Item, Layout, Persona, SimResult, Playback } from "../types";
+import { clockToMin, footprintsTouch, inkOn, insidePoly, rectCorners, seatPlace, JOURNEY, JOURNEY_COLOR, journeyStep, MACHINE_STEPS, MENSA_STEPS, servesFood, minToClock, noiseRgb, PERSONA_FALLBACK, rgbCss, seatsNow, trafficOverlayRgba, trafficRgb } from "../util";
 import Floorplan, { LiveDotsSource, type LiveDot, type PlanMark } from "./Floorplan";
 import { NoiseLegend, RampLegend } from "./Legends";
-import { cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, type NavGrid, type Pt } from "../movement";
+import { handOver, cellCenter, cellOf, makeNav, nearestFree, PathFinder, pathLength, pointAlong, routeVariant, separate, varyPath, withThings, type NavGrid, type Pt } from "../movement";
 import { describeChanges, itemsAt, slotIndex, storageSummary } from "../furniturePlan";
 import { Icon } from "../icons";
 import type { MinuteInput, Spot } from "../live3d/director";
@@ -57,6 +57,25 @@ function seatBits(mask: number): number[] {
   const out: number[] = [];
   // Plain arithmetic, not bit operators: those cut numbers to 32 bits, and items can have more seats.
   for (let k = 0; k < 53 && mask >= 2 ** k; k++) if (Math.floor(mask / 2 ** k) % 2 === 1) out.push(k);
+  return out;
+}
+
+/** How many of a group are here: some may still be buying their food. */
+const membersHere = (groups: Playback["groups"], gi: number, e: Entry) =>
+  (e.item >= 0 ? seatBits(e.extra).length || groups[gi][1] : e.extra < 0 ? -e.extra : groups[gi][1]);
+/** Members of a group who came as a party of their own and are at the group's table from minute m on: their key in the
+ *  group -> the key they had before (`party_member`). */
+function joinsAt(frames: Map<number, Entry>[], kids: Map<number, number[]>, groups: Playback["groups"], m: number): Map<string, string> {
+  const A = frames[m - 1], B = frames[m], out = new Map<string, string>();
+  if (!A || !B || A === B) return out;
+  const here = (gi: number, e?: Entry) => (e ? membersHere(groups, gi, e) : 0);
+  for (const [par, ks] of kids) {
+    const e = B.get(par);
+    if (!e) continue;
+    const gone = ks.filter((c) => A.has(c) && !B.has(c)).flatMap((c) => Array.from({ length: groups[c][1] }, (_, k) => `${c}_${k}`));
+    if (!gone.length) continue;
+    for (let k = here(par, A.get(par)), j = 0; k < here(par, e) && j < gone.length; k++, j++) out.set(`${par}_${k}`, gone[j]);
+  }
   return out;
 }
 
@@ -137,8 +156,30 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   // furniture plan by time of day: each slot has its own walking grid (stored furniture blocks the storage room)
   const slotNavs = useMemo(() => (pb?.slots?.length ? pb.slots.map((sl) => makeNav(sl.nav)) : null), [pb]);
   const slotFinders = useMemo(() => slotNavs?.map((g) => new PathFinder(g)) ?? null, [slotNavs]);
-  const navAt = useCallback((m: number): NavGrid | null => (slotNavs ? slotNavs[slotIndex(pb, m)] : nav), [slotNavs, pb, nav]);
-  const finderAt = useCallback((m: number): PathFinder | null => (slotFinders ? slotFinders[slotIndex(pb, m)] : finder), [slotFinders, pb, finder]);
+  // modular chairs people laid down (or are laying down this minute) are in the way too
+  const laidNavs = useMemo(() => new Map<string, { g: NavGrid; f: PathFinder }>(), [pb, layout]);
+  const laidAt = useCallback((m: number) => {
+    const g = slotNavs ? slotNavs[slotIndex(pb, m)] : nav, last = new Map<number, number[]>();
+    const from = pb?.slots?.[slotIndex(pb, m)]?.start ?? 0, lying: number[][] = [];
+    for (const e of pb?.module_forms ?? []) {
+      if (e[0] > m + 1) break;
+      if (e[0] < from) continue;
+      if (e[0] === m + 1 && last.get(e[1])?.[2]) lying.push(last.get(e[1])!);       // stood up in the course of this minute
+      last.set(e[1], e);
+    }
+    for (const e of last.values()) if (e[2]) lying.push(e);
+    const size = pb?.module_specs?.table?.dimensions_m;
+    if (!g || !size || !lying.length) return null;
+    const key = `${slotIndex(pb, m)}|${lying.map((e) => e.slice(3).join(",")).sort().join("|")}`;
+    let hit = laidNavs.get(key);
+    if (!hit) {
+      const q = withThings(g, lying.map((e) => [e[3], e[4], size.width, size.depth, e[5]]));
+      laidNavs.set(key, (hit = { g: q, f: new PathFinder(q) }));
+    }
+    return hit;
+  }, [slotNavs, pb, nav, laidNavs]);
+  const navAt = useCallback((m: number): NavGrid | null => laidAt(m)?.g ?? (slotNavs ? slotNavs[slotIndex(pb, m)] : nav), [slotNavs, pb, nav, laidAt]);
+  const finderAt = useCallback((m: number): PathFinder | null => laidAt(m)?.f ?? (slotFinders ? slotFinders[slotIndex(pb, m)] : finder), [slotFinders, pb, finder, laidAt]);
   // the furniture as it stands at a minute: the plan's slot and the modular chairs people laid down or stood up
   const itemsCache = useRef(new Map<number, Item[]>());
   useEffect(() => { itemsCache.current = new Map(); }, [pb, layout]);
@@ -259,8 +300,10 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     if (pb && m >= 1 && frames[m]) {
       const A = frames[m - 1], B = frames[m];
       for (const [gi, e] of B) {
-        const [, size, ent] = pb.groups[gi];
+        const ent = pb.groups[gi][2], size = membersHere(pb.groups, gi, e);
         const prev = A.get(gi);
+        // friends who met at the till: the walk of the one who came is drawn below, nobody comes in at the door
+        if (!prev && (kids.get(gi) ?? []).some((c) => A.has(c) && !B.has(c))) continue;
         add(prev ? center(prev) : pb.entrances[ent] ?? pb.entrances[0], center(e), size, gi);
       }
       for (const [gi, e] of A) {
@@ -307,6 +350,12 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   // start and end of the minute, the route between, and the colour. Computed once per minute, not per frame.
   const m0 = T ? Math.min(T - 1, Math.floor(t)) : 0;
   const m1 = T ? Math.min(T - 1, m0 + 1) : 0;
+  // who somebody is when they join their friends' group: they keep their looks (3D)
+  const looks = useMemo(() => {
+    const out = new Map<string, string>();
+    if (pb && is3d) for (let m = 1; m < frames.length; m++) for (const [me, was] of joinsAt(frames, kids, pb.groups, m)) if (!out.has(me)) out.set(me, was);
+    return out;
+  }, [pb, is3d, frames, kids]);
   const minuteState = useMemo(() => {
     if (!pb || !T) return null;
     const A = frames[m0];
@@ -323,23 +372,18 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const standing: { key: string; gi: number; k: number; p: Pt; q?: Pt; state: string }[] = [];
       let ex: number[] | null = null;
       for (const [gi, e] of F) {
-        const size = pb.groups[gi][1], state = states[e.state];
+        const size = e.item < 0 && e.extra < 0 ? -e.extra : pb.groups[gi][1], state = states[e.state];   // negative: part of the group is here
         if (e.item >= 0 && items[e.item]) {
           if (!ex) {
             ex = new Array<number>(items.length).fill(0);
             for (const [mm, it, d] of pb.chair_moves ?? []) { if (mm > m) break; if (it < ex.length) ex[it] += d; }
           }
           const bits = seatBits(e.extra);
-          const it = items[e.item];
           const cluster = joinedAt(gi, m);
-          const n = Math.max(seatsNow(it, m, ex[e.item]), (bits[bits.length - 1] ?? 0) + 1, 1);
-          const spots = (cluster ?? [e.item]).flatMap((i) => {
-            const ci = items[i];
-            if (!ci) return [];
-            const nI = cluster ? Math.max(1, seatsNow(ci, m, ex?.[i] ?? 0)) : n;
-            const ps = seatingStyle(ci) === "none" ? sitOnSpots(ci, nI) : chairSpots(ci, nI);   // a seat itself: sit on it
-            return ps.map((p, b) => ({ p: p as Pt, item: i, b, n: nI }));
-          });
+          // every seat has a fixed place, whoever else is at the table and however many chairs were pulled up
+          const spots = cluster
+            ? cluster.flatMap((i) => (items[i] ? Array.from({ length: Math.max(1, seatsNow(items[i], m, ex?.[i] ?? 0)) }, (_, b) => ({ p: seatPlace(items, i, b, layout.room), item: i, b })) : []))
+            : Array.from({ length: (bits[bits.length - 1] ?? size - 1) + 1 }, (_, b) => ({ p: seatPlace(items, e.item, b, layout.room), item: e.item, b }));
           const here = bits.length ? bits.length : size;
           for (let k = 0; k < here; k++) {
             const b = bits[k] ?? k;
@@ -366,15 +410,19 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
           standing.push({ key: `${gi}_${k}`, gi, k, p: [e.x + q[0] * off, e.y + q[1] * off], q: sv?.qdir, state });
         }
       }
+      if (nav) for (const s of out.values()) {       // nobody stands where somebody sits
+        const c = cellOf(nav, s.p[0], s.p[1]);
+        for (const dj of [-1, 0, 1]) for (const di of [-1, 0, 1]) taken.add(c + dj * nav.nx + di);
+      }
       for (const s of standing) {
         let p = s.p;
         if (nav) {
-          const c = nearestFree(nav, cellOf(nav, p[0], p[1]), taken);
+          // people looking around for a seat don't stand on the chairs; everyone keeps 40 cm from the next person
+          const c = nearestFree(nav, cellOf(nav, p[0], p[1]), taken, 4000, s.state === "SEARCHING");
           p = cellCenter(nav, c);
-          taken.add(c);
-          taken.add(c + 1); taken.add(c - 1); taken.add(c + nav.nx); taken.add(c - nav.nx);
+          for (const dj of [-1, 0, 1]) for (const di of [-1, 0, 1]) taken.add(c + dj * nav.nx + di);
         }
-        out.set(s.key, { p, gi: s.gi, k: s.k, item: -1, b: 0, n: 1, q: s.q, state: s.state });
+        out.set(s.key, { p, gi: s.gi, k: s.k, item: -1, b: 0, q: s.q, state: s.state });
       }
       if (targetCache.current.size > 12) targetCache.current.delete(targetCache.current.keys().next().value as number);
       targetCache.current.set(m, out);
@@ -383,8 +431,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     const counts: Record<string, number> = {};
     const colorOf = new Map<number, string>();
     for (const gi of new Set<number>([...A.keys(), ...B.keys()])) {
-      const pidx = pb.groups[gi][0], size = pb.groups[gi][1];
-      const cur = A.get(gi) ?? B.get(gi)!;
+      const cur = A.get(gi) ?? B.get(gi)!, pidx = pb.groups[gi][0], size = membersHere(pb.groups, gi, cur);
       const server = cur.item < 0 && cur.extra > 0 ? pb.servers[cur.extra - 1] : undefined;
       const step = journeyStep(states[cur.state], server, machinesOnly);
       if (A.has(gi)) counts[step] = (counts[step] ?? 0) + size;
@@ -393,30 +440,19 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
 
     const TA = targetsAt(m0);
     const TB = targetsAt(m1);
-    const tbByGroup = new Map<number, Target[]>();
-    for (const x of TB.values()) {
-      const l = tbByGroup.get(x.gi);
-      if (l) l.push(x); else tbByGroup.set(x.gi, [x]);
-    }
     const movers: Mover[] = [];
+    // people of a party who sit down with their friends this minute: one person, from where they stood to their seat
+    const joins = joinsAt(frames, kids, pb.groups, m1), came = new Set(joins.values());
     for (const key of new Set<string>([...TA.keys(), ...TB.keys()])) {
-      const a = TA.get(key), b = TB.get(key);
-      const gi = (a ?? b)!.gi, k = (a ?? b)!.k;
+      if (came.has(key) && !TB.has(key)) continue;
+      let a = TA.get(key);
+      const b = TB.get(key), gi = (a ?? b)!.gi, k = (a ?? b)!.k;
       const g = pb.groups[gi];
       let start: Pt = a ? a.p : (pb.entrances[g[2]] ?? pb.entrances[0]);
       let end: Pt = b ? b.p : (pb.exits[g[3]] ?? pb.exits[0]);
       if (!a) {
-        const joining = (kids.get(gi) ?? []).filter((c) => A.has(c) && !B.has(c));
-        if (joining.length) {
-          const c = joining[k % joining.length];
-          const ta = TA.get(`${c}_${k % pb.groups[c][1]}`) ?? TA.get(`${c}_0`);
-          if (ta) start = ta.p;
-        }
-      }
-      const par = g[5] ?? -1;
-      if (!b && par >= 0 && B.has(par)) {
-        const pk = tbByGroup.get(par);
-        if (pk?.length) end = pk[k % pk.length].p;
+        const from = TA.get(joins.get(key) ?? "");
+        if (from) { start = from.p; a = from; }
       }
       const v = (g[4] ?? 130) / 100;
       const moved = Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05;
@@ -427,7 +463,13 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
       const delay = frac(gi * 0.6180339887) * slack * 0.7 + (k * 0.6) / v;
       movers.push({ key, gi, k, path, L, v, delay, enter: !a, leave: !b, color: colorOf.get(gi) ?? "#888", a, b });
     }
-    return { counts, movers };
+    // a seat or a place in a queue that changes hands: the one who leaves goes first
+    const walks = movers.map((mv) => ({ from: mv.path[0], to: mv.path[mv.path.length - 1], t0: mv.delay, L: mv.L, v: mv.v }));
+    handOver(walks);
+    walks.forEach((w, i) => { movers[i].delay = w.t0; });
+    const taken = new Map<number, Set<number>>();
+    for (const s of TA.values()) if (s.item >= 0) { const q = taken.get(s.item) ?? new Set<number>(); q.add(s.b); taken.set(s.item, q); }
+    return { counts, movers, taken };
   }, [pb, T, frames, m0, m1, layout, navAt, finderAt, itemsFor, colorBy, personaColor, kids, joinsByGroup, machinesOnly]);
 
   // Per frame: only move the dots along their routes.
@@ -520,11 +562,20 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
         const it = its0[i];
         const want = (Math.atan2(cy - it.y_m, cx - it.x_m) * 180) / Math.PI - 45;   // open corner (local 45°) to the middle
         const d = ((((want - it.rotation_deg) % 360) + 540) % 360) - 180;              // the short way round
-        out.push({ t0, t1, i, from: it.rotation_deg, to: it.rotation_deg + d });
+        // as far as there is room: a chair that stands close to another one can't swing through it
+        const now = itemsFor(t0), near = now.filter((o, j) => j !== i && !o.stored && o.decor !== "stage" && Math.hypot(o.x_m - it.x_m, o.y_m - it.y_m) < 0.5 + Math.hypot(o.dimensions_m.width, o.dimensions_m.depth) / 2)
+          .map((o) => ({ ...o, rotation_deg: out.find((r) => r.t0 === t0 && now[r.i] === o)?.to ?? o.rotation_deg }));
+        let to = it.rotation_deg;
+        for (let s = 1; s <= 12; s++) {
+          const a = it.rotation_deg + (d * s) / 12;
+          if (near.some((o) => footprintsTouch({ ...it, rotation_deg: a }, o)) || rectCorners(it.x_m, it.y_m, it.dimensions_m.width - 0.04, it.dimensions_m.depth - 0.04, a).some(([x, y]) => !insidePoly(layout.room.vertices_m, x, y))) break;
+          to = a;
+        }
+        if (Math.abs(to - it.rotation_deg) > 4) out.push({ t0, t1, i, from: it.rotation_deg, to });
       }
     }
     return out;
-  }, [pb, layout]);
+  }, [pb, layout, itemsFor]);
   const tq = Math.round(t * 40) / 40;
   const shownLayout = useMemo(() => {
     const base = { ...liveLayout, items: itemsFor(mNow) };
@@ -580,8 +631,8 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
   // The 3D view: the same minute as the plan, plus who sits where and which chairs change hands.
   const minute3d = useMemo<MinuteInput | null>(() => (!is3d || !pb || !minuteState ? null : {
     m0, pb, layout, moves: minuteState.movers, itemsA: itemsFor(m0), itemsB: itemsFor(m1), extra: chairExtra, finder: finderAt(m0), nav: navAt(m0), mensa: !machinesOnly,
-    rotOf: (i, m) => turnPlans.find((r) => r.i === i && r.t0 <= m && m < r.t1)?.to,
-  }), [is3d, pb, layout, minuteState, m0, m1, itemsFor, chairExtra, finderAt, navAt, machinesOnly, turnPlans]);
+    looks, rotOf: (i, m) => turnPlans.find((r) => r.i === i && r.t0 <= m && m < r.t1)?.to,
+  }), [is3d, pb, layout, minuteState, m0, m1, itemsFor, chairExtra, finderAt, navAt, machinesOnly, turnPlans, looks]);
   const personInfo = useCallback((key: string): PersonInfo | null => {
     const mv = minuteState?.movers.find((q) => q.key === key), gi = mv?.gi;
     if (!pb || !mv || gi == null) return null;
@@ -687,7 +738,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
             </Suspense>
           ) : <Floorplan layout={shownLayout} selection={null} onSelect={noSelect} editable={false} overlay="none" period="lunch"
             validation={null} result={null} minute={m0} liveSource={dotSource} liveDb={showNoise ? dbNow : null}
-            heatLayers={heatLayers} chairExtra={chairExtra} joinedBoxes={joinedBoxes} marks={planMarks} />}
+            heatLayers={heatLayers} chairExtra={chairExtra} chairsTaken={minuteState?.taken} joinedBoxes={joinedBoxes} marks={planMarks} />}
         </div>
         <div className="map-legend">
           <label className="check"><input type="checkbox" checked={showNoise} onChange={(e) => setShowNoise(e.target.checked)} /> Colour tables by how loud it is there</label>

@@ -5,7 +5,7 @@ import { ellipseOutline, featureOutline, getOutline, isOpen, moveFeature, outlin
 import { heatCanvas } from "../live3d/heat";
 import { AREA_TONES, LIB_MIME } from "../library";
 import { Icon } from "../icons";
-import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairSpots, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
+import { QUEUE_FEATURES, queueGeom, queueSpot, activeMode, bbox, chairsAt, chairSpots, seatPlace, greens, noiseCss, noiseRgb, purples, p95, rectCorners, seatingStyle, seatsNow, trafficOverlayRgba, trafficRgb, round, snap, STATION_COLOR, STATION_LABEL } from "../util";
 
 interface Props {
   layout: Layout;
@@ -34,6 +34,8 @@ interface Props {
   heatLayers?: HeatLayer[] | null;
 
   chairExtra?: number[] | null;
+  /** places people sit on now, per item: a chair that is lent out is one nobody sits on */
+  chairsTaken?: Map<number, Set<number>> | null;
   joinedBoxes?: [number, number, number, number][] | null;
   /** outlines with a short label on the plan: furniture plan changes ("moves at 15:00", "just moved"), stacks */
   marks?: PlanMark[] | null;
@@ -750,14 +752,16 @@ function Floorplan(p: Props) {
           </g>,
         );
         const base = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
-        if (n <= base) return;
-
-        const ends = chairSpots({ ...it, dimensions_m: { ...it.dimensions_m, width: horiz ? w : 0.01, depth: horiz ? 0.01 : d } }, 2);
-        ends.slice(0, n - base).forEach(([x, y], k) => out.push(<rect key={`be${it.id}${k}`} x={x - 0.2} y={y - 0.2} width={0.4} height={0.4} rx={0.07} className="chair moved" />));
+        const ex = p.chairExtra?.[idx] ?? 0;
+        if (ex <= 0) return;
+        chairsAt(it, ex, p.chairsTaken?.get(idx)).filter((k) => k >= base).map((k) => seatPlace(items, idx, k, room)).forEach(([x, y], k) => out.push(<rect key={`be${it.id}${k}`} x={x - 0.2} y={y - 0.2} width={0.4} height={0.4} rx={0.07} className="chair moved" />));
         return;
       }
       const base = Math.max(0, ...it.modes.map((m) => m.seat_capacity));
-      chairSpots(it, n).forEach(([x, y], k) => {
+      // while playing back, a table's own chairs keep their place and pulled-up ones stand where people sit on them
+      const seats = p.chairExtra ? chairsAt(it, p.chairExtra[idx] ?? 0, p.chairsTaken?.get(idx)).map((k) => ({ k, at: seatPlace(items, idx, k, room) }))
+        : chairSpots(it, n).map((at, k) => ({ k, at }));
+      seats.forEach(({ k, at: [x, y] }) => {
         if (!insidePoly(poly, x, y)) return;
         if (items.some((o) => o !== it && onItem(o, x, y))) return;
         const moved = k >= base;
@@ -769,7 +773,7 @@ function Floorplan(p: Props) {
     });
     return out;
 
-  }, [p.layout.items, p.chairExtra, Math.floor(p.minute / 5), room.vertices_m]);
+  }, [p.layout.items, p.chairExtra, p.chairsTaken, Math.floor(p.minute / 5), room.vertices_m]);
 
   function renderFeature(f: Feature) {
     const sel = p.selection?.kind === "feature" && p.selection.id === f.id;

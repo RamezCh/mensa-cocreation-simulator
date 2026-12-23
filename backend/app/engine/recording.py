@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from .agents import present_bits
+from .agents import pres, present_bits
 from .constants import NOISE_GRID_EVERY_MIN, STAIR_SLOT_M, STATE_IDX
 
 
@@ -41,8 +41,10 @@ class RecordingMixin:
         for g in self.seated:
             fr += [g.pb, STATE_IDX[g.state], 0, 0, g.item, present_bits(g)]
         for g in self.searching:
-            if g.search_start <= t:
-                fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1, 0]
+            # negative = only so many of the group are here yet, the others are still buying their food
+            here = pres(g)
+            fr += [g.pb, STATE_IDX["SEARCHING"], int(round(g.pos[0] * 10)), int(round(g.pos[1] * 10)), -1,
+                   -here if here < g.size else 0]
         for c in self.joiners:
             fr += [c.pb, STATE_IDX["SEARCHING"], int(round(c.pos[0] * 10)), int(round(c.pos[1] * 10)), -1, 0]
         for g in self.in_flow:

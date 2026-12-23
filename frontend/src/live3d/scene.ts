@@ -248,9 +248,9 @@ export class Scene3D {
     this.single.count = this.singleIdx.length; this.single.instanceMatrix.needsUpdate = true;
   }
 
-  private placeChairs(fr: Frame, t: number) {
+  private placeChairs(fr: Frame) {
     const m = new THREE.Matrix4(), c = new THREE.Color(); let a = 0, b = 0;
-    for (const s of tableChairs(this.layout, this.items, Math.floor(t), fr.extra, this.layout.room.vertices_m)) {
+    for (const s of tableChairs(this.layout, this.items, fr.extra, this.minute!.occA, this.minute!.occB)) {
       const im = s.stool ? this.stools : this.chairs, i = s.stool ? b++ : a++;
       if (i >= im.instanceMatrix.count) continue;
       im.setMatrixAt(i, m.makeRotationY(Math.PI / 2 - s.face).setPosition(s.x, s.stool ? s.h - 0.76 : 0, s.y)); im.setColorAt(i, c.set(s.stool ? "#f4f2ee" : s.color));
@@ -281,7 +281,7 @@ export class Scene3D {
     if (staff || fr.poses.size || this.wasPoses || this.itemsKey !== this.items) { this.placeItems(fr); this.itemsKey = this.items; }
     this.wasPoses = staff || fr.poses.size > 0;
     const ck = `${m0}|${fr.chairStep}`;
-    if (ck !== this.chairKey) { this.placeChairs(fr, t); this.chairKey = ck; }
+    if (ck !== this.chairKey) { this.placeChairs(fr); this.chairKey = ck; }
     fr.carried.forEach((m, i) => { if (i < 60) { this.hands.setMatrixAt(i, m); this.hands.setColorAt(i, ORANGE); } });
     this.hands.count = Math.min(60, fr.carried.length); this.hands.instanceMatrix.needsUpdate = true; if (this.hands.instanceColor) this.hands.instanceColor.needsUpdate = true;
     this.people.update(fr.actors, Math.max(dt, 1 / 120), this.clock);

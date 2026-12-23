@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import type { Item, Layout, Vec } from "../types";
-import { activeMode, chairSpots, seatingStyle, sitOnSpots } from "../util";
+import type { Item, Layout, Room, Vec } from "../types";
+import { chairsAt, seatingStyle, seatPlace } from "../util";
 import { box, merge, paint } from "./people";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -79,26 +79,23 @@ export function chairFacing(items: Item[], it: Item): number {
 export interface Seat { x: number; y: number; face: number; h: number; surface: number | null; play?: "tennis" | "soccer" }
 
 /** Seat b of an item: where it is, which way the person looks, how high they sit and whether a table is in front. */
-export function seatAt(items: Item[], i: number, b: number, n: number, poly: Vec[], rot?: number): Seat {
+export function seatAt(items: Item[], i: number, b: number, room: Room, rot?: number): Seat {
+  const poly = room.vertices_m, [x, y] = seatPlace(items, i, b, room);
   const it = rot == null ? items[i] : { ...items[i], rotation_deg: rot };
   const { width: w, depth: d, height: h } = it.dimensions_m, r = rad(it.rotation_deg);
   const style = seatingStyle(it);
   if (it.decor === "table_tennis" || it.decor === "table_soccer") {
     const long = d >= w, tt = it.decor === "table_tennis", side = b % 2 ? 1 : -1;
-    const off = tt ? Math.max(w, d) / 2 + 0.45 : Math.min(w, d) / 2 + 0.32;
-    const al = tt ? 0 : ((b >> 1) - 0.5) * Math.max(w, d) * 0.45;
     const alongY = tt ? long : !long;      // tennis: at the short ends; table soccer: along the long sides
-    const l: Vec = alongY ? [al, side * off] : [side * off, al];
     const f = alongY ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : side > 0 ? Math.PI : 0;
-    return { x: it.x_m + l[0] * Math.cos(r) - l[1] * Math.sin(r), y: it.y_m + l[0] * Math.sin(r) + l[1] * Math.cos(r), face: f + r, h: 0, surface: null, play: tt ? "tennis" : "soccer" };
+    return { x, y, face: f + r, h: 0, surface: null, play: tt ? "tennis" : "soccer" };
   }
   if (style !== "none") {
-    const sp = chairSpots(it, n), [x, y] = sp[b % sp.length], [lx, ly] = toLocal(it, x, y);
-    const face = it.shape === "circle" ? Math.atan2(it.y_m - y, it.x_m - x) : r + (Math.abs(ly) > d / 2 ? (ly > 0 ? -Math.PI / 2 : Math.PI / 2) : lx > 0 ? Math.PI : 0);
+    const [lx, ly] = toLocal(it, x, y);
+    const face = it.shape === "circle" ? Math.atan2(it.y_m - y, it.x_m - x) : r + (Math.abs(ly) - d / 2 > Math.abs(lx) - w / 2 ? (ly > 0 ? -Math.PI / 2 : Math.PI / 2) : lx > 0 ? Math.PI : 0);
     const b0 = style === "chairs" ? 0.08 : 0;      // hips at the back of the seat
     return { x: x - Math.cos(face) * b0, y: y - Math.sin(face) * b0, face, h: style === "stools" ? Math.max(0.6, h - 0.34) : 0.45, surface: h };
   }
-  const sp = sitOnSpots(it, n), [x, y] = sp[b % sp.length];
   let face: number, sh = 0.45, back = 0.09;
   if (it.decor === "modular_chair") { face = r + Math.PI / 4; sh = 0.4; back = 0.03; }
   else if (isSingleChair(it)) face = chairFacing(items, it);
@@ -253,16 +250,18 @@ export function buildPiece(it: Item, poly: Vec[]): Piece {
 
 export interface ChairSpot { x: number; y: number; face: number; h: number; stool: boolean; moved: boolean; color: string }
 
-/** All loose chairs and stools at tables at minute m; `extra` = chairs pulled up to (or taken from) each item. */
-export function tableChairs(layout: Layout, items: Item[], minute: number, extra: number[], poly: Vec[]): ChairSpot[] {
+/** All loose chairs and stools at tables; `extra` = chairs pulled up to (or taken from) each item, `now` and `next` = the
+ *  places taken at each item at the start and the end of the minute. */
+export function tableChairs(layout: Layout, items: Item[], extra: number[], now: Map<number, Set<number>>, next: Map<number, Set<number>>): ChairSpot[] {
+  const poly = layout.room.vertices_m;
   const out: ChairSpot[] = [];
   items.forEach((it, i) => {
     const style = seatingStyle(it);
     if (style === "none" || it.stored) return;
-    const base = seatsOf(it), ex = extra[i] ?? 0, n = (activeMode(it, minute)?.seat_capacity ?? base) + ex, total = Math.max(0, Math.max(base + ex, n));
-    if (style === "benches" && total <= base) return;
-    for (let k = style === "benches" ? base : 0; k < total; k++) {
-      const s = seatAt(items, i, k, total, poly);
+    const base = seatsOf(it);
+    for (const k of chairsAt(it, extra[i] ?? 0, now.get(i), next.get(i))) {
+      if (style === "benches" && k < base) continue;
+      const s = seatAt(items, i, k, layout.room);
       if (!insidePoly(poly, s.x, s.y) || items.some((o, j) => j !== i && !o.stored && o.decor !== "stage" && onItem(o, s.x, s.y, 0.02))) continue;
       out.push({ x: s.x + (style === "chairs" ? Math.cos(s.face) * 0.08 : 0), y: s.y + (style === "chairs" ? Math.sin(s.face) * 0.08 : 0), face: s.face, h: s.h, stool: style === "stools", moved: k >= base, color: k >= base ? "#e8843c" : it.shape === "circle" ? "#6f8f8a" : /cafeteria/i.test(it.label || "") ? "#7f9fbd" : "#c79a66" });
     }

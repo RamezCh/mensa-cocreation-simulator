@@ -15,6 +15,7 @@ export type Pt = [number, number];
 
 const SOFT_COST = 2.5;
 const HARD_COST = 40;
+const SOLID_COST = 160;       // on the furniture itself (code 4); 3 = right beside it
 const EDGE_COST = 0.6;
 
 export function makeNav(raw: { x0: number; y0: number; cell: number; nx: number; ny: number; walk: string[] }): NavGrid {
@@ -22,7 +23,7 @@ export function makeNav(raw: { x0: number; y0: number; cell: number; nx: number;
   const N = nx * ny;
   const code = new Uint8Array(N);
   raw.walk.forEach((row, j) => {
-    for (let i = 0; i < nx; i++) code[j * nx + i] = Math.max(0, Math.min(3, row.charCodeAt(i) - 48));
+    for (let i = 0; i < nx; i++) code[j * nx + i] = Math.max(0, Math.min(4, row.charCodeAt(i) - 48));
   });
   const inside = new Uint8Array(N);
   const walk = new Uint8Array(N);
@@ -44,6 +45,23 @@ export function makeNav(raw: { x0: number; y0: number; cell: number; nx: number;
       clear[c] = ok;
     }
   return { x0: raw.x0, y0: raw.y0, cell: raw.cell, nx, ny, code, inside, walk, main: walk, clear };
+}
+
+/** The walking grid with some more things standing in it: [x, y, width, depth, turned by degrees]. */
+export function withThings(g: NavGrid, things: [number, number, number, number, number][]): NavGrid {
+  const rows = Array.from({ length: g.ny }, (_, j) => Array.from(g.code.subarray(j * g.nx, (j + 1) * g.nx)));
+  for (const [x, y, w, d, deg] of things) {
+    const a = (-deg * Math.PI) / 180, R = Math.hypot(w, d) / 2 + g.cell;
+    for (let j = Math.max(0, Math.floor((y - R - g.y0) / g.cell)); j < Math.min(g.ny, (y + R - g.y0) / g.cell); j++)
+      for (let i = Math.max(0, Math.floor((x - R - g.x0) / g.cell)); i < Math.min(g.nx, (x + R - g.x0) / g.cell); i++) {
+        const dx = g.x0 + (i + 0.5) * g.cell - x, dy = g.y0 + (j + 0.5) * g.cell - y;
+        const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) - w / 2, v = Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) - d / 2;
+        if (!rows[j][i]) continue;
+        if (u < 0 && v < 0) rows[j][i] = 4;
+        else if (u < 0.1 && v < 0.1 && rows[j][i] < 3) rows[j][i] = 3;
+      }
+  }
+  return makeNav({ x0: g.x0, y0: g.y0, cell: g.cell, nx: g.nx, ny: g.ny, walk: rows.map((r) => r.join("")) });
 }
 
 export function cellOf(g: NavGrid, x: number, y: number): number {
@@ -91,9 +109,9 @@ function stepOk(g: NavGrid, ci: number, cj: number, di: number, dj: number): boo
   return true;
 }
 
-export function nearestFree(g: NavGrid, start: number, taken?: Set<number>, maxCells = 4000): number {
+export function nearestFree(g: NavGrid, start: number, taken?: Set<number>, maxCells = 4000, offChairs = false): number {
   const s = snapInside(g, start);
-  const ok = (c: number) => g.walk[c] === 1 && !(taken && taken.has(c));
+  const ok = (c: number) => (offChairs ? g.code[c] === 1 : g.walk[c] === 1) && !(taken && taken.has(c));
   if (ok(s)) return s;
   const seen = new Uint8Array(g.nx * g.ny);
   const q = [s];
@@ -164,7 +182,7 @@ const SQ2 = Math.SQRT2;
 function cellCost(g: NavGrid, c: number): number {
   const k = g.code[c];
   if (k === 1) return g.clear[c] ? 0 : EDGE_COST;
-  return k === 2 ? SOFT_COST : HARD_COST;
+  return k === 2 ? SOFT_COST : k === 3 ? HARD_COST : SOLID_COST;
 }
 
 function astar(g: NavGrid, s: number, t: number): number[] | null {
@@ -361,6 +379,27 @@ export function pointAlong(p: Pt[], d: number): Pt {
     d -= seg;
   }
   return p[p.length - 1];
+}
+
+/** One person's walk within a minute: where from and to, when they set off (seconds), how far they go and how fast; `hold` = seconds
+ *  they are still busy at their place before that. */
+export interface Walk { from: Pt; to: Pt; t0: number; L: number; v: number; hold?: number }
+/** Seats and places in a queue that change hands within a minute: the person leaving goes early, the next one arrives
+ *  after that. */
+export function handOver(walks: Walk[]) {
+  const NEAR = 0.42, go = walks.filter((w) => w.L > 0), at = new Map<string, Walk[]>(), pairs: [Walk, Walk][] = [];
+  const cell = (x: number, y: number) => `${Math.floor(x / NEAR)},${Math.floor(y / NEAR)}`;
+  for (const w of go) { const c = cell(w.from[0], w.from[1]), l = at.get(c); if (l) l.push(w); else at.set(c, [w]); }
+  for (const w of go)
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+      for (const o of at.get(cell(w.to[0] + i * NEAR, w.to[1] + j * NEAR)) ?? [])
+        if (o !== w && Math.hypot(o.from[0] - w.to[0], o.from[1] - w.to[1]) < NEAR) pairs.push([o, w]);
+  for (const [o] of pairs) o.t0 = Math.min(o.t0, (o.t0 % 1) * 8);
+  for (let n = 0; n < 6; n++) {         // a queue moves up one after the other
+    let same = true;
+    for (const [o, w] of pairs) { const t = o.t0 + (o.hold ?? 0) + 2.5 - w.L / w.v; if (t > w.t0 + 0.01) { w.t0 = t; same = false; } }
+    if (same) break;
+  }
 }
 
 export function separate(dots: { x: number; y: number; moving: boolean }[], g: NavGrid, minD = 0.38, iters = 2) {

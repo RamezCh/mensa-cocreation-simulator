@@ -22,6 +22,8 @@ export interface Actor {
   k: number;
   n: number;
   gi: number;
+  /** whose looks (hair, skin, clothes) they have, when that isn't gi and k: somebody who came on their own and joined friends */
+  look?: [number, number];
   /** on the way (false: standing still, for example in a queue with a tray) */
   moving?: boolean;
   staff?: boolean;
@@ -180,8 +182,8 @@ export class People {
     const { parts, props, t, a, b } = this;
     for (let q = 0; q < n; q++) {
       const p = actors[q];
-      const id = p.staff ? 100000 + p.gi : p.gi;
-      const h1 = hash(id, p.k), h2 = hash(id + 17, p.k), h3 = hash(id + 91, p.k), h4 = hash(id + 233, p.k);
+      const [lg, lk] = p.look ?? [p.gi, p.k], id = p.staff ? 100000 + lg : lg;
+      const h1 = hash(id, lk), h2 = hash(id + 17, lk), h3 = hash(id + 91, lk), h4 = hash(id + 233, lk);
       let mm = this.mem.get(p.key);
       const fresh = !mm;
       if (!mm) { mm = { j: new Float32Array(J), phase: h1 * 6.28, heading: p.heading, x: p.x, y: p.y, seen: 0 }; this.mem.set(p.key, mm); }

@@ -58,7 +58,7 @@ How the Mensa Co-Creation Simulator is built, how every mechanic works, what is 
 | **Outputs** | Waiting times, balking, seat use, noise levels, early exits due to noise, sales per dish and counter, outcomes per persona and diet, traffic and noise heatmaps, a minute-by-minute replay. |
 | **Built with** | Python (FastAPI, NumPy, SciPy, Pydantic) and TypeScript (React, Vite, SVG). No database, no external services needed at run time. |
 | **Speed** | About 0.15–0.25 s per simulated day for a TU hub setup and 0.6 s for the 1,100-visitor BHT Mensa on one core; days run in parallel (§18). |
-| **Trust level** | Verified (63 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
+| **Trust level** | Verified (66 automated tests: geometry, conservation of people, determinism, flow order, menu logic …). **Not yet calibrated** against counts from the real Mensas: persona numbers, service times and emission levels are informed estimates. Use the tool for **comparing layouts under the same assumptions**, not for predicting absolute numbers, until survey and count data are in (see §17). |
 
 ## 2. System architecture
 
@@ -116,7 +116,7 @@ backend/
   scripts/        build_samples.py regenerates presets, templates and sample layouts;
                   check_ts_parity.py compares the frontend's seating and routing with the backend's
   storage/        created at run time: saved layouts, personas, menus, runs (not in git)
-  tests/          test_core.py (63 tests)
+  tests/          test_core.py (66 tests)
 frontend/
   src/            App.tsx, api.ts, types.ts, util.ts, movement.ts, components/
 start.ps1 / start.sh   one-command setup, rebuild on change, run
@@ -194,14 +194,15 @@ Every seating item has a **seating style** that decides where its guests sit. Th
 
 ### 5.2 What is walkable
 
-The walkable grid has 0.2 m cells. Every cell gets one of four codes (sent to the browser as one digit per cell):
+The walkable grid has 0.2 m cells. A wall also closes every cell its middle line runs through: a partition of 7 cm would otherwise fall between the grid's test points and could be walked through. Every cell gets one of five codes (sent to the browser as one digit per cell):
 
 | Code | Meaning | Cost to step into it |
 |---|---|---|
 | `0` | outside the room, or an interior wall | never: no route ever enters it |
 | `1` | free floor | 0, or +0.6 next to an obstacle so routes keep to the middle of aisles |
 | `2` | soft: a chair, a stool, a bench strip, or within 0.12 m of a wall | +2.5 (people squeeze past chairs, but prefer aisles) |
-| `3` | hard: inside a table, sofa, pod, divider, column, counter, station, tray cart, straight stair or lift (grown by the 0.12 m clearance) | +40 (only used to get up from or sit down at a table) |
+| `3` | hard: right beside a table, sofa, pod, divider, column, counter, station, tray cart or straight stair (its 0.12 m clearance), or on a spiral stair | +40 (only used to get up from or sit down at a table) |
+| `4` | solid: on the piece itself | +160 (people squeeze past furniture rather than walk over it) |
 
 Spiral stairs (`capacity_ppm` set) don't block: their opening lies outside the room outline, and the landing is where people step on and off. **Cashier lanes** where people queue *inside* (a booth design) stay free; a lane with the queue beside it (BHT, TU) is hard. Decorative floor zones, power outlets and windows don't block anything.
 
@@ -217,7 +218,7 @@ Two implementations share the same rules (one for the engine's heatmap, one for 
 - **Spiral stairs** standing on the floor (TU, outside the south-west door) are hard cells inside their radius; people step on and off at the landing.
 - **Groups on loose chairs:** single chairs (one seat, at most 0.6 m) within 1.3 m of each other count as neighbours, so a party sits on neighbouring chairs the same way it pushes touching tables together.
 - **Walls are absolute:** cells outside the room are not in the graph at all, so a route can never cross a wall. Older versions snapped a start or end point to the *nearest* free cell in a straight line, which could be on the other side of a wall (for example from the outside landing into the dining room); that is gone. A point outside the outline (a door on the wall line) is moved to the nearest cell *inside*, and a point inside furniture simply walks out of it the cheapest way.
-- **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline and its door gaps can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall. (In the Live Music plan the audience chairs by the west end of the counter narrow the way to the stairs door, so routes squeeze past them there.)
+- **No disconnected pockets:** because hard cells are expensive but not forbidden, every place inside the outline and its door gaps can be reached; if a layout really leaves no aisle, people squeeze past chairs or, as a last resort, around a table, but never through a wall. (In the Live Music plan the audience chairs by the west end of the counter narrow the way to the stairs door, so routes squeeze past them there; the only way between the hall and the lounge side is 0.5 m wide in that plan, and in the Games plan the narrowest point between the stairs and the main door is 0.5 m too.)
 - **Smoothing (both implementations):** a route is a straight line when both ends are walkable and the line only crosses *clear* cells (free floor with free floor all round). Otherwise the grid path is string-pulled over its turning points: from each point the route goes to the farthest later turning point it can see over clear cells, or else follows the grid path to the next one. The ends are then joined straight to the route where that is clear.
 - **Not everyone walks the shortest line** (`NavRouter.vary`, `route_variant`; mirrored by `varyPath`, `routeVariant` in `movement.ts`): each group gets one of 6 ways of walking from its id, so the heat map and the live view agree. 2 of 6 take the shortest route, 2 keep a lane 0.3 m to its left or right (the first and last metre keep the original line), 2 make a small detour to one side halfway (12 % of the length, at most 1 m). Only walks longer than 2.5 m vary. Each new turning point moves sideways as far as it can (all, half or none of the offset) while it stands on clear floor and the leg to it stays walkable, so a route squeezed between tables keeps its line there; if nothing fits, the shortest route is kept. In the shipped TU layouts about a third to two thirds of the lane walks and nearly all detour walks change, and they are 1–4 % longer on average. The heat map covers 7–14 % more floor and its busiest 5 % of cells carry slightly less of the traffic; key results move by about as much as between seeds. Python and TypeScript give identical routes (checked on 1,242 routes in three layouts).
 - **Engine** (`NavRouter` in `engine/navigation.py`): shortest paths with SciPy's Dijkstra (`csgraph.dijkstra`), one tree per destination cell, up to 1,500 trees cached across replications, and smoothed paths cached per pair of cells.
@@ -479,7 +480,7 @@ Implemented in `engine/modules.py` (`ModulesMixin`), prepared once per layout in
 |---|---|
 | **Stand up for seats** | Only when the seats that are there are not enough. A person alone stands up a laid-down module nobody uses only if no seat suits. A group combining modules (`try_join`; modules within 1.5 m count as neighbours) first tries without standing anything up, then with it, and turns the stood-up chair towards the group. A group of 3 at a desk of 2 chairs and a laid-down module takes all three as chairs. |
 | **Lay down for a desk** | A group that studies or works together on modular chairs without a surface lays a free neighbouring chair down as its table, only where every chair of the group is then 5–85 cm in front of its long open edge, within its length (`in_front_of`; prepared per seat in `ModuleInfo.desks`). A laid-down module counts as a modular chair's table only from its open side. |
-| **Where it may lie** | Prepared once per layout (`_table_places`): 2.0 × 0.6 m at the module's place, turned to its own and the room's axes and shifted up to 1 m; on free floor of the walking grid without the modules (walls, curtains, columns, features and other furniture with its chairs blocked); 0.6 m in front of the open side for legs and a chair; one short end walkable so no aisle is closed; 1 m to doors. During the day the place must also not overlap any other module as it stands then. |
+| **Where it may lie** | Prepared once per layout (`_table_places`): 2.0 × 0.6 m at the module's place, turned to its own and the room's axes and shifted up to 1 m; on free floor of the walking grid without the modules (walls, curtains, columns, features and other furniture with its chairs blocked); 0.6 m in front of the open side for legs and a chair; one short end walkable so no aisle is closed; 1 m to doors; and never where it would cut off a part of the room (`_room_check`). During the day the place must also not overlap any other module as it stands then. |
 | **Using it** | A group sitting at a laid-down module uses it as its table; nobody stands it up until they leave. |
 | **Putting it back** | Whoever changes a module puts it back when leaving: a desk they laid down stands up again where the chair stood (unless someone sitting at it still uses it: then it is theirs), a table they stood up lies down again where it lay, if nothing stands there by then. (Earlier versions left the piece changed for hours until someone else needed it, which looked random in the live view.) |
 | **Tasks** | Group work is allowed at a modular chair once there is a surface, or a free chair it could lay down. In calm areas the calm rules still apply. |
@@ -487,7 +488,7 @@ Implemented in `engine/modules.py` (`ModulesMixin`), prepared once per layout in
 | **Bookkeeping** | The capacity change goes into the per-day `extra` (as for borrowed chairs, without recording a chair move). The playback lists each change in `module_forms` (`[minute, item, 0 chair / 1 table, x, y, rotation]`) together with `module_specs`, and the live view redraws the piece (`furniturePlan.itemsAt`). |
 | **Speed** | Whether two module poses overlap (`_clear_of_modules`) is kept per pair of poses for the whole run, and the potential surface per arrangement of modules, since the same few arrangements come back all day. Layouts with many modular chairs run up to 5 times faster; the results are unchanged. |
 
-KPIs: *modular chairs laid down as tables*, *modular tables stood up as chairs*. **Limitation:** walking routes keep the walking grid of the plan; a laid-down module is checked for space and a free end, but routes are not recalculated around it.
+KPIs: *modular chairs laid down as tables*, *modular tables stood up as chairs*. The live view walks around modules that lie on the floor (`withThings` in `movement.ts`). **Limitation:** the engine's traffic heatmap keeps the walking grid of the plan.
 
 ### 12.2 Furniture plan by time of day
 
@@ -539,7 +540,7 @@ $$L_{total,j} = 10\log_{10}\Big(10^{L_{amb}/10} + \sum_{i\ne j} 10^{L_{i\to j}/1
 | Field | Content |
 |---|---|
 | `groups` | `[persona, size, entrance, exit, walking speed cm/s, parent]` per group; `parent` ≥ 0 marks a party that split off |
-| `frames[t]` | 6 integers per group present at minute *t*: `group, state, x·10, y·10, item, extra`; seated groups have `item ≥ 0` and `extra` = bitmask of the seats occupied by members present |
+| `frames[t]` | 6 integers per group present at minute *t*: `group, state, x·10, y·10, item, extra`; seated groups have `item ≥ 0` and `extra` = bitmask of the seats occupied by members present; for people in a queue `extra` = queue number + 1; a negative `extra` = only that many of the group are here yet. Everyone inside is in every frame, from arriving to leaving |
 | `nav` | the walkable grid (§5.2) |
 | `servers`, `entrances`, `exits` | queue fronts and directions, stair landings |
 | `item_db`, `noise_grid` | sound level per table every minute, sound field on the 1 m grid every 2 minutes |
@@ -562,10 +563,12 @@ The 3D view replays the same `playback`; the engine knows nothing about it, and 
 |---|---|
 | `director.ts` | Turns a recorded minute into what each person does second by second. For a `chair_carries` entry it sends a member of the arriving (or leaving) group past the other table or the storage room; for a `module_forms` entry the nearest person tips the chair, as one rigid piece. `Staff` plans the walks of 2–5 helpers for each time slot of the furniture plan. Everything recorded for a minute is finished within it; if the way is too long, people walk faster. |
 | `people.ts` | The figures: hips, spine, head, arms and legs with joint angles per activity, blended over time; steps follow the distance walked. One instanced mesh per body part, so 300 people need about 25 draw calls. |
-| `furniture.ts` | A model per piece of furniture, seat positions and which way people face. The seat positions are the plan's (`chairSpots`, `sitOnSpots`). |
+| `furniture.ts` | A model per piece of furniture, seat positions and which way people face. The seat positions are the plan's (`seatPlaces` in `util.ts`): a table's own chairs keep their place all day, pulled-up chairs go to free places around it, and a chair that is lent out is one nobody sits on (`chairsAt`). |
 | `room.ts` | Floor, walls, windows, curtains, doors that open, stairs, counters and machines from the layout's features. |
 | `scene.ts` | Camera, light by time of day, wall cutaway, labels, following a person. |
 
+- **Getting past each other:** a seat or queue place that changes hands within a minute is left first and taken after that (`handOver`). Two people who meet keep to their right, and somebody standing in the way is passed on the side with more room (`stepAside`); nobody is pushed through a wall. Friends who bought food separately walk to the group's table and keep their looks. Modular chairs turn towards the group only as far as their neighbours leave room.
+- **Checked:** on 23 December 2026 all 13 setups with seats were stepped through a whole day: no route through a wall (at a few doorway corners the middle of a body passes 2–3 cm inside the corner) or through a table, nobody vanishing or jumping between two minutes, no two people on one seat.
 - **Not in the recording, so staged:** which member of a group carries a chair, the second within the minute, gestures, looks. Single chairs have no direction in the layout; they face the nearest stage or table tennis table.
 - **Cost:** three.js and the 3D code are a separate file (about 160 kB compressed), loaded on first use. With 313 people in the BHT hall a frame takes about 5 ms of computing and 1.4 million triangles including shadows (measured in Chromium, 22 December 2026; the time on the graphics card depends on the device). When paused, it only draws after a change.
 
@@ -690,13 +693,13 @@ Optionally (first replication by default) one row per group per minute (searchin
 
 ## 17. Verification, validation and calibration status
 
-**Verification (does the code do what the model says?)** – 63 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
+**Verification (does the code do what the model says?)** – 66 automated tests (`backend/tests/test_core.py`, run with `python -m pytest -q`):
 
 | Area | What is tested |
 |---|---|
 | Geometry & guardrails | rotated-rectangle overlap, L-shapes, collisions, power and daisy chains, round-table collisions, sample layouts valid |
 | Engine invariants | **determinism** (same seed → same result) and **conservation of people** (everyone who arrives ends in exactly one final state) |
-| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups, study seats want a surface, varied walking routes stay walkable and short, seat choice is not always the single best but reproducible, modular chairs are only laid down where they fit and someone sits at their open side and are put back, a desk table becomes the third chair for a group of three, the furniture plan stores and moves furniture and keeps the storage aisle free, several runs are deleted at once, runs report robustness and unservable visitors, the room level is the average over seats, people look for a quieter seat before leaving, the summary follows the furniture plan and does not call a loud room calm, the noise map follows furniture that moves, intervals use Student's t, no queue starts behind an inner wall |
+| Behaviour | zoning protects quiet studiers, more cashiers shorten waits, croissants before 11:00 / hot food after, flow order tray → food → cashier → cutlery, own seat per person, seat preferences spread people, big groups borrow and return chairs, parties push touching small tables together and no table is in two clusters at once, cashier speed and portion size change service times, card top-ups, study seats want a surface, varied walking routes stay walkable and short, seat choice is not always the single best but reproducible, modular chairs are only laid down where they fit and someone sits at their open side and are put back, a desk table becomes the third chair for a group of three, the furniture plan stores and moves furniture and keeps the storage aisle free, several runs are deleted at once, runs report robustness and unservable visitors, the room level is the average over seats, people look for a quieter seat before leaving, the summary follows the furniture plan and does not call a loud room calm, the noise map follows furniture that moves, intervals use Student's t, no queue starts behind an inner wall, no route crosses a wall however thin, everybody is in the playback every minute from arriving to leaving, a laid-down module never cuts the room in two |
 | Menus | parser on real JSON-LD structure, diet / pork / fish / half portions, counter placement, groups split and regroup, vegans without a vegan dish find nothing, budgets limit purchases, menu API |
 | Output | playback frames consistent, heatmap grids, seating style rules, no furniture on walkable floor, API round-trip |
 
@@ -880,7 +883,7 @@ All shipped setups with their own visitors, 20 replications, base seed 42, 22 De
 | One-minute resolution | no sub-minute ordering effects | finer ticks are possible but slower |
 | Only tables marked joinable and already touching are combined; furniture is never dragged across the room | parties at spread-out tables borrow chairs or balk | allow moving free tables within a radius |
 | How much noise visitors tolerate, and for how long, is assumed (not asked in the TU survey) | the most influential input: ±5 dB moves noise exits in *Quiet and active* between 16 % and 41 %, and study time between 215 and 144 hours a day | every run reports results at ±5 dB (robustness); a sound-level measurement in the hub would narrow it |
-| Modular chairs change form in place (up to 1 m shifted); routes keep the plan's walking grid | a laid-down module does not reroute people walking past it | rebuild the walking grid locally when a module changes form |
+| Modular chairs change form in place (up to 1 m shifted); the traffic heatmap keeps the plan's walking grid | the heatmap doesn't show people walking around a laid-down module (the live view does) | rebuild the walking grid locally when a module changes form |
 | The spiral stairs are a shared queue with a fixed people-per-minute capacity, reduced while both directions are in use, plus a fixed climbing time; people on the stairs are not drawn step by step | jams at the stairs show as waiting counts and delays, not as individual movement on the steps | per-person movement on the stairs |
 | Loud and calm areas change what is allowed and preferred, and speech in calm areas is 4 dB quieter; signage compliance is assumed | calm areas may be calmer in the model than in reality | measure compliance and calibrate the drop |
 | Sound from item centres, 2D barrier test, no diffraction over barriers, no explicit reflections (folded into γ) | local levels near barriers approximate | image-source model or measured transfer functions |
@@ -897,7 +900,7 @@ All shipped setups with their own visitors, 20 replications, base seed 42, 22 De
 Choosing between layout and service options for a Mensa that should also work as a study and co-creation space: where to put quiet zones, how many cashiers, which counter serves what, how many seats of which type. Success means a layout that keeps balking and waits low at the lunch peak *and* keeps studiers from leaving because of noise, at similar seat counts and cost. The tool makes those trade-offs visible before anything is moved.
 
 **How do you know the results are right?**
-We separate three questions. *Verification:* 63 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
+We separate three questions. *Verification:* 66 tests check that the code implements the model (determinism, conservation of people, flow order, menu logic, geometry). *Face validity:* the emergent bottlenecks and noise problems match what students report. *Calibration:* not done yet; the inputs are estimates (§17). So: trust comparisons more than absolute numbers.
 
 **What exactly is random, and could a lucky draw make layout A look better than B?**
 §15 lists every random draw. Each replication uses its own seed, and two layouts run with the same base seed get **identical visitors** (common random numbers), so arrival luck cancels out. Remaining randomness (service times, choices) is averaged over 20+ replications and shown as 95 % confidence intervals. To compare two layouts use the paired difference in Compare, not the two separate intervals: it is taken day by day and says whether the difference is larger than chance.

@@ -72,7 +72,9 @@ class MovementMixin:
 
     def track_traffic(self, t: int, per: int):
         now: Dict[int, tuple] = {}
-        live = list(self.seated) + [g for g in self.searching if g.search_start <= t] + list(self.in_flow) + list(self.joiners)
+        # everyone who is inside, also people who start looking for a seat next minute: left out for that minute, they
+        # would be taken for people who left, and the map would show a walk to the exit and back in
+        live = list(self.seated) + list(self.searching) + list(self.in_flow) + list(self.joiners)
         for g in live:
             now[g.pb] = (g.pos, pres(g), g.ent)
         for gid, (pos, size, ent) in now.items():

@@ -704,7 +704,9 @@ class DaySimulation(RecordingMixin, QueueMixin, PaymentMixin, SeatingMixin, Modu
     def _count_moving(self, t: int, counted: set):
         """Count and log people searching, regrouping or moving between counters."""
         for g in self.searching:
-            if g.search_start <= t:
+            # also in the minute somebody leaves a machine or a till (they look for a seat from the next minute on);
+            # who got up from a seat this minute was already counted there
+            if id(g) not in counted:
                 self.state_people[STATE_IDX["SEARCHING"], t] += pres(g)
                 self.persona_people[g.pidx, t] += pres(g)
                 self.log(t, g, "SEARCHING", -1, self.room_db[t], 0.0, None)

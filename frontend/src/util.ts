@@ -359,6 +359,115 @@ export function sitOnSpots(it: Item, n: number): [number, number][] {
   return out;
 }
 
+type XY = [number, number];
+/** True if two pieces of furniture stand in each other (2 cm of tolerance). */
+export function footprintsTouch(a: Item, b: Item): boolean {
+  const [P, Q] = [a, b].map((it) => rectCorners(it.x_m, it.y_m, it.dimensions_m.width - 0.02, it.dimensions_m.depth - 0.02, it.rotation_deg));
+  for (const R of [P, Q]) for (let k = 0; k < 2; k++) {
+    const nx = R[k + 1][0] - R[k][0], ny = R[k + 1][1] - R[k][1], along = (S: XY[]) => S.map(([x, y]) => x * nx + y * ny), p = along(P), q = along(Q);
+    if (Math.max(...p) <= Math.min(...q) || Math.max(...q) <= Math.min(...p)) return false;
+  }
+  return true;
+}
+const fixedSeats = (it: Item) => Math.max(0, ...it.modes.map((m) => m.seat_capacity));
+/** Most chairs that can be pulled up to one table in the picture (the simulation allows 2 per group). */
+const EXTRA_PLACES = 6;
+
+/** Where the players of a games table stand. */
+export function playSpots(it: Item, n: number): XY[] {
+  const { width: w, depth: d } = it.dimensions_m, r = (it.rotation_deg * Math.PI) / 180, tt = it.decor === "table_tennis";
+  const off = tt ? Math.max(w, d) / 2 + 0.45 : Math.min(w, d) / 2 + 0.32, alongY = tt ? d >= w : d < w;
+  return Array.from({ length: Math.max(1, n) }, (_, b) => {
+    const side = b % 2 ? 1 : -1, al = tt ? ((b >> 1) % 2 ? 0.45 : 0) : ((b >> 1) - 0.5) * Math.max(w, d) * 0.45;
+    const [x, y] = alongY ? [al, side * off] : [side * off, al];
+    return [it.x_m + x * Math.cos(r) - y * Math.sin(r), it.y_m + x * Math.sin(r) + y * Math.cos(r)] as XY;
+  });
+}
+
+const seatCache = new WeakMap<Item[], XY[][]>();
+/** Every seat of every item, in the order of the simulation's seat numbers. A table's own chairs keep their place all
+ *  day; chairs pulled up go to the free places around it, clear of other furniture, walls and the neighbours' chairs. */
+export function seatPlaces(items: Item[], room: { vertices_m: XY[]; features: Feature[] }): XY[][] {
+  const hit = seatCache.get(items);
+  if (hit) return hit;
+  const styles = items.map(seatingStyle);
+  const out: XY[][] = items.map((it, i) => {
+    const n = fixedSeats(it);
+    if (it.decor === "table_tennis" || it.decor === "table_soccer") return playSpots(it, n);
+    return styles[i] === "none" ? sitOnSpots(it, n) : chairSpots(it, n);
+  });
+  const all: { p: XY; i: number }[] = out.flatMap((ps, i) => (items[i].stored || styles[i] === "none" ? [] : ps.map((p) => ({ p, i }))));
+  const walls: [XY, XY][] = room.vertices_m.map((a, k) => [a, room.vertices_m[(k + 1) % room.vertices_m.length]]);
+  for (const f of room.features) {
+    const v = f.type === "wall" ? f.vertices_m : null;
+    if (v) for (let k = 1; k < v.length; k++) walls.push([v[k - 1] as XY, v[k] as XY]);
+  }
+  const wallGap = (x: number, y: number) => {
+    let best = Infinity;
+    for (const [a, b] of walls) {
+      const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy));
+    }
+    return best;
+  };
+  const covers = (o: Item, x: number, y: number, m: number) => {
+    const t = (-o.rotation_deg * Math.PI) / 180, dx = x - o.x_m, dy = y - o.y_m;
+    if (o.shape === "circle") return Math.hypot(dx, dy) < o.dimensions_m.width / 2 + m;
+    return Math.abs(dx * Math.cos(t) - dy * Math.sin(t)) < o.dimensions_m.width / 2 + m && Math.abs(dx * Math.sin(t) + dy * Math.cos(t)) < o.dimensions_m.depth / 2 + m;
+  };
+  items.forEach((it, i) => {
+    if (it.stored || styles[i] === "none" || !out[i].length) return;
+    const { width: w, depth: d } = it.dimensions_m, r = (it.rotation_deg * Math.PI) / 180, cand: { p: XY; pref: number }[] = [];
+    const add = (x: number, y: number, pref: number) => cand.push({ p: [it.x_m + x * Math.cos(r) - y * Math.sin(r), it.y_m + x * Math.sin(r) + y * Math.cos(r)], pref });
+    if (it.shape === "circle") for (const [o, pref] of [[0.3, 0], [0.75, -0.4], [1.05, -0.7], [1.35, -0.9]]) for (let k = 0; k < 48; k++) add((w / 2 + o) * Math.cos((k * Math.PI) / 24), (w / 2 + o) * Math.sin((k * Math.PI) / 24), pref);
+    else {
+      const horiz = w >= d, L = horiz ? w : d, D = horiz ? d : w, put = (u: number, v: number, pref: number) => (horiz ? add(u, v, pref) : add(v, u, pref));
+      for (const s of [1, -1]) {
+        for (let v = -D / 2 + 0.2; v <= D / 2 - 0.2 + 1e-9; v += 0.1) put(s * (L / 2 + 0.3), v, 0.25 - Math.abs(v) * 0.1);     // the head of the table first
+        put(s * (L / 2 + 0.3), 0, 0.3);
+        if (styles[i] !== "benches") for (let u = -L / 2 - 0.2; u <= L / 2 + 0.2 + 1e-9; u += 0.1) put(u, s * (D / 2 + 0.3), Math.abs(u) > L / 2 - 0.1 ? -0.1 : 0);
+        for (const e of [1, -1]) put(s * (L / 2 + 0.25), e * (D / 2 + 0.25), -0.2);
+      }
+      // a second row, for when the table is full or stands in a corner
+      for (const [o, pref] of [[0.75, -0.4], [1.05, -0.7], [1.35, -0.9]]) for (const s of [1, -1]) {
+        for (let u = -L / 2 - o; u <= L / 2 + o + 1e-9; u += 0.15) put(u, s * (D / 2 + o), pref);
+        for (let v = -D / 2 - o; v <= D / 2 + o + 1e-9; v += 0.15) put(s * (L / 2 + o), v, pref);
+      }
+    }
+    const near = all.filter((q) => Math.hypot(q.p[0] - it.x_m, q.p[1] - it.y_m) < Math.hypot(w, d) / 2 + 2);
+    const others = items.filter((o, j) => j !== i && !o.stored && o.decor !== "stage" && Math.hypot(o.x_m - it.x_m, o.y_m - it.y_m) < Math.hypot(w, d) / 2 + Math.hypot(o.dimensions_m.width, o.dimensions_m.depth) / 2 + 1.2);
+    const ok = cand.filter(({ p: [x, y] }) => insidePoly(room.vertices_m, x, y) && wallGap(x, y) > 0.22 && !others.some((o) => covers(o, x, y, 0.15)) && !covers(it, x, y, 0.15));
+    for (let k = 0; k < EXTRA_PLACES; k++) {
+      let best: XY | null = null, bs = -Infinity;
+      for (const { p, pref } of ok) {
+        let gap = 0.75;
+        for (const q of near) gap = Math.min(gap, Math.hypot(q.p[0] - p[0], q.p[1] - p[1]));
+        const score = gap < 0.45 ? gap - 2 : gap + pref;       // no room anywhere: as far from the others as it gets
+        if (score > bs) { bs = score; best = p; }
+      }
+      if (!best) break;
+      out[i].push(best); near.push({ p: best, i });
+      if (k < 4) all.push({ p: best, i });
+    }
+  });
+  seatCache.set(items, out);
+  return out;
+}
+
+/** Seat b of item i. */
+export function seatPlace(items: Item[], i: number, b: number, room: { vertices_m: XY[]; features: Feature[] }): XY {
+  const ps = seatPlaces(items, room)[i];
+  return ps[Math.min(b, ps.length - 1)] ?? [items[i].x_m, items[i].y_m];
+}
+
+/** Which of a table's places have a chair: its own chairs, less the ones lent out (an empty one goes first), plus the
+ *  ones pulled up. `now` and `next` are the places people sit on at the start and the end of the minute. */
+export function chairsAt(it: Item, extra: number, now?: Set<number>, next: Set<number> | undefined = now): number[] {
+  const base = fixedSeats(it), count = Math.max(0, base + extra), top = Math.max(base, count, ...[...(now ?? []), ...(next ?? [])].map((b) => b + 1));
+  const rank = (b: number) => (next?.has(b) ? 4 : 0) + (b < base ? 2 : 0) + (now?.has(b) ? 1 : 0);
+  return Array.from({ length: top }, (_, b) => b).sort((a, b) => rank(b) - rank(a) || a - b).slice(0, count).sort((a, b) => a - b);
+}
+
 export const QUEUE_FEATURES = ["food_line", "station", "tray_station", "dish_return"];
 const WALL_DIMS: Record<string, [number, number]> = { food_line: [4.0, 1.0], dish_return: [3.0, 0.8], station: [1.6, 0.8], food_counter: [3.0, 1.0] };
 
@@ -375,7 +484,7 @@ function edgeInfo(poly: [number, number][], x: number, y: number) {
   return Math.atan2(y2 - y1, x2 - x1);
 }
 
-function insidePoly(poly: [number, number][], px: number, py: number) {
+export function insidePoly(poly: [number, number][], px: number, py: number) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i], [xj, yj] = poly[j];
