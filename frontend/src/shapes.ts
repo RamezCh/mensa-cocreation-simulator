@@ -126,6 +126,19 @@ export function polyArea(pts: Vec[]): number {
   return Math.abs(a) / 2;
 }
 
+/** The room outline without the parts outside the walls: each run of open (dashed) edges is replaced by a straight line. */
+export function indoorPolygon(room: Room): Vec[] {
+  const pts = room.vertices_m, open = room.open_edges ?? [], n = pts.length;
+  if (!open.length) return pts;
+  const on = (p: Vec, [x1, y1, x2, y2]: number[]) => {
+    const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy) < 0.012;
+  };
+  const isOpen = pts.map((a, i) => open.some((s) => on(a, s) && on(pts[(i + 1) % n], s)));
+  const inside = pts.filter((_, i) => !(isOpen[i] && isOpen[(i + n - 1) % n]));
+  return inside.length >= 3 ? inside : pts;
+}
+
 export function polyPerimeter(pts: Vec[]): number {
   let s = 0;
   for (let i = 0; i < pts.length; i++) {

@@ -180,7 +180,7 @@ def test_tu_real_layout_valid_and_runs():
     assert any(f.type == "curtain" and "counter" in f.label for f in lay.room.features)  # the steel counter stays
     area = 0.5 * abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in
                          zip(lay.room.vertices_m, lay.room.vertices_m[1:] + lay.room.vertices_m[:1])))
-    assert 148 < area < 160  # hall, counter area, store room and vestibule (~115 m2) + the stair landing outside (~39 m2)
+    assert 148 < area < 160  # indoors ~114 m2 (as on the architect's plan) + the stair landing outside ~40 m2
     small = [it for it in lay.items if it.properties.joinable]
     assert len(small) == 24 and all(it.chairs_one_side and it.modes[0].seat_capacity == 2 for it in small)
     assert sum(m.seat_capacity for it in small for m in it.modes[:1]) == 48

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Feature, Item, Layout, Room, RoomTemplate, Selection, Validation, Vec } from "../types";
 import { clockToMin, clone, dirLabel, minToClock, QUEUE_FEATURES, seatingStyle, STATION_KINDS, STATION_LABEL } from "../util";
-import { featureOutline, smoothPoints, isOpen, polyLength, getOutline, maxCornerRadius, outlinePolygon, polyArea, polyPerimeter, roomOutline, setOutline,
+import { featureOutline, smoothPoints, isOpen, polyLength, getOutline, maxCornerRadius, outlinePolygon, indoorPolygon, polyArea, polyPerimeter, roomOutline, setOutline,
   setUniformRadius, withFeatureOutline, withRoomOutline, type Outline } from "../shapes";
 import { AREA_TONES, FINISHES } from "../library";
 import { Icon } from "../icons";
@@ -457,6 +457,7 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
     if (ys.length) setD(Math.round((Math.max(...ys) - Math.min(...ys)) * 10) / 10);
   }, [room.vertices_m]);
   const o = roomOutline(room);
+  const indoor = polyArea(indoorPolygon(room)), outside = polyArea(room.vertices_m) - indoor;
   const maxR = o.kind === "polygon" ? Math.max(0, ...o.points.map((_, i) => maxCornerRadius(o.points, i))) : 0;
   const uni = o.kind === "polygon" ? Math.max(0, ...(o.radii ?? [0])) : 0;
 
@@ -504,7 +505,8 @@ function RoomInspector({ layout, templates, onChange, validation, onTool }: {
       )}
       <Section title="Room">
         <div className="stat-row">
-          <span><b>{fmt(polyArea(room.vertices_m))}</b> m²</span>
+          <span title="Floor inside the outer walls"><b>{fmt(indoor)}</b> m²{outside >= 0.1 && " indoors"}</span>
+          {outside >= 0.1 && <span title="Part of the plan behind dashed lines, such as the landing of the outside stairs"><b>{fmt(outside)}</b> m² outside</span>}
           <span><b>{o.kind === "polygon" ? o.points.length : "—"}</b> corners</span>
           <span><b>{layout.items.length}</b> items</span>
         </div>
