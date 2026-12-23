@@ -127,9 +127,16 @@ export class Stage3D {
         if (mt.map !== q) { mt.map = mt.emissiveMap = q; mt.needsUpdate = true; }
       }
       const eyes = actors.find((q) => q.key === `stage_${e.start}_0`);
+      // questions in the last three minutes of a talk: somebody raises a hand, the presenter looks at them
+      const q0 = Math.floor((s - (dur - 180)) / 40), inQ = (s - (dur - 180)) / 40 - q0, rows = actors.filter((q) => q.pose === "listen").sort((p, q) => (p.key < q.key ? -1 : 1));
+      if (!music && eyes && rows.length && q0 >= 0 && s < dur - APPLAUSE_S - 6) {
+        const asks = rows[(q0 * 7 + e.start) % rows.length]; asks.ask = inQ < 0.45;
+        eyes.watch = Math.atan2(asks.y - eyes.y, asks.x - eyes.x); eyes.point = false;
+        for (const q of rows) if (q !== asks && inQ < 0.75 && (q.k + q.gi) % 3 === 0) q.watch = Math.atan2(asks.y - q.y, asks.x - q.x);
+      }
       for (const q of actors) if (q.pose === "listen") {
         const [tx, ty] = eyes ? [eyes.x, eyes.y] : [this.plan!.stage[0] + rx * 0, this.plan!.stage[1] + ry * 0];
-        q.watch = Math.atan2(ty - q.y, tx - q.x); q.clap = s > dur - APPLAUSE_S;
+        q.watch ??= Math.atan2(ty - q.y, tx - q.x); q.clap = s > dur - APPLAUSE_S;
       }
     }
     return on;

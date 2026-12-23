@@ -63,7 +63,7 @@ Your own saved plans appear in the same list. With nothing selected, the right p
 
 ### 2.3 The modular high-back chair
 
-One seat, 60 × 60 cm, seat height 40 cm, with a 2 m high back that closes two sides like an L (the other two stay open) and a socket in the armrest. The high back blocks about 6 dB of sound (an assumption: less than a 10 dB curtain, because two sides stay open).
+One seat, 60 × 60 cm, seat height 40 cm, with a 1.8 m high back that closes two sides like an L (the other two stay open) and a socket in the armrest. The high back blocks about 6 dB of sound (an assumption: less than a 10 dB curtain, because two sides stay open).
 
 **How it can be set up** (all in the library, under *Furniture*; the pieces of an arrangement move and turn together):
 
@@ -72,7 +72,7 @@ One seat, 60 × 60 cm, seat height 40 cm, with a 2 m high back that closes two s
 | Single chair | 1 | one seat |
 | **Modular sofa** | 2 chairs, L sides together | one long back with closed ends, two people side by side |
 | **Modular cross** | 4 chairs, backs meeting in the middle | four separate private seats facing outwards (a group does not take them together) |
-| **Laid down as a table** | 1 | the small L side rests on the floor, the big L side is the top (2.0 × 0.6 m, 60 cm high); one long side is closed by the panel on the floor (drawn dark), so chairs only go on the open side |
+| **Laid down as a table** | 1 | the small L side rests on the floor, the big L side is the top (1.8 × 0.6 m, 60 cm high); one long side is closed by the panel on the floor (drawn dark), so chairs only go on the open side |
 | **Modular desk** | 1 laid down + 2 chairs at its open side | 2 seats at a desk instead of 3 seats without one; the top is low for a desk (60 cm, with 40 cm seats) |
 | Joined tables: **back to back**, **in a row**, **big table** | 2–4 laid down, with ordinary chairs | 4 people facing each other; 4 on the open side (closed side to a wall); 8 people |
 
@@ -271,7 +271,7 @@ Press **Run simulation** (or **Simulate** above the plan). A run takes a few sec
 
 ## 6. Live view: watch and replay the day
 
-- Press **▶ Play**. Each dot is one person.
+- The day waits at opening time (08:00). Press **▶ Play**. Each dot is one person.
 - **Speed:** *Real time* (one simulated second per second, the clock shows seconds), *3×*, *10×*, *1 min/s*, *5 min/s* or *15 min/s* (the whole day in under 30 seconds).
 - **Replay any moment:** drag the timeline, type a time into **Go to** (for example 12:47), step with **−10 min / −1 min / +1 min / +10 min**, or use the quick buttons (08:30 breakfast, 11:00 hot food opens, 12:15 lunch peak, 13:30). You can pause, jump and play again as often as you like.
 - **Heatmap** (under the controls):
@@ -296,13 +296,13 @@ Press **3D room** next to *2D plan*. It shows the same day, minute and heatmaps 
 | Turn, move, zoom | drag · right-drag (or two fingers) · mouse wheel |
 | Jump to a view | **Overview**, **From above** or **Eye level** (standing in the room) |
 | Follow someone | click them: the camera goes along, and a card says who they are, what they are doing, whether it is too loud for them and what they hear most (people talking, a queue, the stage). Click the floor or ✕ to stop |
-| See the real walls | untick **Cut walls away** (otherwise walls between you and the room are lowered) |
+| See the real walls | untick **Cut walls away** (otherwise walls between you and the room fade out and only their foot stays) |
 
-**What you can watch:** people come up the stairs or through the doors, queue, carry trays, walk around looking for a free seat, pull out a chair and sit down with a laptop or food, talk, phone, play table tennis or table soccer. They slow down for each other and step aside. Someone gets up to fetch coffee and comes back with a cup, someone else waves goodbye and leaves. Someone in a big group fetches a chair from another table or the storage room and brings it back later. A modular chair is tipped over into a desk and stood up again. In the setup with a furniture plan, staff (dark shirts) carry the furniture at 11:30 and 15:00. **During a talk** (in *Quiet and active* at 17:30; click it under *On the stage today*) someone walks in, steps on the stage and presents in front of a screen, and the rows listen and applaud. In *Live music* two people play.
+**What you can watch:** people come up the stairs or through the doors, queue, carry trays, walk around looking for a free seat, pull out a chair and sit down, eat, talk, phone, play table tennis or table soccer. They slow down for each other and step aside. Someone gets up to fetch coffee and comes back with a cup, someone else waves goodbye and leaves. Someone in a big group fetches a chair from another table or the storage room and brings it back later. A modular chair is turned to its place, tipped over its edge into a desk and stood up again. People who work alone use a laptop, read, take notes, draw or hold a tablet; without a table rarely a laptop. Teams work around a big sheet with notes on it, and now and then one stands up for it. Friends talk, play cards or a board game, draw together or look at a phone. In the setup with a furniture plan, staff (dark shirts) carry the furniture at 11:30 and 15:00. **During a talk** (in *Quiet and active* at 17:30; click it under *On the stage today*) someone walks in, steps on the stage and presents in front of a screen, and the rows listen, take notes, ask questions in the last three minutes and applaud. In *Live music* two people play.
 
 **Colours** are the same as in the plan: shirts show the journey step (or the persona), tables and seats the noise. Untick *Colour tables by how loud it is there* for natural colours.
 
-**What is decided and what is staged:** where everyone is each minute, what they do and which furniture moves comes from the simulation. When an event takes place and who listens also comes from the simulation. The presenter and musicians, which person of a group carries the chair, the exact second, gestures, faces and clothes are illustration.
+**What is decided and what is staged:** where everyone is each minute, what they do and which furniture moves comes from the simulation. When an event takes place and who listens also comes from the simulation. The presenter and musicians, which person of a group carries the chair, the exact second, gestures, faces and clothes are illustration, and so is whether somebody who works reads or types, or friends who talk also play cards: the simulation knows only the activity and how loud it is.
 
 If *3D room* is greyed out, the browser has no 3D graphics (WebGL) switched on. The BHT Mensa with 300 people needs a reasonably modern computer.
 

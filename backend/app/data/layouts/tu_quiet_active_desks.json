@@ -2426,7 +2426,7 @@
    "y_m": 5.05,
    "rotation_deg": 0,
    "dimensions_m": {
-    "width": 2.0,
+    "width": 1.8,
     "depth": 0.6,
     "height": 0.6
    },
@@ -2456,7 +2456,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2499,7 +2499,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2540,7 +2540,7 @@
    "y_m": 9.2,
    "rotation_deg": 270,
    "dimensions_m": {
-    "width": 2.0,
+    "width": 1.8,
     "depth": 0.6,
     "height": 0.6
    },
@@ -2570,7 +2570,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2613,7 +2613,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2656,7 +2656,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2719,7 +2719,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,
@@ -2782,7 +2782,7 @@
    "dimensions_m": {
     "width": 0.6,
     "depth": 0.6,
-    "height": 2.0
+    "height": 1.8
    },
    "properties": {
     "is_moveable": true,

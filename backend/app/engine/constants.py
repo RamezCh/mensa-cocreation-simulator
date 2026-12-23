@@ -42,10 +42,11 @@ SURFACE_LOW_M = 0.5          # coffee tables lower than this count half
 TABLE_WORDS = ("table", "desk", "tisch")
 # Modular high-back chairs change form during the day, in every layout: a group that needs more seats stands up a
 # module that lies as a table, a group that studies or works without a surface lays a free neighbouring chair down as
-# a table (only where its 2.0 x 0.6 m top fits). A module is a modular chair, or a laid-down one without seats of its
+# a table (only where its 1.8 x 0.6 m top fits). A module is a modular chair, or a laid-down one without seats of its
 # own (tables with ordinary chairs around them are not modules).
-MODULE_CHAIR_W = 0.6                 # chair: 0.6 x 0.6 m, 2.0 m high back
-MODULE_TABLE_W, MODULE_TABLE_D = 2.0, 0.6
+MODULE_CHAIR_W = 0.6                 # chair: 0.6 x 0.6 m
+MODULE_CHAIR_H = 1.8                 # height of its back; laid down this is the length of the table
+MODULE_TABLE_W, MODULE_TABLE_D = MODULE_CHAIR_H, 0.6
 MODULE_CHAIR_TASKS = ("solo_study", "call", "socialize", "eat")
 MODULE_REACH_M = 1.5                 # modules this close (centre to centre) can be combined by one group
 MODULE_CLEAR_M = 0.45                # a laid-down module keeps this much floor free to other furniture and features

@@ -1124,7 +1124,7 @@ function Floorplan(p: Props) {
       );
     }
     if (it.decor === "modular_chair") {
-      // seen from above: the seat cushion and the 2 m high back wrapping two sides like an L
+      // seen from above: the seat cushion and the 1.8 m high back wrapping two sides like an L
       const t = Math.min(w, d) * 0.16;
       return (
         <g pointerEvents="none">

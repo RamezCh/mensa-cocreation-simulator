@@ -168,19 +168,45 @@ export function stoolGeometry(): THREE.BufferGeometry {
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + (k * Math.PI) / 2; p.push(paint(new THREE.CylinderGeometry(0.012, 0.014, 0.72, 6).translate(0.14 * Math.cos(a), 0.36, 0.14 * Math.sin(a)), "#9aa0a6")); }
   return merge(p);
 }
-/** The modular high-back chair, standing: a 40 cm seat and a 2 m back wrapping two sides. Laid down it is the same solid. */
-function modularParts() {
-  const back = merge([paint(box(0.06, 2, 0.6, -0.27, 1, 0), "#a34630"), paint(box(0.54, 2, 0.06, 0.03, 1, -0.27), "#a34630"),
-    paint(box(0.012, 1.94, 0.5, -0.234, 1, 0.02), "#c65a3a"), paint(box(0.5, 1.94, 0.012, 0.02, 1, -0.234), "#c65a3a")]);
+/** The modular high-back chair, standing: a 40 cm seat and a back of height T (1.8 m) wrapping two sides. Laid down it is
+ *  the same solid, and T is the length of the table. */
+function modularParts(T: number) {
+  const back = merge([paint(box(0.06, T, 0.6, -0.27, T / 2, 0), "#a34630"), paint(box(0.54, T, 0.06, 0.03, T / 2, -0.27), "#a34630"),
+    paint(box(0.012, T - 0.06, 0.5, -0.234, T / 2, 0.02), "#c65a3a"), paint(box(0.5, T - 0.06, 0.012, 0.02, T / 2, -0.234), "#c65a3a")]);
   const seat = merge([paint(box(0.53, 0.07, 0.53, 0.035, 0.365, 0.035), "#ffffff"), paint(box(0.5, 0.33, 0.5, 0.03, 0.165, 0.03), "#8f8a84")]);
   return { back, seat };
 }
-/** Pose of the laid-down module (item box 2.0 x 0.6 m, closed long side at local +y) in terms of the standing chair. */
-const LAID = new THREE.Matrix4().set(0, -1, 0, 1, -1, 0, 0, 0.3, 0, 0, -1, 0, 0, 0, 0, 1);
+/** How long the back of a module is: its height standing, its length lying. */
+const backOf = (it: Item) => (it.decor === "modular_table" ? it.dimensions_m.width : it.dimensions_m.height);
+/** Pose of the laid-down module (its box is as long as the back is high, closed long side at local +y) in terms of the
+ *  standing chair. */
+const laid = (T: number) => new THREE.Matrix4().set(0, -1, 0, T / 2, -1, 0, 0, 0.3, 0, 0, -1, 0, 0, 0, 0, 1);
+const smooth = (f: number) => { const q = Math.max(0, Math.min(1, f)); return q * q * (3 - 2 * q); };
+
+/** A module between standing and lying, f = 0 to 1, moved the way people do it: turned on its feet to where it will lie,
+ *  then tipped over its front edge and let down (or the same backwards). Without `a` it starts beside the place. */
+export function tipMatrix(a: Item | null, b: Item, f: number): THREE.Matrix4 {
+  const lay = b.decor === "modular_table";
+  if (a && lay === (a.decor === "modular_table")) return itemMatrix(f < 0.5 ? a : b);
+  const table = lay ? b : a!, chair = lay ? a : b, T = table.dimensions_m.width, q = lay ? f : 1 - f;
+  const base = new THREE.Matrix4().makeRotationY(-rad(table.rotation_deg)).setPosition(table.x_m, 0, table.y_m);
+  // upright on the edge it is tipped over: its foot is at the end of the table
+  const up = base.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(T / 2 + 0.3, 0, 0));
+  if (q < 0.32) {
+    if (!chair) return up;
+    const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), r0 = new THREE.Quaternion(), r1 = new THREE.Quaternion(), s = new THREE.Vector3(), e = smooth(q / 0.32);
+    itemMatrix(chair).decompose(p0, r0, s); up.decompose(p1, r1, s);
+    const p = p0.lerp(p1, e); p.y = 0.025 * Math.sin(Math.PI * e);
+    return new THREE.Matrix4().compose(p, r0.slerp(r1, e), new THREE.Vector3(1, 1, 1));
+  }
+  // slowly past the balance, faster in the middle, caught before it touches the floor
+  const e = smooth((q - 0.32) / 0.64), knock = q > 0.96 ? 0.012 * Math.sin(((q - 0.96) / 0.04) * Math.PI) : 0, th = (Math.PI / 2) * e - knock;
+  return base.multiply(new THREE.Matrix4().makeTranslation(T / 2, 0, 0)).multiply(new THREE.Matrix4().makeRotationZ(th)).multiply(new THREE.Matrix4().makeTranslation(-T / 2, 0, 0)).multiply(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(T / 2 + 0.3, 0, 0));
+}
 
 export function itemMatrix(it: Item, stack = 0): THREE.Matrix4 {
   const m = new THREE.Matrix4().makeRotationY(-rad(it.rotation_deg)).setPosition(it.x_m, stack, it.y_m);
-  return it.decor === "modular_table" ? m.multiply(LAID) : m;
+  return it.decor === "modular_table" ? m.multiply(laid(backOf(it))) : m;
 }
 
 const mat = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
@@ -194,7 +220,7 @@ export function buildPiece(it: Item, items: Item[], room: Room): Piece {
   const { width: w, depth: d, height: h } = it.dimensions_m, lab = (it.label || "").toLowerCase();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   if (isModular(it)) {
-    const { back, seat } = modularParts(), t = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, color: "#d9774f" });
+    const { back, seat } = modularParts(backOf(it)), t = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, color: "#d9774f" });
     add(back, vmat()); add(seat, t);
     return { object: g, tint: t, base: "#d9774f" };
   }

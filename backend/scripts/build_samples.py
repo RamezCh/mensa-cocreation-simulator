@@ -39,25 +39,25 @@ PRESETS = [
      "dimensions_m": {"width": 1.2, "depth": 1.2, "height": 2.2},
      "properties": props(is_moveable=False, has_power=True, is_call_pod=True, acoustic_loss_db=25.0),
      "modes": [mode("all_day", 0, 600, 1, ["call"])]},
-    # One seat (60 x 60 cm, seat height 40 cm) with a 2 m high back that wraps two sides; the same module is set up
+    # One seat (60 x 60 cm, seat height 40 cm) with a 1.8 m high back that wraps two sides; the same module is set up
     # alone, in pairs across a small table, or four back to back as a cross. A power socket in the armrest; the high
     # back shields some sound (assumed 6 dB, less than a closed pod or a 10 dB curtain, since two sides stay open).
     {"preset_id": "modular_high_back_chair", "label": "Modular high-back chair", "decor": "modular_chair", "color": "#c65a3a",
-     "dimensions_m": {"width": 0.6, "depth": 0.6, "height": 2.0},
+     "dimensions_m": {"width": 0.6, "depth": 0.6, "height": 1.8},
      # joinable: a group turns and pulls neighbouring modular chairs together (pairs, a cross of four, a circle)
      "properties": props(has_power=True, acoustic_loss_db=6.0, circular_repo_item=True, daisy_chain=True, joinable=True),
      "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "socialize", "eat"])]},
-    # The same module laid down: the small L side rests on the floor and the big L side (the 2 m back) becomes the
-    # desk top, 2.0 x 0.6 m at 0.6 m high. The standing panel closes one long side; the other is open for the legs, so
+    # The same module laid down: the small L side rests on the floor and the big L side (the 1.8 m back) becomes the
+    # desk top, 1.8 x 0.6 m at 0.6 m high. The standing panel closes one long side; the other is open for the legs, so
     # chairs go on that side only. Pieces join into bigger tables (closed sides back to back, or end to end).
     # Set out for one person or for two side by side. Lying down it no longer
     # shields sound; the socket in the armrest still works.
     {"preset_id": "modular_chair_table_single", "label": "Modular chair as table (1 person)", "decor": "modular_table",
-     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 2.0, "depth": 0.6, "height": 0.6},
+     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 1.8, "depth": 0.6, "height": 0.6},
      "properties": props(has_power=True, circular_repo_item=True, daisy_chain=True),
      "modes": [mode("all_day", 0, 600, 1, ["solo_study", "call", "eat"])]},
     {"preset_id": "modular_chair_table_double", "label": "Modular chair as table (2 people)", "decor": "modular_table",
-     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 2.0, "depth": 0.6, "height": 0.6},
+     "color": "#c65a3a", "chairs_one_side": True, "dimensions_m": {"width": 1.8, "depth": 0.6, "height": 0.6},
      "properties": props(has_power=True, circular_repo_item=True, daisy_chain=True),
      "modes": [mode("all_day", 0, 600, 2, ["solo_study", "group_work", "socialize", "eat"])]},
     {"preset_id": "modular_lounge_sofa", "label": "Modular Lounge Sofa",
@@ -781,7 +781,7 @@ def tu_layout(preset, modular=False):
         desc = f" Architect's scenario {num}: {text} ({tags})."
         if preset in ("collab_work", "games", "live_music"):
             desc += (" The single seats for quiet work and calls (study nooks, informal and lounge chairs) are modular "
-                     "high-back chairs: 60 x 60 cm, 2 m high L-shaped back, seat height 40 cm.")
+                     "high-back chairs: 60 x 60 cm, 1.8 m high L-shaped back, seat height 40 cm.")
         extra["preset_text"] = text
         extra["preset_tags"] = tags
         extra["preset_source"] = "architect"
@@ -881,17 +881,17 @@ def tu_layout(preset, modular=False):
     elif modular and preset == "mensa":
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical, except that the calm window row (12 small tables, 24 seats) is set "
-                 "with 24 modular high-back chairs (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm, power "
+                 "with 24 modular high-back chairs (60 × 60 cm, 1.8 m high L-shaped back, seat height 40 cm, power "
                  "socket), in pairs facing across a small side table. Same seats, same visitors.")
     elif modular and preset == "quiet_active":
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical to the architect's plan, except that the 3 study desks in the "
-                 "curtained nooks and the 6 informal chairs are modular high-back chairs (60 x 60 cm, 2 m high "
+                 "curtained nooks and the 6 informal chairs are modular high-back chairs (60 x 60 cm, 1.8 m high "
                  "L-shaped back, seat height 40 cm; the nooks keep a small side table). Same seats, same visitors.")
     elif modular:
         name, label = name + " (modular chairs)", label + " · modular chairs"
         desc += (" Comparison version: identical to the architect's plan, except that each study desk in a curtained "
-                 "nook is replaced by one modular high-back chair (60 × 60 cm, 2 m high back on two sides, seat "
+                 "nook is replaced by one modular high-back chair (60 × 60 cm, 1.8 m high back on two sides, seat "
                  "height 40 cm, power socket) with a small side table. Same seats, same curtains, same visitors.")
     lay = {
         "layout_id": ("tu_mensa" if preset == "mensa" else f"tu_{preset}")

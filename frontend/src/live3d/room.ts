@@ -7,8 +7,9 @@ import { box, merge, paint } from "./people";
 const mat = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 const vmat = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, ...o });
 
-/** A wall piece that can be lowered. nx, ny: outward normal (0,0 for walls inside the room). */
-interface Wall { o: THREE.Object3D; nx: number; ny: number; h: number; low: number; cx: number; cy: number }
+/** A wall whose upper part fades out when it stands in the way; its foot stays, so the room keeps its outline.
+ *  nx, ny: outward normal (0,0 for walls inside the room). `rim` closes the foot while the upper part is gone. */
+interface Wall { o: THREE.Object3D; mats: { m: THREE.MeshStandardMaterial; a: number }[]; rim?: THREE.Object3D; nx: number; ny: number; cx: number; cy: number }
 /** One straight run of wall on the plan: the inner line a-b and the outer line c-d (c behind a), corners already mitred. */
 type Quad = [Vec, Vec, Vec, Vec];
 interface Leaf { pivot: THREE.Group; x: number; y: number; dir: number; open: number; staff: boolean }
@@ -22,7 +23,7 @@ export interface Room3D {
   portals: Map<string, Portal>;
   /** where each cashier stands: x, y, heading */
   cashiers: { fid: string; x: number; y: number; face: number }[];
-  /** cutaway: lower the walls between the camera and the room */
+  /** cutaway: fade the walls between the camera and the room */
   updateWalls(cam: THREE.Vector3, center: THREE.Vector3, cut: boolean, dt: number): boolean;
   updateDoors(people: { x: number; y: number; seat: number | null; pose: string; staff?: boolean }[], dt: number): boolean;
 }
@@ -155,11 +156,26 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
   const doors = feats.filter((f) => f.type === "entry_door" && f.x != null);
   const TH = 0.14;
   /** a block of wall standing on the plan; `run` = the walls that are lowered together (a rounded corner is one) */
+  /** o fades as one piece: its materials are its own */
+  const fades = (o: THREE.Object3D, run: { nx: number; ny: number; cx: number; cy: number }, rim?: THREE.Object3D) => {
+    const mats: Wall["mats"] = [], own = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    o.traverse((q) => {
+      const me = q as THREE.Mesh; if (!me.isMesh) return;
+      const was = me.material as THREE.MeshStandardMaterial; let m = own.get(was);
+      if (!m) { m = was.clone(); own.set(was, m); mats.push({ m, a: was.opacity }); }
+      me.material = m;
+    });
+    group.add(o); walls.push({ o, mats, rim, nx: run.nx, ny: run.ny, cx: run.cx, cy: run.cy });
+  };
   const block = (q: Quad, h: number, low: number, z0: number, run: { nx: number; ny: number; cx: number; cy: number }, na?: Vec, nb?: Vec) => {
     const o = new THREE.Group(), [a, b, c, d] = q, lip = (p: Vec, r: Vec, by: number): Vec => { const L = Math.hypot(p[0] - r[0], p[1] - r[1]) || 1; return [p[0] + ((p[0] - r[0]) / L) * by, p[1] + ((p[1] - r[1]) / L) * by]; };
-    add(prism([a, b, d, c], z0, h, na, nb), wm, o);
-    add(prism([lip(a, c, 0.01), lip(b, d, 0.01), lip(d, b, 0.01), lip(c, a, 0.01)], h, h + 0.03), cap, o);
-    group.add(o); walls.push({ o, ...run, h, low });
+    const top = (z: number, to: THREE.Group) => add(prism([lip(a, c, 0.01), lip(b, d, 0.01), lip(d, b, 0.01), lip(c, a, 0.01)], z, z + 0.03), cap, to);
+    const foot = Math.max(z0, low), stays = h - foot < 0.05;
+    if (foot > z0) add(prism([a, b, d, c], z0, stays ? h : foot, na, nb), wm, group);
+    if (stays) { top(h, group); return; }
+    const rim = new THREE.Group(); if (foot > z0) { top(foot - 0.018, rim); group.add(rim); }
+    add(prism([a, b, d, c], foot, h, na, nb), wm, o); top(h, o);
+    fades(o, run, rim);
   };
   const win = feats.filter((f) => f.type === "window_wall" && f.x1 != null).map((f) => [f.x1!, f.y1!, f.x2!, f.y2!]);
   /* the outline: where two walls meet, their outer sides meet as well (mitred), so there is no gap at any angle */
@@ -206,14 +222,14 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
       const u = cs[k - 1], v = cs[k], m = (u + v) / 2, q: Quad = [at(u), at(v), outer(u), outer(v)];
       if (v - u < 0.004) continue;
       const na = u <= 1e-6 ? c0.smooth : undefined, nb = v >= L - 1e-6 ? c1.smooth : undefined;
-      if (gaps.some(([p, r]) => m > p && m < r)) { block(q, H, 0, 2.16, runOf[i]); continue; }
+      if (gaps.some(([p, r]) => m > p && m < r)) { block(q, H, 2.16, 2.16, runOf[i]); continue; }
       if (!wins.some(([p, r]) => m > p && m < r)) { block(q, H, 0.12, 0, runOf[i], na, nb); continue; }
       // a glass front: a sill and a head that close with the walls beside it, posts, and the pane in the middle
       const o = new THREE.Group(), P = (d: number, t: number): Vec => { const x = at(d), y = outer(d); return [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t]; };
-      const bar = (z0: number, z1: number) => prism([q[0], q[1], q[3], q[2]], z0, z1), W = v - u, n = Math.max(1, Math.round(W / 1.25)), fr = [bar(0, 0.1), bar(H - 0.08, H)];
+      const bar = (z0: number, z1: number) => prism([q[0], q[1], q[3], q[2]], z0, z1), W = v - u, n = Math.max(1, Math.round(W / 1.25)), fr = [bar(H - 0.08, H)]; add(bar(0, 0.1), frame, group);
       for (let g = 0; g <= n; g++) { const c = u + (W * g) / n, l = Math.max(u, c - 0.03), r = Math.min(v, c + 0.03); fr.push(prism([P(l, 0.08), P(r, 0.08), P(r, 0.92), P(l, 0.92)], 0.1, H - 0.08)); }
       add(prism([P(u, 0.42), P(v, 0.42), P(v, 0.58), P(u, 0.58)], 0.1, H - 0.08), glass, o, false); add(merge(fr), frame, o);
-      group.add(o); walls.push({ o, ...runOf[i], h: H, low: 0.12 });
+      fades(o, runOf[i]);
     }
   });
   /* walls and curtains inside */
@@ -235,7 +251,8 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
     for (const e of edge) if (!e.open) meet(e.a, e.b, 0, true);
     return Math.max(0, Math.min(0.4, best));
   };
-  const cloth = new THREE.MeshStandardMaterial({ color: "#d9b7a0", transparent: true, opacity: 0.42, side: THREE.DoubleSide, roughness: 1, depthWrite: false });
+  // curtains hang from a rail under the ceiling down to the floor, and stay whole: they are thin enough to look through
+  const cloth = new THREE.MeshStandardMaterial({ color: "#e6cdbb", transparent: true, opacity: 0.34, side: THREE.DoubleSide, roughness: 1, depthWrite: false }), rail = mat("#7f8a93", { metalness: 0.4, roughness: 0.45 });
   for (const f of feats) {
     if (f.type !== "wall" && f.type !== "curtain") continue;
     const o = featureOutline(f), pts = f.vertices_m && f.vertices_m.length >= 2 ? f.vertices_m : o ? outlinePolygon(o) : [], line = o && !isOpen(o) && pts.length > 2 ? [...pts, pts[0]] : pts;
@@ -251,19 +268,19 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
       }
       continue;
     }
-    const pos: number[] = [], idx: number[] = []; let s = 0, n = 0;
+    const pos: number[] = [], idx: number[] = [], bars: THREE.BufferGeometry[] = []; let s = 0, n = 0;
     for (let i = 1; i < line.length; i++) {
       const [x1, y1] = line[i - 1], [x2, y2] = line[i], L = Math.hypot(x2 - x1, y2 - y1), m = Math.max(1, Math.ceil(L / 0.05));
+      bars.push(new THREE.BoxGeometry(L + 0.02, 0.035, 0.035).rotateY(-Math.atan2(y2 - y1, x2 - x1)).translate((x1 + x2) / 2, H - 0.018, (y1 + y2) / 2));
       for (let k = i === 1 ? 0 : 1; k <= m; k++) {
         const w = 0.045 * Math.sin(((s + (k / m) * L) / 0.26) * 2 * Math.PI), x = x1 + ((x2 - x1) * k) / m - ((y2 - y1) / (L || 1)) * w, y = y1 + ((y2 - y1) * k) / m + ((x2 - x1) / (L || 1)) * w;
-        pos.push(x, 0.03, y, x, 1, y); if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n, 2 * n - 1, 2 * n + 1); n++;
+        pos.push(x, 0.02, y, x, H - 0.035, y); if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n, 2 * n - 1, 2 * n + 1); n++;
       }
       s += L;
     }
     if (n < 2) continue;
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const c = add(g, cloth, group, false); c.scale.y = 2.3; c.renderOrder = 3;
-    walls.push({ o: c, nx: 0, ny: 0, h: 2.3, low: 1.25, cx: 0, cy: 0 });
+    add(g, cloth, group, false).renderOrder = 3; add(merge(bars), rail, group, false);
   }
 
   /* doors: a frame in the wall and leaves that open when someone comes; they keep their height when walls are lowered */
@@ -321,12 +338,13 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
   for (const f of feats) {
     if (f.x == null || f.y == null) continue;
     if (f.type === "column") {
-      const o = add(f.width_m ? box(f.width_m, H, f.width_m, 0, H / 2, 0) : new THREE.CylinderGeometry(f.radius_m ?? 0.3, f.radius_m ?? 0.3, H, 20).translate(0, H / 2, 0), mat("#b9b6b0")); o.position.set(f.x, 0, f.y);
-      walls.push({ o, nx: 0, ny: 0, h: H, low: 1.05, cx: f.x, cy: f.y });
+      const col = mat("#b9b6b0"), part = (z0: number, z1: number, to: THREE.Group) => { const o = add(f.width_m ? box(f.width_m, z1 - z0, f.width_m, 0, (z0 + z1) / 2, 0) : new THREE.CylinderGeometry(f.radius_m ?? 0.3, f.radius_m ?? 0.3, z1 - z0, 20).translate(0, (z0 + z1) / 2, 0), col, to); o.position.set(f.x!, 0, f.y!); };
+      const up = new THREE.Group(); part(0, 1.05, group); part(1.05, H, up); fades(up, { nx: 0, ny: 0, cx: f.x, cy: f.y });
     } else if (f.type === "elevator") {
       const w = f.width_m ?? 2, d = f.depth_m ?? 2.2, g = place(f, f.rotation_deg ?? 0);
-      add(box(w, 2.4, d, 0, 1.2, 0), mat("#8f9aa8"), g); add(merge([box(w * 0.36, 2, 0.02, -w * 0.19, 1, d / 2 + 0.01), box(w * 0.36, 2, 0.02, w * 0.19, 1, d / 2 + 0.01)]), mat("#c9d1d9", { metalness: 0.5, roughness: 0.35 }), g);
-      walls.push({ o: g, nx: 0, ny: 0, h: 2.4, low: 1.3, cx: f.x, cy: f.y }); note("Lift", f.x, f.y, 1.6);
+      const body = mat("#8f9aa8"), leafs = mat("#c9d1d9", { metalness: 0.5, roughness: 0.35 }), up = new THREE.Group();
+      for (const [z0, z1, to] of [[0, 1.3, g], [1.3, 2.4, up]] as const) { add(box(w, z1 - z0, d, 0, (z0 + z1) / 2, 0), body, to); const t = Math.min(2, z1), m = (z0 + t) / 2; add(merge([box(w * 0.36, t - z0, 0.02, -w * 0.19, m, d / 2 + 0.01), box(w * 0.36, t - z0, 0.02, w * 0.19, m, d / 2 + 0.01)]), leafs, to); }
+      up.position.copy(g.position); up.rotation.copy(g.rotation); fades(up, { nx: 0, ny: 0, cx: f.x, cy: f.y }); note("Lift", f.x, f.y, 1.6);
     } else if (f.type === "stairs") stairs(f);
     else if (f.type === "food_line" || f.type === "food_counter" || f.type === "dish_return") {
       const ang = f.rotation_deg ?? wallAngle(f), w = f.width_m ?? 3, d = f.depth_m ?? 0.9, g = place(f, ang), s = sideOf(f, ang);
@@ -433,22 +451,24 @@ export function buildRoom(layout: Layout, pb: Playback): Room3D {
     updateWalls(cam, center, cut, dt) {
       let busy = false;
       const vx = cam.x - center.x, vz = cam.z - center.z, vl = Math.hypot(vx, vz) || 1;
-      const steep = Math.atan2(cam.y, vl) > 1.25;
+      const steep = Math.atan2(cam.y, vl) > 1.25, inside = cam.y < 2.4;
+      cloth.opacity = cut ? 0.34 : 0.55;
       for (const w of walls) {
-        let want = 1;
+        const now = cur.get(w); let want = 1;
         if (cut) {
-          const outer = w.nx || w.ny;
-          // an outer wall is lowered when the camera is on its outer side
-          if (outer) want = steep || (cam.x - w.cx) * w.nx + (cam.z - w.cy) * w.ny > 0 ? w.low / w.h : 1;
-          else want = w.low / w.h;
+          // an outer wall goes when the camera is on its outer side (a little later on the way back, so it doesn't flicker
+          // at the edge), a wall inside the room whenever one looks in from above
+          if (w.nx || w.ny) want = steep || (cam.x - w.cx) * w.nx + (cam.z - w.cy) * w.ny > (now != null && now < 0.5 ? -0.4 : 0.2) ? 0 : 1;
+          else want = inside ? 1 : 0;
         }
-        want = Math.max(0.001, want);
-        const now = cur.get(w) ?? want, nx = Math.abs(want - now) < 0.004 ? want : now + (want - now) * (1 - Math.exp(-dt * 8));
+        const nx = now == null || Math.abs(want - now) < 0.01 ? want : now + (want - now) * (1 - Math.exp(-dt * 7));
         if (nx !== want) busy = true;
+        if (nx === now) continue;
         cur.set(w, nx);
-        const base = w.o.userData.base ?? (w.o.userData.base = w.o.scale.y);
-        w.o.scale.y = base * nx;
-        w.o.visible = nx > 0.002;
+        w.o.visible = nx > 0; if (w.rim) w.rim.visible = nx < 0.6;
+        const solid = nx >= 1;
+        for (const { m, a } of w.mats) { const see = !solid || a < 1; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = a * nx; m.depthWrite = solid && a >= 1; }
+        w.o.traverse((q) => { if ((q as THREE.Mesh).isMesh && q.userData.shade == null) q.userData.shade = q.castShadow; q.castShadow = !!q.userData.shade && nx > 0.5; });
       }
       return busy;
     },

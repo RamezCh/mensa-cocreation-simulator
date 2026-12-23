@@ -147,7 +147,7 @@
     "dimensions_m": {
       "width": 0.6,
       "depth": 0.6,
-      "height": 2.0
+      "height": 1.8
     },
     "properties": {
       "is_moveable": true,
@@ -183,7 +183,7 @@
     "color": "#c65a3a",
     "chairs_one_side": true,
     "dimensions_m": {
-      "width": 2.0,
+      "width": 1.8,
       "depth": 0.6,
       "height": 0.6
     },
@@ -219,7 +219,7 @@
     "color": "#c65a3a",
     "chairs_one_side": true,
     "dimensions_m": {
-      "width": 2.0,
+      "width": 1.8,
       "depth": 0.6,
       "height": 0.6
     },

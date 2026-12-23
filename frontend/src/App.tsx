@@ -107,7 +107,7 @@ function AdvancedApp() {
   const centerRef = useRef<{ x: number; y: number } | null>(null);
   const [resultOverlay, setResultOverlay] = useState<OverlayMode>("occupancy");
   const [period, setPeriod] = useState<Period>("lunch");
-  const [minute, setMinute] = useState(60);
+  const [minute, setMinute] = useState(0);
   const [liveMinute, setLiveMinute] = useState(0);
   const [params, setParams] = useState<SimParams>({ n_seeds: 20, base_seed: 42, absorption_gamma: null, ceiling_baffles: null, end_minute: 390, telemetry: "first_seed", demand_scale: null, playback: true });
   const [running, setRunning] = useState(false);

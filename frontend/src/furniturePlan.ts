@@ -50,13 +50,13 @@ export function moduleSpecs(layout: Layout): { chair: Partial<Item>; table: Part
   return {
     chair: {
       label: "Modular high-back chair", decor: "modular_chair", seating: undefined, chairs_one_side: false,
-      dimensions_m: { width: 0.6, depth: 0.6, height: 2.0 },
+      dimensions_m: { width: 0.6, depth: 0.6, height: 1.8 },
       modes: ref ? ref.modes.map((m) => ({ ...m, allowed_tasks: [...m.allowed_tasks] }))
         : [{ name: "all_day", active_min: [0, close], seat_capacity: 1, allowed_tasks: [...CHAIR_TASKS] }],
     },
     table: {
       label: "Modular chair as table", decor: "modular_table", seating: "none", chairs_one_side: true,
-      dimensions_m: { width: 2.0, depth: 0.6, height: 0.6 }, modes: [],
+      dimensions_m: { width: 1.8, depth: 0.6, height: 0.6 }, modes: [],
     },
   };
 }

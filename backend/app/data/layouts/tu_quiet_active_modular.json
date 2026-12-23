@@ -1,7 +1,7 @@
 {
   "layout_id": "tu_quiet_active_modular",
   "name": "TU Co-Creation Hub \u2013 Quiet and active (modular chairs)",
-  "description": "Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about 10 dB off sound passing through. Architect's scenario 1: A small group event and quiet individual activities take place side by side. (Event Seating \u00b7 Quiet Study \u00b7 Informal Seating). Comparison version: identical to the architect's plan, except that the 3 study desks in the curtained nooks and the 6 informal chairs are modular high-back chairs (60 x 60 cm, 2 m high L-shaped back, seat height 40 cm; the nooks keep a small side table). Same seats, same visitors.",
+  "description": "Room 070 (the former TU Mensa hub), now a co-creation and co-working space without food service, as drawn by the architect: glass facade with rounded corners, one concrete column at the north glass, a lounge where the counter used to be (closed by light partitions, entered at its south-west corner), the storage room behind it with its two doors, and the glass vestibule with inner and outer double doors (the main entrance, from the building). The spiral stairs outside the south-west door are the way up from the street. In the lounge behind the old counter, which stays as a low steel wall with a curtain on the lounge side: two snack machines, a free water fountain and a coffee machine (snack and coffee machines take cash, coins or card). The storage room is empty. Wavy lines on the plans are curtains: people can push through them but prefer not to, and they take about 10 dB off sound passing through. Architect's scenario 1: A small group event and quiet individual activities take place side by side. (Event Seating \u00b7 Quiet Study \u00b7 Informal Seating). Comparison version: identical to the architect's plan, except that the 3 study desks in the curtained nooks and the 6 informal chairs are modular high-back chairs (60 x 60 cm, 1.8 m high L-shaped back, seat height 40 cm; the nooks keep a small side table). Same seats, same visitors.",
   "preset_group": "tu",
   "preset": "quiet_active",
   "preset_label": "Quiet and active \u00b7 modular chairs",
@@ -2428,7 +2428,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2468,7 +2468,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2508,7 +2508,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2548,7 +2548,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2588,7 +2588,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2628,7 +2628,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2668,7 +2668,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2731,7 +2731,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,
@@ -2794,7 +2794,7 @@
       "dimensions_m": {
         "width": 0.6,
         "depth": 0.6,
-        "height": 2.0
+        "height": 1.8
       },
       "properties": {
         "is_moveable": true,

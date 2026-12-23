@@ -258,7 +258,7 @@ export const LIB_MIME = "application/x-mensa-library";
  * - cross: four chairs with all backs meeting in the middle, each seat facing outwards; four separate seats
  */
 /**
- * Modular chairs laid down as tables, joined into bigger tables. Each piece is 2.0 x 0.6 m with a closed long side
+ * Modular chairs laid down as tables, joined into bigger tables. Each piece is 1.8 x 0.6 m with a closed long side
  * (the panel standing on the floor, drawn dark, at the bottom when not turned) and an open long side for the legs,
  * where the chairs go.
  * - back to back: the closed sides meet in the middle, both open sides face out: people sit on both long sides
@@ -282,21 +282,21 @@ function modularTables(p: FurniturePreset): LibEntry[] {
   return [
     {
       id: "modular_table_back", group: "furniture", label: "Modular table, back to back (2 chairs)",
-      meta: "2.0 × 1.2 m · 4 people facing each other · closed sides in the middle", keywords: "modular chair table laid down desk bigger combine",
-      glyph: { kind: "rect", w: 2, d: 1.2, seats: 4 },
+      meta: "1.8 × 1.2 m · 4 people facing each other · closed sides in the middle", keywords: "modular chair table laid down desk bigger combine",
+      glyph: { kind: "rect", w: 1.8, d: 1.2, seats: 4 },
       make: (c) => place(c, [[0, -0.3, 0], [0, 0.3, 180]], "Modular chair as table (joined)"),
     },
     {
       id: "modular_table_row", group: "furniture", label: "Modular table, in a row (2 chairs)",
-      meta: "4.0 × 0.6 m · 4 people on the open side · closed side to the wall", keywords: "modular chair table laid down desk long bench wall",
-      glyph: { kind: "rect", w: 4, d: 0.6, seats: 4 },
-      make: (c) => place(c, [[-1, 0, 0], [1, 0, 0]], "Modular chair as table (joined)"),
+      meta: "3.6 × 0.6 m · 4 people on the open side · closed side to the wall", keywords: "modular chair table laid down desk long bench wall",
+      glyph: { kind: "rect", w: 3.6, d: 0.6, seats: 4 },
+      make: (c) => place(c, [[-0.9, 0, 0], [0.9, 0, 0]], "Modular chair as table (joined)"),
     },
     {
       id: "modular_table_big", group: "furniture", label: "Modular big table (4 chairs)",
-      meta: "4.0 × 1.2 m · 8 people · two rows back to back", keywords: "modular chair table laid down big meeting team",
-      glyph: { kind: "rect", w: 4, d: 1.2, seats: 8 },
-      make: (c) => place(c, [[-1, -0.3, 0], [1, -0.3, 0], [-1, 0.3, 180], [1, 0.3, 180]], "Modular chair as table (joined)"),
+      meta: "3.6 × 1.2 m · 8 people · two rows back to back", keywords: "modular chair table laid down big meeting team",
+      glyph: { kind: "rect", w: 3.6, d: 1.2, seats: 8 },
+      make: (c) => place(c, [[-0.9, -0.3, 0], [0.9, -0.3, 0], [-0.9, 0.3, 180], [0.9, 0.3, 180]], "Modular chair as table (joined)"),
     },
   ];
 }
@@ -309,8 +309,8 @@ function modularTables(p: FurniturePreset): LibEntry[] {
 function modularDesk(chair: FurniturePreset, table: FurniturePreset): LibEntry {
   return {
     id: "modular_desk", group: "furniture", label: "Modular desk (1 table + 2 chairs)",
-    meta: "2.0 × 1.3 m · 3 modules · 2 seats at a desk", keywords: "modular chair table laid down desk study laptop pair",
-    glyph: { kind: "rect", w: 2, d: 1.3, seats: 2 },
+    meta: "1.8 × 1.3 m · 3 modules · 2 seats at a desk", keywords: "modular chair table laid down desk study laptop pair",
+    glyph: { kind: "rect", w: 1.8, d: 1.3, seats: 2 },
     make: (c) => {
       const items: Item[] = [];
       let L = c.layout;

@@ -150,7 +150,7 @@ def module_specs(layout: Layout, end_minute: int) -> Dict[str, dict]:
     """How a module looks and what it offers in each form (also sent to the live view)."""
     return {
         "chair": {"label": "Modular high-back chair", "decor": "modular_chair", "seating": None, "chairs_one_side": False,
-                  "dimensions_m": {"width": MODULE_CHAIR_W, "depth": MODULE_CHAIR_W, "height": 2.0},
+                  "dimensions_m": {"width": MODULE_CHAIR_W, "depth": MODULE_CHAIR_W, "height": MODULE_TABLE_W},
                   "modes": _module_chair_modes(layout, end_minute)},
         "table": {"label": "Modular chair as table", "decor": "modular_table", "seating": "none", "chairs_one_side": True,
                   "dimensions_m": {"width": MODULE_TABLE_W, "depth": MODULE_TABLE_D, "height": MODULE_CHAIR_W},

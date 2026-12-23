@@ -125,7 +125,7 @@ export class Scene3D {
     for (let i = 0; i < 24; i++) {
       cam.position.copy(t).addScaledVector(dir, d); cam.lookAt(t); cam.updateMatrixWorld();
       let l = 9, r = -9, b = 9, o = -9;
-      for (const x of [x0, x1]) for (const z of [y0, y1]) for (const h of [0, 2]) { v.set(x, h, z).project(cam); l = Math.min(l, v.x); r = Math.max(r, v.x); b = Math.min(b, v.y); o = Math.max(o, v.y); }
+      for (const x of [x0, x1]) for (const z of [y0, y1]) for (const h of [0, 2.4]) { v.set(x, h, z).project(cam); l = Math.min(l, v.x); r = Math.max(r, v.x); b = Math.min(b, v.y); o = Math.max(o, v.y); }
       // slide the view so the room sits in the middle, a little lower because of the buttons on top
       const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); up.y = 0;
       if (up.lengthSq() < 1e-6) up.set(0, 0, -1);

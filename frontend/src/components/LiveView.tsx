@@ -86,10 +86,10 @@ const frac = (x: number) => x - Math.floor(x);
 export default function LiveView({ result, layout, personas, onMinute }: Props) {
   const pb = result.playback;
   const T = pb?.frames.length ?? 0;
-  // a new run starts at opening time and plays straight away
+  // a new run waits at opening time (08:00) until somebody presses Play
   const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(!!pb);
-  useEffect(() => { setT(0); setPlaying(!!result.playback); }, [result.run_id]);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { setT(0); setPlaying(false); }, [result.run_id]);
   const [speed, setSpeed] = useState(() => (prefers3d() ? 1 / 20 : 5));
   const machinesOnly = useMemo(() => !servesFood(layout.room.features), [layout]);
   const [heatMode, setHeatMode] = useState<Heat>("traffic");
@@ -613,7 +613,7 @@ export default function LiveView({ result, layout, personas, onMinute }: Props) 
     }
     return out;
   }, [pb, layout, itemsFor]);
-  const tq = Math.round(t * 40) / 40;
+  const tq = Math.round(t * (is3d ? 1200 : 40)) / (is3d ? 1200 : 40);     // in 3D every step of a turning chair is seen
   const shownLayout = useMemo(() => {
     const base = { ...liveLayout, items: itemsFor(mNow) };
     let turned: Map<number, number> | null = null;

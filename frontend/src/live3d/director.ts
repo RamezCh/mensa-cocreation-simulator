@@ -2,8 +2,8 @@ import * as THREE from "three";
 import type { Item, Layout, Playback } from "../types";
 import { chairsAt, seatingStyle, seatPlaces } from "../util";
 import { cellCenter, cellOf, handOver, isWalkable, lineOfSight, nearestFree, pathLength, pointAlong, type NavGrid, type PathFinder, type Pt } from "../movement";
-import { clearAhead, insidePoly, isModular, isSoftSeat, itemMatrix, onItem, seatAt, seatsOf, type Seat } from "./furniture";
-import type { Actor, Pose } from "./people";
+import { clearAhead, insidePoly, isModular, isSoftSeat, itemMatrix, onItem, seatAt, seatsOf, tipMatrix, type Seat } from "./furniture";
+import type { Act, Actor, Pose } from "./people";
 import { portalKey, type Portal } from "./room";
 
 /** Where a person is at the start or end of a minute (filled in by LiveView, shared with the 2D plan). */
@@ -56,7 +56,7 @@ export interface Frame {
   pulled: Map<string, number>;
 }
 
-const PUSH_S = 4.5;
+const PUSH_S = 6;
 const apart = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const hash = (n: number) => { const h = Math.imul(n + 7, 2654435761) >>> 0; return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 
@@ -72,6 +72,26 @@ function poseOf(state: string | null, seated: boolean, first: boolean): Pose {
     case "QUEUE_FOOD": case "QUEUE_CASHIER": case "RETURNING_DISHES": case "ON_STAIRS": return "queue";
     default: return seated ? "talk" : "stand";
   }
+}
+/** What somebody does while they work, work together, talk or listen: picked by chance for each person or group and changed
+ *  after a while. Without a table in front of them people rather read, write on their knee or hold a tablet than balance a
+ *  laptop. m: minute of the day. */
+function actOf(state: string | null, m: number, w: { gi: number; k: number; n: number }, surface: number | null): Act | undefined {
+  const own = hash(w.gi * 97 + w.k * 13 + 5), pick = (list: [Act, number][], q: number): Act => { for (const [a, s] of list) if ((q -= s) < 0) return a; return list[list.length - 1][0]; };
+  if (state === "WORKING") {
+    const q = hash(w.gi * 31 + w.k * 7 + 1000 * Math.floor((m + own * 45) / 45));
+    return surface != null ? pick([["laptop", 0.5], ["notes", 0.22], ["book", 0.16], ["draw", 0.12]], q) : pick([["book", 0.32], ["notes", 0.26], ["tablet", 0.2], ["laptop", 0.14], ["draw", 0.08]], q);
+  }
+  const q = hash(w.gi * 53 + 1000 * Math.floor((m + hash(w.gi) * 25) / 25) + 3);
+  if (state === "CO_CREATING") { const t = pick([["poster", 0.6], ["sketch", 0.2], ["laptop", 0.2]], q); return t === "laptop" && w.k % 2 ? "notes" : t; }
+  if (state === "SOCIALIZING") {
+    if (w.n < 2) return pick([["phone", 0.45], ["book", 0.35], ["draw", 0.2]], hash(w.gi * 11 + 2));
+    // on chairs without a table: a hand of cards, something on a phone, or just a talk
+    if (surface == null) return w.n > 2 ? pick([["cards", 0.45], ["show", 0.13], ["chat", 0.42]], q) : pick([["cards", 0.28], ["show", 0.24], ["chat", 0.48]], q);
+    return w.n > 2 ? pick([["cards", 0.34], ["board", 0.2], ["sketch", 0.1], ["show", 0.06], ["chat", 0.3]], q) : pick([["cards", 0.2], ["board", 0.12], ["show", 0.18], ["sketch", 0.08], ["chat", 0.42]], q);
+  }
+  if (state === "LISTENING") return own < 0.3 ? "notes" : undefined;
+  return undefined;
 }
 function along3(p: Portal, s: number): [THREE.Vector3, THREE.Vector3] {
   for (let i = 1; i < p.pts.length; i++) {
@@ -409,6 +429,13 @@ export class Minute {
         A.x = s.x; A.y = s.y; A.heading = s.face;
         if (s.play) { A.pose = s.play; return; }
         A.seat = s.h; A.surface = s.surface; A.on = s.on; A.pose = poseOf(state, true, w.first);
+        A.act = actOf(state, this.m0, w, s.surface);
+        // now and then one of a team gets up and works standing at the table, with the chair pushed back
+        const chair = state === w.stateB ? w.keyB ?? w.keyA : w.keyA;
+        if (state === "CO_CREATING" && w.n > 2 && s.surface != null && chair && w.L <= 0) {
+          const T = 80, sec = this.m0 * 60 + tau + hash(w.gi) * T, turn = Math.floor(sec / T), f = sec / T - turn;
+          if (Math.floor(hash(w.gi * 17 + turn) * (w.n + 1)) === w.k) { const up = ease((f - 0.08) / 0.03) * (1 - ease((f - 0.9) / 0.03)); if (up > 0.001) { A.rise = up; pulled.set(chair, 0.16 * up); } }
+        }
         const to = w.L <= 0 ? parting.get(w.gi) : undefined;
         if (to) { A.bye = Math.atan2(to[1] - A.y, to[0] - A.x); A.pose = "talk"; }
       };
@@ -418,13 +445,20 @@ export class Minute {
         A.x = p[0] + (s.x - p[0]) * inn - Math.cos(s.face) * out * (f > 0.55 ? 1 : 0.2); A.y = p[1] + (s.y - p[1]) * inn - Math.sin(s.face) * out * (f > 0.55 ? 1 : 0.2);
         A.heading = from + Math.atan2(Math.sin(s.face - from), Math.cos(s.face - from)) * ease((f - 0.1) / 0.45);
         const down = ease((f - 0.5) / 0.5);
-        if (down > 0) { A.seat = s.h; A.rise = 1 - down; A.pose = f > 0.92 ? poseOf(state, true, w.first) : "settle"; A.surface = s.surface; A.on = s.on; } else { A.pose = "walk"; A.moving = f > 0.02 && f < 0.5; }
+        if (down > 0) { A.seat = s.h; A.rise = 1 - down; A.pose = f > 0.92 ? poseOf(state, true, w.first) : "settle"; A.act = actOf(state, this.m0, w, s.surface); A.surface = s.surface; A.on = s.on; } else { A.pose = "walk"; A.moving = f > 0.02 && f < 0.5; }
         if (key && out > 0.004) pulled.set(key, Math.max(pulled.get(key) ?? 0, out));
       };
       const p = w.push;
       if (p && tau >= p.t0 && tau < p.t1) {
         const s = p.before ? w.seatA! : w.seatB!, f = p.before ? ease((tau - p.t0) / 0.8) : 1;
-        A.x = s.x + (p.x - s.x) * f; A.y = s.y + (p.y - s.y) * f; A.heading = p.face; A.pose = "push";
+        A.x = s.x + (p.x - s.x) * f; A.y = s.y + (p.y - s.y) * f; A.pose = "push";
+        const q = Math.max(0, Math.min(1, (tau - p.t0 - 0.8) / (PUSH_S - 1.2))), lays = itemsB[p.i].decor === "modular_table", m = tipMatrix(itemsA[p.i], itemsB[p.i], q).elements;
+        // the hands follow the piece down (or up); looks at its middle
+        A.low = lays ? ease((q - 0.3) / 0.6) : 1 - ease((q - 0.1) / 0.6);
+        const cx = m[12] + m[4] * 0.7, cy = m[14] + m[6] * 0.7, gap = Math.hypot(A.x - cx, A.y - cy);
+        // they walk along while it is turned to its new place
+        if (gap > 0.64) { const f = 0.64 / gap, k = ease((tau - p.t0) / 0.8); A.x += (cx + (A.x - cx) * f - A.x) * k; A.y += (cy + (A.y - cy) * f - A.y) * k; }
+        A.heading = Math.hypot(cx - A.x, cy - A.y) > 0.35 ? Math.atan2(cy - A.y, cx - A.x) : p.face;
       } else if (walks) {
         A.x = tr.x[i0] * (1 - u) + tr.x[i0 + 1] * u; A.y = tr.y[i0] * (1 - u) + tr.y[i0 + 1] * u;
         A.heading = tr.h[i0] + Math.atan2(Math.sin(tr.h[i0 + 1] - tr.h[i0]), Math.cos(tr.h[i0 + 1] - tr.h[i0])) * u;
@@ -475,7 +509,7 @@ export class Minute {
       actors.push(A);
       if (p) {
         const f = Math.max(0, Math.min(1, (tau - p.t0 - 0.8) / (PUSH_S - 1.2)));
-        poses.set(p.i, blend(itemMatrix(itemsA[p.i]), itemMatrix(itemsB[p.i]), f, 0.12));
+        poses.set(p.i, tipMatrix(itemsA[p.i], itemsB[p.i], f));
       }
     }
     // a table that is just being tipped over or put back carries nothing yet
@@ -490,7 +524,7 @@ export class Minute {
 /* ------------------------------------------------------------ staff rearranging the furniture */
 
 interface Leg { t0: number; t1: number; path: Pt[]; L: number; carry: number; pose: Pose }
-interface Job { i: number; pick: number; drop: number; from: THREE.Matrix4; to: THREE.Matrix4 }
+interface Job { i: number; pick: number; drop: number; from: THREE.Matrix4; to: THREE.Matrix4; /** laid down as a table at the end */ lay: Item | null }
 interface Shift { start: number; dur: number; crews: Leg[][]; jobs: Job[]; }
 
 /** Staff with a furniture plan by time of day: a small crew comes in at the slot's start and moves piece after piece. */
@@ -516,8 +550,8 @@ export class Staff {
         go(k, beside(a[i], at[k].p), 1.5, -1);
         const pick = at[k].t + 0.9; stay(k, 1.2);
         if (Math.hypot(a[i].x_m - b[i].x_m, a[i].y_m - b[i].y_m) > 0.3) go(k, beside(b[i], [a[i].x_m, a[i].y_m]), 1.15, i);
-        const drop = at[k].t; stay(k, 2);
-        jobs.push({ i, pick, drop, from: itemMatrix(a[i], sa[i]), to: itemMatrix(b[i], sb[i]) });
+        const drop = at[k].t; stay(k, b[i].decor === "modular_table" ? 3.4 : 2);
+        jobs.push({ i, pick, drop, from: itemMatrix(a[i], sa[i]), to: itemMatrix(b[i], sb[i]), lay: b[i].decor === "modular_table" && !b[i].stored ? b[i] : null });
       }
       for (let k = 0; k < n; k++) go(k, door, 1.4, -1);
       this.shifts.push({ start: sl.start, dur: Math.max(...at.map((q) => q.t)), crews, jobs });
@@ -541,7 +575,8 @@ export class Staff {
       if (fr.actors.some((q) => !q.staff && q.seat != null && Math.hypot(q.x - j.to.elements[12], q.y - j.to.elements[14]) < 0.3)) continue;
       if (sec < j.pick) fr.poses.set(j.i, j.from);
       else if (sec < j.drop) fr.poses.set(j.i, hands.get(j.i) ?? j.from);
-      else if (sec < j.drop + 1.8) fr.poses.set(j.i, blend(isModular(items[j.i]) ? new THREE.Matrix4().makeRotationY(0).setPosition(j.to.elements[12], 0.1, j.to.elements[14]) : j.to, j.to, (sec - j.drop) / 1.8, 0.02));
+      else if (j.lay && sec < j.drop + 3.2) fr.poses.set(j.i, tipMatrix(null, j.lay, (sec - j.drop) / 3.2));
+      else if (!j.lay && sec < j.drop + 1.8) fr.poses.set(j.i, blend(isModular(items[j.i]) ? new THREE.Matrix4().makeRotationY(0).setPosition(j.to.elements[12], 0.1, j.to.elements[14]) : j.to, j.to, (sec - j.drop) / 1.8, 0.02));
     }
     return true;
   }

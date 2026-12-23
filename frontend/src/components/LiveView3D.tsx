@@ -71,7 +71,7 @@ export default function LiveView3D(p: Props) {
         <div className="seg" role="group" aria-label="Camera">
           {VIEWS.map((v) => <button key={v.v} title={v.hint} onClick={() => scene.current?.view(v.v)}>{v.label}</button>)}
         </div>
-        <label className="check" title="Lowers the walls that stand between you and the room"><input type="checkbox" checked={cutaway} onChange={(e) => setCutaway(e.target.checked)} /> Cut walls away</label>
+        <label className="check" title="Fades the walls that stand between you and the room"><input type="checkbox" checked={cutaway} onChange={(e) => setCutaway(e.target.checked)} /> Cut walls away</label>
         <label className="check"><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Labels</label>
       </div>
       {info ? (

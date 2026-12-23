@@ -41,7 +41,7 @@ University Mensas are full for two hours and half-empty the rest of the day. Tur
 | **Real menus** | Imports the current studierendenWERK menus. Everyone picks a dish that fits their diet (vegan, vegetarian, halal / kosher, no pork, anything) and budget; friends split up at different counters and meet again at their table; people who find nothing leave or buy a snack. |
 | **Acoustics** | A room-acoustics model recomputed every minute: distance decay, barriers, phone pods, ceiling panels, people talking louder when it is loud. Groups for whom it stays too loud first look for a quieter seat, then leave. |
 | **Live replay** | Watch one simulated day on the floor plan, from real time to 15 minutes per second: one dot per person, real walking paths through the aisles (not everyone takes the exact shortest line), traffic and noise heatmaps. |
-| **3D room** | The same day in 3D: people walk in, sit down, work, eat, talk, queue and carry trays; they fetch chairs and tip modular chairs into desks, and staff rearrange the furniture. Turn, zoom, stand in the room at eye level, or click a person to follow them. |
+| **3D room** | The same day in 3D: people walk in, sit down, read, write, draw, work together around a big sheet, eat, talk, play cards, queue and carry trays; they fetch chairs and tip modular chairs into desks, and staff rearrange the furniture. Turn, zoom, stand in the room at eye level, or click a person to follow them. |
 | **Modular furniture** | Modular high-back chairs as single seats, sofas, crosses, desks or joined tables. In every layout visitors stand a laid-down chair up when seats are short and lay a free one down as a desk where it fits, and put it back when they leave. |
 | **Furniture plan by time of day** | Staff rearrange the furniture at set times (for example study desks in the morning, event rows in the evening), with a storage room that keeps an aisle free. Edit the plan in the Architect view; watch staff carry the furniture in the live view. |
 | **Results** | Who finds a seat, who gives up, who leaves because it is too loud, how much of the seated time is quiet enough, hours of use, waits, sales per dish and counter, outcomes per persona and diet, heatmaps, with 95 % confidence intervals. Every run also shows how much it rests on visitors' noise tolerance (±5 dB) and flags visitor types who can never find a seat. |
@@ -53,7 +53,7 @@ The TU Co-Creation Hub setups come from the architect's drawings: one empty room
 
 ![The five layout variations of the hub](<docs/architect_visuals/Sustain-HUB-Layout-Variations.gif>)
 
-The **modular high-back chair** (60 × 60 cm, 2 m high L-shaped back, seat height 40 cm) can stand alone, in pairs across a small table, back to back as a cross of four, side by side as a sofa, or laid down as a table (alone, as a desk with two chairs at it, or joined into bigger tables):
+The **modular high-back chair** (60 × 60 cm, 1.8 m high L-shaped back, seat height 40 cm) can stand alone, in pairs across a small table, back to back as a cross of four, side by side as a sofa, or laid down as a table (alone, as a desk with two chairs at it, or joined into bigger tables):
 
 | Pairs across a side table | Cross of four single seats |
 |---|---|
